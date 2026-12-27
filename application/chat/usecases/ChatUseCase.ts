@@ -1,5 +1,5 @@
 // ============================================================
-// ChatUseCase - 커플 전용 AI 비서(ani-assistant) 유즈케이스
+// ChatUseCase - Couple AI assistant (couple_calendar) use case
 // ============================================================
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 import { UUID, Result } from '@/domain/shared/types'

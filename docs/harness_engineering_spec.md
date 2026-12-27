@@ -1,6 +1,6 @@
-# ANI 프로젝트 하네스 엔지니어링 기술 명세 (Harness Engineering Spec)
+# couple_calendar (우리사이) 프로젝트 하네스 엔지니어링 기술 명세 (Harness Engineering Spec)
 
-본 문서는 Anthropic 및 OpenAI의 하네스 설계 방법론을 ANI 프로젝트의 AI 데이트 플래너 및 비서 기능에 적용하기 위한 기술 구조를 정의합니다.
+본 문서는 Anthropic 및 OpenAI의 하네스 설계 방법론을 couple_calendar (우리사이) 프로젝트의 AI 데이트 플래너 및 비서 기능에 적용하기 위한 기술 구조를 정의합니다.
 
 ## 1. 하네스 아키텍처 개요 (Multi-Agent Loop)
 
@@ -45,7 +45,7 @@ graph TD
     - **디자인 품질(Aesthetics)**: 제안된 계획이 얼마나 매력적이고 세련되었는가?
     - **논리적 정성(Craft)**: 이동 동선이 현실적인가? 장소간 거리가 적절한가?
     - **기능성(Functionality)**: 영업 시간, 예약 필요성 등 필수 정보가 포함되었는가?
-    - **독창성(Originality)**: 흔한 'AI 추천 코스'가 아닌, ANI만의 특별함이 느껴지는가?
+    - **독창성(Originality)**: 흔한 'AI 추천 코스'가 아닌, 우리사이만의 특별함이 느껴지는가?
 
 ## 3. 기술 스택 및 구현 방식
 
@@ -56,4 +56,4 @@ graph TD
 
 ## 4. 기대 효과
 - 사용자가 "다시 짜줘"라고 말하기 전에, AI가 내부적으로 최선의 코스를 이미 3~5회 반복 검증하여 최상의 완성도로 제공.
-- ANI 앱의 프리미엄 이미지 구축 및 사용자 유지율(Retention) 향상.
+- 우리사이(couple_calendar) 앱의 프리미엄 이미지 구축 및 사용자 유지율(Retention) 향상.

@@ -1,4 +1,4 @@
-# [공식] 프로젝트 기획 및 아키텍처 (PLAN.md)
+# [공식] couple_calendar (우리사이) 프로젝트 기획 및 아키텍처 (PLAN.md)
 
 ## 1. Business Strategy & Goals
 - **시장 목표**: 2030 직장인 및 학생 커플을 타겟으로 한 '지능형 라이프 매니지먼트 플랫폼' 런칭, 1년 내 시장 점유율 10% 확보.
@@ -24,7 +24,7 @@
 - **Automation**: Zapier/MCP 기반의 외부 알림 및 데이터 연동.
 
 ## 5. 핵심 기능 명세 (Phase 3.5 고도화 과제)
-1. **Intelligent Chat (ani-Assistant)**: 일정을 이해하고 위시리스트를 분석하는 AI 채팅 비서.
+1. **Intelligent Chat (couple_calendar Assistant)**: 일정을 이해하고 위시리스트를 분석하는 AI 채팅 비서.
 2. **Dynamic Calendar**: 일정을 실시간(Supabase)으로 저장, 관리하는 인터랙티브 달력.
 3. **Harness AI Planner**: 하네스 설계(Sprint Contract)가 적용된 고정밀 데이트 코스 제안 엔진.
 4. **Shared Wishlist**: 커플이 가고 싶은 곳을 공유하고 카테고리별로 관리하는 위시 저장소.
