@@ -1,190 +1,115 @@
 import { NextResponse } from 'next/server'
+import { checkRateLimit, requireAuthenticatedUser } from '@/infrastructure/api/authGuard'
+import {
+  deduplicatePlaceResults,
+  getPlaceProviderStatus,
+  PlaceResult,
+  searchKakao,
+  searchNaver,
+  verifySinglePlace,
+} from '@/infrastructure/places/placeValidator'
 
-/**
- * ============================================================
- * 우리사이 장소 검증 API (Place Search & Validation)
- * ============================================================
- * 네이버 Local Search API + 카카오 Local API 이중 검증
- * AI가 제안한 장소가 실제로 존재하는지 확인하고,
- * 실존 장소의 정확한 정보(주소, 카테고리 등)를 반환합니다.
- */
+const MAX_PLACES = 10
+const MAX_QUERY_LENGTH = 100
+const RATE_LIMIT = { limit: 20, windowMs: 60_000 }
 
-const NAVER_CLIENT_ID = process.env.NAVER_CLIENT_ID?.trim() ?? ''
-const NAVER_CLIENT_SECRET = process.env.NAVER_CLIENT_SECRET?.trim() ?? ''
-const KAKAO_REST_API_KEY = process.env.KAKAO_REST_API_KEY?.trim() ?? ''
-
-export interface PlaceResult {
-  name: string
-  address: string
-  roadAddress?: string
-  category?: string
-  mapUrl?: string
-  phone?: string
-  source: 'naver' | 'kakao'
-  verified: boolean
-}
-
-/**
- * 네이버 지역 검색 API 호출
- * https://developers.naver.com/docs/serviceapi/search/local/local.md
- */
-async function searchNaver(query: string, area?: string): Promise<PlaceResult[]> {
-  const searchQuery = area ? `${query} ${area}` : query
-  const url = `https://openapi.naver.com/v1/search/local.json?query=${encodeURIComponent(searchQuery)}&display=3&sort=comment`
-
-  try {
-    const res = await fetch(url, {
-      headers: {
-        'X-Naver-Client-Id': NAVER_CLIENT_ID,
-        'X-Naver-Client-Secret': NAVER_CLIENT_SECRET,
-      },
-      next: { revalidate: 300 }, // 5분 캐시
-    })
-
-    if (!res.ok) {
-      console.error(`[Naver API] ${res.status}: ${await res.text()}`)
-      return []
-    }
-
-    const data = await res.json()
-    const items = data.items || []
-
-    return items.map((item: any) => ({
-      name: item.title.replace(/<\/?b>/g, ''), // HTML 태그 제거
-      address: item.address || '',
-      roadAddress: item.roadAddress || '',
-      category: item.category || '',
-      mapUrl: item.link || '',
-      phone: item.telephone || '',
-      source: 'naver' as const,
-      verified: true,
-    }))
-  } catch (err) {
-    console.error('[Naver API] fetch error:', err)
-    return []
-  }
-}
-
-/**
- * 카카오 키워드 장소 검색 API 호출
- * https://developers.kakao.com/docs/latest/ko/local/dev-guide
- */
-async function searchKakao(query: string, area?: string): Promise<PlaceResult[]> {
-  const searchQuery = area ? `${area} ${query}` : query
-  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(searchQuery)}&size=3`
-
-  try {
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `KakaoAK ${KAKAO_REST_API_KEY}`,
-      },
-      next: { revalidate: 300 }, // 5분 캐시
-    })
-
-    if (!res.ok) {
-      console.error(`[Kakao API] ${res.status}: ${await res.text()}`)
-      return []
-    }
-
-    const data = await res.json()
-    const documents = data.documents || []
-
-    return documents.map((doc: any) => ({
-      name: doc.place_name,
-      address: doc.address_name || '',
-      roadAddress: doc.road_address_name || '',
-      category: doc.category_name || '',
-      mapUrl: doc.place_url || '',
-      phone: doc.phone || '',
-      source: 'kakao' as const,
-      verified: true,
-    }))
-  } catch (err) {
-    console.error('[Kakao API] fetch error:', err)
-    return []
-  }
-}
-
-/**
- * 두 API 결과를 병합하고, 장소명 유사도로 중복 제거
- */
-function deduplicateResults(naverResults: PlaceResult[], kakaoResults: PlaceResult[]): PlaceResult[] {
-  const merged = [...naverResults]
-
-  for (const kakaoItem of kakaoResults) {
-    const isDuplicate = merged.some(
-      (n) => n.name.replace(/\s/g, '') === kakaoItem.name.replace(/\s/g, '')
-    )
-    if (!isDuplicate) {
-      merged.push(kakaoItem)
-    }
-  }
-
-  return merged.slice(0, 5)
-}
-
-/**
- * 장소 이름 유사도 체크 (간단한 포함 관계)
- */
-function isNameMatch(proposed: string, found: string): boolean {
-  const p = proposed.replace(/\s/g, '').toLowerCase()
-  const f = found.replace(/\s/g, '').toLowerCase()
-  return f.includes(p) || p.includes(f) || p.length > 2 && f.includes(p.slice(0, Math.floor(p.length * 0.7)))
-}
-
-/**
- * POST /api/place-search
- * Body: { places: string[], area?: string }
- * AI가 제안한 장소 목록을 받아 네이버+카카오 이중 검증
- */
 export async function POST(req: Request) {
+  const auth = await requireAuthenticatedUser(req)
+  if (auth.errorResponse) return auth.errorResponse
+
+  const rate = checkRateLimit(`place-search:${auth.user.id}`, RATE_LIMIT)
+  if (!rate.allowed) return rate.errorResponse
+
+  const status = getPlaceProviderStatus()
+  if (!status.anyConfigured) {
+    return NextResponse.json(
+      { error: '장소 검색 API 키가 설정되지 않았습니다.' },
+      { status: 503 }
+    )
+  }
+
+  let places: string[]
+  let area: string | undefined
+
   try {
-    const { places, area } = await req.json() as { places: string[], area?: string }
-
-    if (!places || !Array.isArray(places) || places.length === 0) {
-      return NextResponse.json({ error: '검색할 장소 목록이 없습니다.' }, { status: 400 })
+    const raw: unknown = await req.json()
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return NextResponse.json({ error: '잘못된 요청 본문입니다.' }, { status: 400 })
+    }
+    const body = raw as { places?: unknown; area?: unknown }
+    if (!Array.isArray(body.places) || body.places.length === 0 || body.places.length > MAX_PLACES) {
+      return NextResponse.json(
+        { error: `places는 1개 이상 ${MAX_PLACES}개 이하의 배열이어야 합니다.` },
+        { status: 400 }
+      )
     }
 
-    if (!NAVER_CLIENT_ID || !NAVER_CLIENT_SECRET) {
-      console.warn('[Place Search] 네이버 API 키 미설정')
+    const normalizedPlaces: string[] = []
+    const seen = new Set<string>()
+    for (const rawPlace of body.places) {
+      if (typeof rawPlace !== 'string') {
+        return NextResponse.json({ error: '장소명은 문자열이어야 합니다.' }, { status: 400 })
+      }
+      const trimmed = rawPlace.trim()
+      if (!trimmed || trimmed.length > MAX_QUERY_LENGTH) {
+        return NextResponse.json(
+          { error: `각 장소명은 1~${MAX_QUERY_LENGTH}자여야 합니다.` },
+          { status: 400 }
+        )
+      }
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed)
+        normalizedPlaces.push(trimmed)
+      }
     }
-    if (!KAKAO_REST_API_KEY) {
-      console.warn('[Place Search] 카카오 API 키 미설정')
-    }
+    places = normalizedPlaces
 
-    const results: Record<string, {
-      proposed: string
-      verified: boolean
-      matched?: PlaceResult
-      alternatives: PlaceResult[]
-    }> = {}
+    area =
+      typeof body.area === 'string' && body.area.trim()
+        ? body.area.trim().slice(0, MAX_QUERY_LENGTH)
+        : undefined
+  } catch {
+    return NextResponse.json({ error: 'JSON 본문을 해석할 수 없습니다.' }, { status: 400 })
+  }
 
-    // 각 장소에 대해 네이버+카카오 병렬 검색
+  try {
+    const results: Record<
+      string,
+      {
+        proposed: string
+        verified: boolean
+        matched?: PlaceResult
+        alternatives: PlaceResult[]
+      }
+    > = Object.create(null)
+
+    let anyQuotaExceeded = false
+    let failedCount = 0
+
     await Promise.all(
       places.map(async (placeName) => {
-        const [naverRes, kakaoRes] = await Promise.all([
-          searchNaver(placeName, area),
-          searchKakao(placeName, area),
-        ])
-
-        const allResults = deduplicateResults(naverRes, kakaoRes)
-
-        // 제안된 장소명과 매칭되는 결과 찾기
-        const matched = allResults.find((r) => isNameMatch(placeName, r.name))
+        const outcome = await verifySinglePlace(placeName, area)
+        if (outcome.quotaExceeded) anyQuotaExceeded = true
+        if (outcome.allProvidersFailed) failedCount += 1
 
         results[placeName] = {
           proposed: placeName,
-          verified: !!matched,
-          matched: matched,
-          alternatives: allResults.filter((r) => r !== matched).slice(0, 2),
+          verified: Boolean(outcome.matched),
+          matched: outcome.matched ?? undefined,
+          alternatives: outcome.alternatives,
         }
       })
     )
 
+    if (failedCount === places.length) {
+      return NextResponse.json(
+        { error: anyQuotaExceeded ? '장소 검색 API 한도를 초과했습니다.' : '장소 검색에 실패했습니다.' },
+        { status: anyQuotaExceeded ? 429 : 503 }
+      )
+    }
+
     const verifiedCount = Object.values(results).filter((r) => r.verified).length
     const total = places.length
-
-    console.log(`[Place Search] 검증 완료: ${verifiedCount}/${total} 장소 확인됨`)
 
     return NextResponse.json({
       results,
@@ -195,36 +120,60 @@ export async function POST(req: Request) {
         verificationRate: Math.round((verifiedCount / total) * 100),
       },
     })
-  } catch (error: any) {
-    console.error('[Place Search API] Error:', error)
-    return NextResponse.json({ error: '장소 검색 실패', details: error.message }, { status: 500 })
+  } catch (error: unknown) {
+    console.error('[PlaceSearch API] Unexpected error:', error)
+    return NextResponse.json({ error: '장소 검색 중 오류가 발생했습니다.' }, { status: 500 })
   }
 }
 
-/**
- * GET /api/place-search?q=장소명&area=지역
- * 단일 장소 빠른 검색용
- */
 export async function GET(req: Request) {
+  const auth = await requireAuthenticatedUser(req)
+  if (auth.errorResponse) return auth.errorResponse
+
+  const rate = checkRateLimit(`place-search:${auth.user.id}`, RATE_LIMIT)
+  if (!rate.allowed) return rate.errorResponse
+
+  const status = getPlaceProviderStatus()
+  if (!status.anyConfigured) {
+    return NextResponse.json(
+      { error: '장소 검색 API 키가 설정되지 않았습니다.' },
+      { status: 503 }
+    )
+  }
+
   try {
     const { searchParams } = new URL(req.url)
-    const query = searchParams.get('q')
-    const area = searchParams.get('area') || undefined
+    const query = searchParams.get('q')?.trim() ?? ''
+    const area = searchParams.get('area')?.trim().slice(0, MAX_QUERY_LENGTH) || undefined
 
-    if (!query) {
-      return NextResponse.json({ error: '검색어(q)가 필요합니다.' }, { status: 400 })
+    if (!query || query.length > MAX_QUERY_LENGTH) {
+      return NextResponse.json(
+        { error: `검색어(q)는 1~${MAX_QUERY_LENGTH}자여야 합니다.` },
+        { status: 400 }
+      )
     }
 
-    const [naverRes, kakaoRes] = await Promise.all([
-      searchNaver(query, area),
-      searchKakao(query, area),
+    const [naverOutcome, kakaoOutcome] = await Promise.all([
+      status.naverConfigured ? searchNaver(query, area) : Promise.resolve({ results: [], quotaExceeded: false, failed: false }),
+      status.kakaoConfigured ? searchKakao(query, area) : Promise.resolve({ results: [], quotaExceeded: false, failed: false }),
     ])
 
-    const results = deduplicateResults(naverRes, kakaoRes)
+    const configured = [
+      ...(status.naverConfigured ? [naverOutcome] : []),
+      ...(status.kakaoConfigured ? [kakaoOutcome] : []),
+    ]
+    if (configured.every((o) => o.failed)) {
+      const quota = configured.some((o) => o.quotaExceeded)
+      return NextResponse.json(
+        { error: quota ? '장소 검색 API 한도를 초과했습니다.' : '장소 검색에 실패했습니다.' },
+        { status: quota ? 429 : 503 }
+      )
+    }
 
+    const results = deduplicatePlaceResults(naverOutcome.results, kakaoOutcome.results)
     return NextResponse.json({ results, query, area })
-  } catch (error: any) {
-    console.error('[Place Search GET] Error:', error)
-    return NextResponse.json({ error: '장소 검색 실패', details: error.message }, { status: 500 })
+  } catch (error: unknown) {
+    console.error('[PlaceSearch API] Unexpected error:', error)
+    return NextResponse.json({ error: '장소 검색 중 오류가 발생했습니다.' }, { status: 500 })
   }
 }

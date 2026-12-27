@@ -67,10 +67,9 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 알려진 문제
 
-- 추천이 실패해도 성공처럼 보이는 문제가 남아 있습니다.
 - `gemini-2.5-flash`와 `@google/generative-ai`는 지원이 끝났습니다.
 - `README.md`가 없고, `DELIVERY_REPORT.md`의 "`any` 제거"는 현재 코드와 다릅니다.
-- 장소 검색·이름 비교 코드가 `date-planner`와 `place-search` 라우트에 중복되고, Zapier 함수가 두 벌입니다.
+- 쓰이지 않는 `/api/place-search` 라우트, 중복 Zapier 함수(`webhook-zapier`), 폐기된 `ai-date-planner` 함수 및 미사용 의존성이 남아 있습니다.
 
 ## 작업 규칙
 

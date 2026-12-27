@@ -40,14 +40,14 @@ export const useDatePlannerStore = create<DatePlannerState>((set) => ({
     try {
       const { data, error } = await datePlannerUseCase.getAIRecommendation(coupleId, date)
       if (!error && data) {
-        set({ isGenerating: false, result: data, isVerified: true }) // 완료 상태로 변경 (팝업 트리거)
+        set({ isGenerating: false, result: data, isVerified: data.verified === true })
       } else {
-        set({ isGenerating: false, result: null })
+        set({ isGenerating: false, result: null, isVerified: false })
         alert(error || '데이트 코스 생성에 실패했습니다.')
       }
     } catch (e) {
       console.error(e)
-      set({ isGenerating: false, result: null })
+      set({ isGenerating: false, result: null, isVerified: false })
     }
   },
 
