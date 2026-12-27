@@ -1,4 +1,4 @@
-import { WishItem, WishCategory } from '@/domain/wishlist/entities/WishItem'
+import { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { UUID, Result } from '@/domain/shared/types'
 

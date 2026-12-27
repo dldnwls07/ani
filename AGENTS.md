@@ -11,7 +11,7 @@
 | `domain/` | 엔티티, 값 객체, 저장소 인터페이스, `shared/types.ts`(`Result<T>`). 바깥 계층을 import하지 않음 |
 | `application/` | 유스케이스. `domain`에만 의존해야 함 |
 | `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(조립 루트), `mock/`(단위 테스트용) |
-| `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{chat,date-planner,place-search}`), zustand 스토어 |
+| `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{chat,date-planner}`), zustand 스토어 |
 | `supabase/` | `schema.sql`(테이블·RLS·`match_couple`), Deno Edge Function (`tsc` 검사 제외) |
 | `tests/` | Vitest 기반 자동 테스트 |
 
@@ -34,7 +34,7 @@
 | `git config core.hooksPath .githooks` | pre-push 훅 활성화 (푸시 전 `npm run check` 자동 실행) |
 | `graphify update .` | 지식 그래프 갱신 (`schema.sql`은 `tree_sitter_sql`이 없어 그래프에서 빠짐) |
 
-환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`(선택), `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
+환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
 Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 도메인 규칙
@@ -53,7 +53,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 - 사용자와의 대화와 `PLAN.md`, `TODO.md` 등 문서는 한국어. 코드 주석, 변수명, 커밋 메시지는 영어.
 - App Router만 사용, 스타일은 Tailwind 유틸리티 클래스만(인라인 스타일 금지), 아이콘은 lucide-react.
-- 컴포넌트는 `PascalCase`, 함수는 `camelCase`. `any` 금지(현재 남아 있으니 늘리지 말 것).
+- 컴포넌트는 `PascalCase`, 함수는 `camelCase`. `any` 금지(`eslint.config.mjs`에서 `error`로 강제).
 - 비밀키는 하드코딩하지 않습니다.
 - 인증, 권한(RLS·RPC), 입력 검증, 외부 호출 API를 바꿀 때는 보안 점검을 거칩니다.
 - 작업 전 `PLAN.md`, `TODO.md`를 읽고, 끝나면 `TODO.md`를 갱신합니다.
@@ -63,12 +63,13 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - 비밀값(`.env*`)을 커밋하지 않습니다. 저장소는 **공개**입니다.
 - 운영 Supabase에 `schema.sql`이나 Edge Function을 적용·배포하는 일은 사용자 확인 없이 하지 않습니다.
 - `.agents/skills/`는 들여온 외부 스킬입니다. 앱 작업에서 수정하지 않습니다.
-- `node_modules/`를 커밋하지 않습니다(`push_error.txt`는 과거 100MB 초과 push 실패 기록).
+- `node_modules/`를 커밋하지 않습니다.
 
 ## 알려진 문제
 
-- `README.md`가 없고, `DELIVERY_REPORT.md`의 "`any` 제거"는 현재 코드와 다릅니다.
-- 쓰이지 않는 `/api/place-search` 라우트, 중복 Zapier 함수(`webhook-zapier`), 폐기된 `ai-date-planner` 함수가 남아 있습니다.
+- 주요 점검 항목(빌드, RLS 재귀·권한, 가짜 사용자, 추천 API 보호·실패 처리, SDK·의존성, 죽은 코드, README)은 모두 해결되었습니다.
+- 남은 기능 확장 범위(취향 설문, 영업 여부 확인, 다이어리, 하단 네비게이션 메뉴 연결, 커플 연결 해제)는 `README.md`의 "아직 구현되지 않은 범위"를 참고하세요.
+- 과거 문서(`DELIVERY_REPORT.md`)는 2026-04 시점 기록이므로 현재 상태는 `README.md`와 `AGENTS.md`를 기준으로 봅니다.
 
 ## 작업 규칙
 

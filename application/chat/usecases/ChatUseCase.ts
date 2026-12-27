@@ -1,31 +1,10 @@
 // ============================================================
-// ChatUseCase - Couple AI assistant (couple_calendar) use case
+// ChatUseCase - Couple AI assistant use case
 // ============================================================
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 import { UUID, Result } from '@/domain/shared/types'
-import { Message } from '@/domain/chat/entities/Message'
 
 export class ChatUseCase {
-  async sendMessage(
-    coupleId: UUID,
-    senderId: UUID | null,
-    content: string
-  ): Promise<Result<Message>> {
-    const { data, error } = await supabaseBrowser
-      .from('messages')
-      .insert({
-        couple_id: coupleId,
-        sender_id: senderId,
-        content,
-        message_type: 'TEXT',
-      })
-      .select()
-      .single()
-
-    if (error) return { data: null, error: error.message }
-    return { data: data as Message, error: null }
-  }
-
   async getAIResponse(_coupleId: UUID, userMessage: string): Promise<Result<string>> {
     try {
       const { data: sessionData, error: sessionError } = await supabaseBrowser.auth.getSession()
@@ -62,22 +41,6 @@ export class ChatUseCase {
     } catch {
       return { data: null, error: 'AI 연결에 실패했습니다.' }
     }
-  }
-
-  subscribeMessages(coupleId: UUID, callback: (msg: Message) => void) {
-    return supabaseBrowser
-      .channel(`chat-messages-${coupleId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `couple_id=eq.${coupleId}`,
-        },
-        (payload) => callback(payload.new as Message)
-      )
-      .subscribe()
   }
 }
 

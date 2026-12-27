@@ -64,13 +64,13 @@
 - [x] Mock 데이터 전략 표준화 (infrastructure/mock/repositories) (@2번 터미널)
 - [x] 전 도메인 UseCase DI(의존성 주입) 최종 검증 및 통합 (@1, 2번 터미널)
 
-### Phase 10: Git 저장소 동기화 및 품질 안정화 (진행 중)
+### Phase 10: Git 저장소 동기화 및 품질 안정화 (완료 ✅)
 - [x] 빌드 복구(`WishlistUseCase`/`AuthUseCase` 복원, `IAuthRepository` 도메인 이동, 타입 오류 해결, `.env.local.example` 보완, ESLint/Vitest/`npm run check`/pre-push 훅 구축, `AGENTS.md` 단일 원본 전환)
 - [x] 저장소 리네임(`dldnwls07/ani` → `dldnwls07/couple_calendar`, `urisai` → `couple_calendar`)에 따른 패키지·메타데이터·문서·코드 식별자 정리
 - [x] DB 권한 정책(RLS) 수정 및 PGlite 테스트 (`get_my_couple_id`, `couple_id`/멤버십 보호, `PRIVATE` 격리, `match_couple` 인증·만료 검증, Realtime 등록, 멱등성)
 - [x] 가짜 사용자 제거 및 실제 세션 연결 (비로그인 차단, 프로필 자동 생성, 저장·삭제 실패 알림, 캘린더·위시리스트 버그 수정)
 - [x] 추천 API 보호 및 정직한 실패 처리 (Bearer 인증, 입력 길이·호출 제한, 실제 타임아웃, 장소 바꿔치기 제거, Critic 장소 불변성, Zapier 웹훅 fail-closed, API 테스트)
-- [ ] 의존성/SDK 교체, 죽은 코드 정리, README 작성
+- [x] 의존성/SDK 교체, 죽은 코드 정리, README 작성 (`@google/genai` + `gemini-3.8-flash`, Next.js 16 / ESLint 9 / Vitest 5 보안 패치, 미사용 라우트·함수·의존성 제거, 전역 `no-explicit-any: error`, `README.md` 작성)
 
 ---
 *마지막 업데이트: 2026-12-27*

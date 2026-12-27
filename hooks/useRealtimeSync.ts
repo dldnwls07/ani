@@ -11,7 +11,7 @@ interface ProfileRealtimeRow {
 }
 
 /**
- * Subscribes to partner profile updates and couple realtime broadcasts.
+ * Subscribes to partner profile status updates via Supabase Realtime.
  */
 export function useRealtimeSync() {
   const userId = useAuthStore((s) => s.user?.id)
@@ -58,16 +58,6 @@ export function useRealtimeSync() {
         }
       }
     )
-
-    channel.on('broadcast', { event: 'interaction' }, ({ payload }) => {
-      if (payload?.senderId === userId) return
-
-      if (payload?.type === 'poke') {
-        window.dispatchEvent(new CustomEvent('partner-poke'))
-      } else if (payload?.type === 'heart') {
-        window.dispatchEvent(new CustomEvent('partner-heart'))
-      }
-    })
 
     channel.subscribe()
 
