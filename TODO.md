@@ -66,7 +66,7 @@
 
 ### Phase 10: Git 저장소 동기화 및 품질 안정화 (진행 중)
 - [x] 빌드 복구(`WishlistUseCase`/`AuthUseCase` 복원, `IAuthRepository` 도메인 이동, 타입 오류 해결, `.env.local.example` 보완, ESLint/Vitest/`npm run check`/pre-push 훅 구축, `AGENTS.md` 단일 원본 전환)
-- [ ] DB 권한 정책(RLS) 수정 및 PGlite 테스트
+- [x] DB 권한 정책(RLS) 수정 및 PGlite 테스트 (`get_my_couple_id`, `couple_id`/멤버십 보호, `PRIVATE` 격리, `match_couple` 인증·만료 검증, Realtime 등록, 멱등성)
 - [ ] 가짜 사용자 제거 및 실제 세션 연결
 - [ ] 추천 API 보호 및 정직한 실패 처리
 - [ ] 의존성/SDK 교체, 죽은 코드 정리, README 작성
