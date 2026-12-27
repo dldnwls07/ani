@@ -19,6 +19,7 @@
 
 현재 어긋난 곳(따라 하지 말 것):
 - `application`의 `Auth/Couple/Schedule` 유스케이스가 Supabase 구현체를 직접 생성하고, `Chat/DatePlanner` 유스케이스는 `supabaseBrowser`를 직접 호출합니다.
+- `IAuthRepository` 인터페이스가 `domain`이 아니라 `infrastructure`에 정의돼 있습니다.
 - `app/`의 `calendar`, `dashboard`, `login`, `onboarding`과 `hooks/useRealtimeSync.ts`가 `supabaseBrowser`를 직접 씁니다.
 - `WishlistUseCase.ts`에는 유스케이스 대신 Supabase 커플 저장소 코드가 들어 있습니다.
 
