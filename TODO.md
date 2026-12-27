@@ -69,7 +69,7 @@
 - [x] 저장소 리네임(`dldnwls07/ani` → `dldnwls07/couple_calendar`, `urisai` → `couple_calendar`)에 따른 패키지·메타데이터·문서·코드 식별자 정리
 - [x] DB 권한 정책(RLS) 수정 및 PGlite 테스트 (`get_my_couple_id`, `couple_id`/멤버십 보호, `PRIVATE` 격리, `match_couple` 인증·만료 검증, Realtime 등록, 멱등성)
 - [x] 가짜 사용자 제거 및 실제 세션 연결 (비로그인 차단, 프로필 자동 생성, 저장·삭제 실패 알림, 캘린더·위시리스트 버그 수정)
-- [ ] 추천 API 보호 및 정직한 실패 처리
+- [x] 추천 API 보호 및 정직한 실패 처리 (Bearer 인증, 입력 길이·호출 제한, 실제 타임아웃, 장소 바꿔치기 제거, Critic 장소 불변성, Zapier 웹훅 fail-closed, API 테스트)
 - [ ] 의존성/SDK 교체, 죽은 코드 정리, README 작성
 
 ---

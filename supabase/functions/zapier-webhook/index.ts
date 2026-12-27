@@ -1,64 +1,103 @@
+// Supabase Database Webhook -> Zapier notification Edge Function
+// Requires both SUPABASE_WEBHOOK_SECRET and ZAPIER_WEBHOOK_URL in Supabase Secrets.
 
+async function timingSafeEqual(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder()
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(a)),
+    crypto.subtle.digest('SHA-256', encoder.encode(b)),
+  ])
+  const bytesA = new Uint8Array(hashA)
+  const bytesB = new Uint8Array(hashB)
+  let diff = 0
+  for (let i = 0; i < bytesA.length; i++) {
+    diff |= bytesA[i] ^ bytesB[i]
+  }
+  return diff === 0
+}
 
-// 이 Edge Function은 Supabase Database Webhook에 의해 호출됩니다.
-// 예: schedules 테이블에 새로운 일정이 추가(INSERT)될 때 Zapier 메일/슬랙 알림 전송.
-
-const ZAPIER_WEBHOOK_URL = Deno.env.get("ZAPIER_WEBHOOK_URL") || "https://hooks.zapier.com/hooks/catch/12345/abcde";
+function isAllowedZapierUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'hooks.zapier.com' &&
+      parsed.port === '' &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.pathname.startsWith('/hooks/catch/')
+    )
+  } catch {
+    return false
+  }
+}
 
 Deno.serve(async (req) => {
   try {
-    // 보안 검증 (Supabase Webhook Secret)
-    const authHeader = req.headers.get('Authorization')
-    if (authHeader !== `Bearer ${Deno.env.get('SUPABASE_WEBHOOK_SECRET')}` && Deno.env.get('SUPABASE_WEBHOOK_SECRET')) {
+    const webhookSecret = Deno.env.get('SUPABASE_WEBHOOK_SECRET')?.trim()
+    const zapierUrl = Deno.env.get('ZAPIER_WEBHOOK_URL')?.trim()
+
+    if (!webhookSecret || !zapierUrl || !isAllowedZapierUrl(zapierUrl)) {
+      return new Response(
+        JSON.stringify({ error: 'Webhook function is not properly configured' }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const authHeader = req.headers.get('Authorization') ?? ''
+    if (!(await timingSafeEqual(authHeader, `Bearer ${webhookSecret}`))) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
-        headers: { "Content-Type": "application/json" }
+        headers: { 'Content-Type': 'application/json' },
       })
     }
 
     const payload = await req.json()
-    const { type, table, record } = payload
+    const { type, table, record } = payload ?? {}
 
-    if (table === "schedules" && type === "INSERT") {
+    if (table === 'schedules' && type === 'INSERT' && record?.title) {
       const { title, start_datetime, couple_id } = record
-      
-      // Zapier 로 보낼 데이터 페이로드 구성
+
       const zapierPayload = {
-        event: "new_schedule",
+        event: 'new_schedule',
         couple_id,
         title,
         date: start_datetime,
-        message: `커플 캘린더에 새로운 일정 "${title}"이(가) 등록되었습니다!`
+        message: `커플 캘린더에 새로운 일정 "${title}"이(가) 등록되었습니다!`,
       }
 
-      console.log("Sending event to Zapier:", zapierPayload)
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 10_000)
+      try {
+        const response = await fetch(zapierUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(zapierPayload),
+          signal: controller.signal,
+        })
 
-      // Zapier Webhook 호출
-      const response = await fetch(ZAPIER_WEBHOOK_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(zapierPayload),
-      })
-
-      if (!response.ok) {
-        throw new Error(`Zapier returned status: ${response.status}`)
+        if (!response.ok) {
+          throw new Error(`Zapier returned status: ${response.status}`)
+        }
+      } finally {
+        clearTimeout(timer)
       }
 
       return new Response(
-        JSON.stringify({ success: true, message: "Successfully triggered Zapier webhook", data: zapierPayload }),
-        { headers: { "Content-Type": "application/json" }, status: 200 }
+        JSON.stringify({ success: true, message: 'Successfully triggered Zapier webhook' }),
+        { headers: { 'Content-Type': 'application/json' }, status: 200 }
       )
     }
 
     return new Response(
-      JSON.stringify({ message: "Event ignored (not a relevant table/action)" }),
-      { headers: { "Content-Type": "application/json" }, status: 200 }
+      JSON.stringify({ message: 'Event ignored (not a relevant table/action)' }),
+      { headers: { 'Content-Type': 'application/json' }, status: 200 }
     )
-  } catch (err: any) {
-    console.error("Zapier Webhook Processing Error:", err)
-    return new Response(
-      JSON.stringify({ error: err.message }),
-      { headers: { "Content-Type": "application/json" }, status: 500 }
-    )
+  } catch (err: unknown) {
+    console.error('[zapier-webhook] Processing error:', err)
+    return new Response(JSON.stringify({ error: 'Webhook processing failed' }), {
+      headers: { 'Content-Type': 'application/json' },
+      status: 500,
+    })
   }
 })

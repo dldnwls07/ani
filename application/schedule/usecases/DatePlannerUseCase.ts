@@ -1,5 +1,5 @@
 // ============================================================
-// DatePlannerUseCase - AI 데이트 조율 유즈케이스
+// DatePlannerUseCase - AI Date Planner UseCase
 // ============================================================
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 import { UUID, Result } from '@/domain/shared/types'
@@ -11,6 +11,7 @@ export interface DateCourseItem {
   recommendation: string
   category: string
   isAI?: boolean
+  address?: string
   mapUrl?: string
   source?: 'naver' | 'kakao'
   verified?: boolean
@@ -21,54 +22,82 @@ export interface DateCourse {
   description: string
   items: DateCourseItem[]
   reason: string
+  verified?: boolean
 }
 
 export class DatePlannerUseCase {
   async getAIRecommendation(coupleId: UUID, targetDate: string): Promise<Result<DateCourse>> {
     try {
-      // 1. 해당 날짜 일정 조회 (현지 시간 기준 하루 범위를 UTC로 변환하여 쿼리)
-      const dayStart = new Date(targetDate)
-      dayStart.setHours(0, 0, 0, 0)
-      const dayEnd = new Date(targetDate)
-      dayEnd.setHours(23, 59, 59, 999)
+      const { data: sessionData, error: sessionError } = await supabaseBrowser.auth.getSession()
+      const accessToken = sessionData?.session?.access_token
+      if (sessionError || !accessToken) {
+        return { data: null, error: '로그인이 필요합니다.' }
+      }
 
-      // 겹치는 일정 조건: (일정 시작 <= 하루 종료) AND (일정 종료 >= 하루 시작)
-      const { data: schedules } = await supabaseBrowser
+      const [year, month, day] = targetDate.split('-').map(Number)
+      const dayStart = new Date(year, month - 1, day, 0, 0, 0, 0)
+      const dayEnd = new Date(year, month - 1, day, 23, 59, 59, 999)
+
+      const { data: schedules, error: scheduleError } = await supabaseBrowser
         .from('schedules')
         .select('*')
         .eq('couple_id', coupleId)
         .lte('start_datetime', dayEnd.toISOString())
         .gte('end_datetime', dayStart.toISOString())
 
-      const { data: wishlists } = await supabaseBrowser
+      if (scheduleError) {
+        return { data: null, error: `일정 조회 실패: ${scheduleError.message}` }
+      }
+
+      const { data: wishlists, error: wishlistError } = await supabaseBrowser
         .from('wishlists')
         .select('*')
         .eq('couple_id', coupleId)
         .limit(10)
 
-      // 3. 실제 Gemini 연동 API (/api/date-planner) 호출
-      // 클라이언트의 타임존 오프셋(분 단위)을 전달하여 서버에서 정확한 현지 시각 계산
+      if (wishlistError) {
+        return { data: null, error: `위시리스트 조회 실패: ${wishlistError.message}` }
+      }
+
       const timezoneOffset = new Date().getTimezoneOffset()
 
       const response = await fetch('/api/date-planner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({
           schedules: schedules || [],
           wishlists: wishlists || [],
           targetDate,
-          timezoneOffset
-        })
+          timezoneOffset,
+        }),
       })
 
-      const result = await response.json()
-      
-      if (result.error) {
-        console.error('[DatePlannerUseCase] API Error:', result.error, result.details)
-        return { data: null, error: `${result.error} (${result.details || ''})` }
+      const result = (await response.json().catch(() => ({}))) as {
+        data?: DateCourse
+        meta?: { verified?: boolean }
+        error?: string
+        details?: string
       }
-      
-      return { data: result.data, error: null }
+
+      if (!response.ok || result.error || !result.data) {
+        const msg = result.error
+          ? result.details
+            ? `${result.error} (${result.details})`
+            : result.error
+          : '데이트 코스 추천에 실패했습니다.'
+        return { data: null, error: msg }
+      }
+
+      return {
+        data: {
+          ...result.data,
+          verified: result.meta?.verified === true,
+        },
+        error: null,
+      }
     } catch (e: unknown) {
       return { data: null, error: e instanceof Error ? e.message : 'Unknown error' }
     }
