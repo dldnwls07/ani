@@ -51,6 +51,7 @@ describe('Date Planner & AI API protection and honest failure handling', () => {
       token === 'valid-token' ? { id: 'user-1', email: 'alice@example.com' } : null
     )
     process.env.GEMINI_API_KEY = 'test-gemini-key'
+    delete process.env.GEMINI_MODEL
     process.env.NAVER_CLIENT_ID = 'test-naver-id'
     process.env.NAVER_CLIENT_SECRET = 'test-naver-secret'
     process.env.KAKAO_REST_API_KEY = 'test-kakao-key'
@@ -455,6 +456,27 @@ describe('Date Planner & AI API protection and honest failure handling', () => {
     const body = (await res.json()) as { error?: string; details?: string }
     expect(body.details).toBeUndefined()
     expect(body.error).not.toContain('generativelanguage')
+  })
+
+  it('uses supported gemini-3.8-flash model by default via @google/genai and supports GEMINI_MODEL override', async () => {
+    const requestedUrls: string[] = []
+    globalThis.fetch = vi.fn(async (url) => {
+      requestedUrls.push(String(url))
+      return geminiTextResponse('안녕하세요!')
+    })
+
+    const defaultRes = await chatPOST(authedRequest('http://localhost/api/chat', { message: '안녕' }))
+    expect(defaultRes.status).toBe(200)
+    expect(requestedUrls[0]).toContain('gemini-3.8-flash')
+
+    process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite'
+    const customRes = await chatPOST(authedRequest('http://localhost/api/chat', { message: '안녕' }))
+    expect(customRes.status).toBe(200)
+    expect(requestedUrls[1]).toContain('gemini-3.5-flash-lite')
+
+    process.env.GEMINI_API_KEY = 'your-gemini-api-key'
+    const placeholderRes = await chatPOST(authedRequest('http://localhost/api/chat', { message: '안녕' }))
+    expect(placeholderRes.status).toBe(503)
   })
 
   it('aborts with 429 on quota failure even when Gemini emits a malformed item alongside a valid one', async () => {

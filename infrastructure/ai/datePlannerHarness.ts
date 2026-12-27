@@ -1,4 +1,8 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import {
+  GeminiClientError,
+  generateGeminiText,
+  getGeminiModelName,
+} from '@/infrastructure/ai/geminiClient'
 import {
   getPlaceProviderStatus,
   verifySinglePlace,
@@ -108,40 +112,21 @@ async function callGemini(
   deadlineMs: number,
   jsonMode = false
 ): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim()
-  if (!apiKey || apiKey === 'your-gemini-api-key' || apiKey.includes('your_')) {
-    throw new PlannerError('Gemini API 키가 설정되지 않았습니다.', 503)
-  }
-
   const remaining = getRemainingMs(deadlineMs)
   const timeoutMs = Math.min(PER_CALL_TIMEOUT_MS, remaining)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey)
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      ...(jsonMode && {
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.7,
-          topP: 0.8,
-          topK: 40,
-        },
-      }),
+    return await generateGeminiText({
+      contents: prompt,
+      jsonMode,
+      timeoutMs,
     })
-
-    const result = await model.generateContent(prompt, { signal: controller.signal })
-    return result.response.text()
   } catch (err: unknown) {
-    if (controller.signal.aborted) {
-      throw new PlannerError('AI 응답 시간이 초과되었습니다.', 504)
+    if (err instanceof GeminiClientError) {
+      throw new PlannerError(err.message, err.statusCode)
     }
     console.error('[DatePlannerHarness] Gemini call failed:', err)
     throw new PlannerError('AI 응답 생성 중 오류가 발생했습니다.', 502)
-  } finally {
-    clearTimeout(timer)
   }
 }
 
@@ -532,7 +517,7 @@ export async function runDatePlannerHarness(input: {
       iterations,
       verified: true,
       score: bestScore,
-      engine: 'gemini-2.5-flash-pgvec-v3',
+      engine: `${getGeminiModelName()}-pgvec-v3`,
       duration: Date.now() - startTime,
       placeValidation: {
         enabled: providerStatus.anyConfigured,

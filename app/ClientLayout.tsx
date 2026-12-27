@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { Inter } from 'next/font/google'
 import { Loader2 } from 'lucide-react'
 import { useSessionSync } from '@/hooks/useSessionSync'
@@ -8,22 +7,13 @@ import { useSessionSync } from '@/hooks/useSessionSync'
 const inter = Inter({ subsets: ['latin'] })
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const [mounted, setMounted] = useState(false)
   const { isAuthorized } = useSessionSync()
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   return (
     <body
       className={`${inter.className} min-h-screen max-w-md mx-auto relative bg-slate-50 shadow-2xl overflow-x-hidden`}
     >
-      <main
-        className={`min-h-screen bg-white relative transition-opacity duration-300 ${
-          mounted ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
+      <main className="min-h-screen bg-white relative">
         {isAuthorized ? (
           children
         ) : (

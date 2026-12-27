@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, Plus, Heart, X, ExternalLink, Utensils, Coffee, Camera, Plane, AlertCircle } from 'lucide-react'
 import { wishlistUseCase } from '@/infrastructure/di/usecases'
@@ -24,20 +24,22 @@ export default function WishlistPage() {
   const [newUrl, setNewUrl] = useState('')
   const [newCategory, setNewCategory] = useState<WishCategory>('RESTAURANT')
 
-  const fetchWishlist = useCallback(async () => {
-    if (!couple) return
-    const { data, error } = await wishlistUseCase.getWishlist(couple.id)
-    if (error) {
-      setPageError(`위시리스트를 불러오지 못했습니다: ${error}`)
-      return
-    }
-    setPageError(null)
-    if (data) setWishlist(data)
-  }, [couple])
-
   useEffect(() => {
-    void fetchWishlist()
-  }, [fetchWishlist])
+    if (!couple) return
+    let active = true
+    void wishlistUseCase.getWishlist(couple.id).then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        setPageError(`위시리스트를 불러오지 못했습니다: ${error}`)
+        return
+      }
+      setPageError(null)
+      if (data) setWishlist(data)
+    })
+    return () => {
+      active = false
+    }
+  }, [couple])
 
   const handleAddWish = async () => {
     if (!newTitle.trim() || !user || !couple) return
