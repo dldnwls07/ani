@@ -1,23 +1,48 @@
 // ============================================================
-// Supabase 클라이언트 - Infrastructure 계층
-// 브라우저(클라이언트), 서버 두 가지 클라이언트를 분리 관리
+// Supabase Client - Infrastructure layer
+// Lazy-initialized browser client and server client factory
 // ============================================================
-import { createClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+function getRequiredEnv(): { url: string; anonKey: string } {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Supabase 환경 변수가 없습니다. .env.local을 확인하세요.')
+  if (!url || !anonKey) {
+    throw new Error('Supabase 환경 변수가 없습니다. .env.local을 확인하세요.')
+  }
+
+  return { url, anonKey }
 }
 
-// 브라우저(클라이언트 컴포넌트)에서 사용하는 싱글톤 클라이언트
-export const supabaseBrowser = createClient(supabaseUrl, supabaseAnonKey)
+let browserClientInstance: SupabaseClient | null = null
 
-// 서버 컴포넌트 / Route Handler에서 사용하는 클라이언트 팩토리
-export const createServerClient = () =>
-  createClient(
-    supabaseUrl,
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? supabaseAnonKey,
+export function getSupabaseBrowser(): SupabaseClient {
+  if (!browserClientInstance) {
+    const { url, anonKey } = getRequiredEnv()
+    browserClientInstance = createClient(url, anonKey)
+  }
+  return browserClientInstance
+}
+
+// Lazy proxy so module import during build or unit tests does not throw when env vars are unset.
+export const supabaseBrowser: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    if (prop === 'then' || prop === Symbol.toStringTag) {
+      return undefined
+    }
+    const client = getSupabaseBrowser()
+    const value = Reflect.get(client, prop, client)
+    return typeof value === 'function' ? value.bind(client) : value
+  },
+})
+
+// Server Component / Route Handler client factory
+export const createServerClient = (): SupabaseClient => {
+  const { url, anonKey } = getRequiredEnv()
+  return createClient(
+    url,
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? anonKey,
     { auth: { persistSession: false } }
   )
+}

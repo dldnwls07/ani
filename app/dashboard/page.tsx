@@ -214,7 +214,7 @@ export default function DashboardPage() {
         </div>
         
         <p className="mt-6 text-sm text-gray-400 font-medium italic">
-          "{partner?.statusMessage || '연결을 기다리고 있어요'}"
+          &ldquo;{partner?.statusMessage || '연결을 기다리고 있어요'}&rdquo;
         </p>
       </section>
 

@@ -64,8 +64,12 @@
 - [x] Mock 데이터 전략 표준화 (infrastructure/mock/repositories) (@2번 터미널)
 - [x] 전 도메인 UseCase DI(의존성 주입) 최종 검증 및 통합 (@1, 2번 터미널)
 
-### Phase 10: Git 저장소 동기화 (진행 중)
-- [/] GitHub 저장소(origin/main) 동기화 및 푸시 (@git-manager) — 4번 터미널에서 최종 검수 및 정리 중
+### Phase 10: Git 저장소 동기화 및 품질 안정화 (진행 중)
+- [x] 빌드 복구(`WishlistUseCase`/`AuthUseCase` 복원, `IAuthRepository` 도메인 이동, 타입 오류 해결, `.env.local.example` 보완, ESLint/Vitest/`npm run check`/pre-push 훅 구축, `AGENTS.md` 단일 원본 전환)
+- [ ] DB 권한 정책(RLS) 수정 및 PGlite 테스트
+- [ ] 가짜 사용자 제거 및 실제 세션 연결
+- [ ] 추천 API 보호 및 정직한 실패 처리
+- [ ] 의존성/SDK 교체, 죽은 코드 정리, README 작성
 
 ---
-*마지막 업데이트: 2026-04-05 15:10 KST | @4번 터미널 (Git Manager)*
+*마지막 업데이트: 2026-12-27*

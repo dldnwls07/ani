@@ -1,0 +1,79 @@
+{
+  "extends": ["next/core-web-vitals"],
+  "plugins": ["@typescript-eslint"],
+  "rules": {
+    "max-lines": ["error", { "max": 600, "skipBlankLines": false, "skipComments": false }],
+    "@typescript-eslint/no-explicit-any": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["domain/**/*.ts", "domain/**/*.tsx"],
+      "rules": {
+        "@typescript-eslint/no-explicit-any": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/application/*",
+                  "@/infrastructure/*",
+                  "@/app/*",
+                  "@/components/*",
+                  "@/hooks/*",
+                  "@supabase/*",
+                  "next/*",
+                  "../../../*"
+                ],
+                "message": "Domain layer must not depend on outer layers or frameworks."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["application/**/*.ts", "application/**/*.tsx"],
+      "rules": {
+        "@typescript-eslint/no-explicit-any": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/infrastructure/*",
+                  "@/app/*",
+                  "@/components/*",
+                  "@/hooks/*",
+                  "@supabase/*",
+                  "next/*"
+                ],
+                "message": "Application layer must depend only on domain layer."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "application/chat/usecases/ChatUseCase.ts",
+        "application/schedule/usecases/DatePlannerUseCase.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/app/*", "@/components/*", "@/hooks/*", "@supabase/*", "next/*"],
+                "message": "Application layer must not depend on UI or framework layers."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

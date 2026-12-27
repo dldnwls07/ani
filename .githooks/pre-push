@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ -d ".github/workflows" ]; then
+  echo "ERROR: .github/workflows directory is forbidden by project rules." >&2
+  exit 1
+fi
+
+npm run check

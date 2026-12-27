@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Heart, Sparkles, MapPin, Clock, Calendar, Check, X, Loader2, ArrowRight, ShieldCheck, Info } from 'lucide-react'
-import { scheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
+import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
