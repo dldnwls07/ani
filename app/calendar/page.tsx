@@ -66,9 +66,10 @@ export default function CalendarPage() {
   const [startTime, setStartTime] = useState(() => getNextHalfHour())
   const [endTime, setEndTime] = useState(() => addOneHour(getNextHalfHour()))
 
+  const connectionDate = couple?.connectionDate
   const anniversaries = useMemo(() => {
-    if (!couple?.connectionDate) return []
-    const start = parseISO(couple.connectionDate)
+    if (!connectionDate) return []
+    const start = parseISO(connectionDate)
     const items = [{ date: start, title: '만난 날 💕' }]
 
     for (let i = 1; i <= 10; i++) {
@@ -83,7 +84,7 @@ export default function CalendarPage() {
     }
 
     return items
-  }, [couple?.connectionDate])
+  }, [connectionDate])
 
   const fetchSchedules = useCallback(async () => {
     if (!couple) return
@@ -99,8 +100,25 @@ export default function CalendarPage() {
   }, [couple, currentMonth])
 
   useEffect(() => {
-    void fetchSchedules()
-  }, [fetchSchedules])
+    if (!couple) return
+    let active = true
+    const year = currentMonth.getFullYear()
+    const month = currentMonth.getMonth() + 1
+
+    void scheduleUseCase.getMonthlySchedules(couple.id, year, month).then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        setPageError(`일정을 불러오지 못했습니다: ${error}`)
+        return
+      }
+      setPageError(null)
+      if (data) setSchedules(data)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [couple, currentMonth])
 
   useEffect(() => {
     if (!couple) return

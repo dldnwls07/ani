@@ -59,7 +59,10 @@ export function useSessionSync(): { isChecking: boolean; isAuthorized: boolean }
   const { couple, setCouple, setPartner, reset: resetCouple } = useCoupleStore()
   const syncSeqRef = useRef(0)
   const pathnameRef = useRef(pathname)
-  pathnameRef.current = pathname
+
+  useEffect(() => {
+    pathnameRef.current = pathname
+  }, [pathname])
 
   const clearAllSessionStores = useCallback(() => {
     resetAuth()

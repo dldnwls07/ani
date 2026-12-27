@@ -2,7 +2,7 @@
 
 커플 연결(초대 코드), 공유 캘린더, 위시리스트, AI 채팅, AI 데이트 코스 추천을 목표로 하는 Next.js 앱입니다.
 
-스택: Next.js 14.1 App Router, React 18, TypeScript(strict), Tailwind 3, zustand, Supabase(Auth·Postgres·RLS·Realtime·Edge Function), Gemini, 네이버·카카오 장소 검색.
+스택: Next.js 16 App Router, React 18, TypeScript(strict), Tailwind 3, zustand, Supabase(Auth·Postgres·RLS·Realtime·Edge Function), `@google/genai`(`gemini-3.8-flash`), 네이버·카카오 장소 검색.
 
 ## 구조와 의존 방향
 
@@ -34,7 +34,7 @@
 | `git config core.hooksPath .githooks` | pre-push 훅 활성화 (푸시 전 `npm run check` 자동 실행) |
 | `graphify update .` | 지식 그래프 갱신 (`schema.sql`은 `tree_sitter_sql`이 없어 그래프에서 빠짐) |
 
-환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`(선택), `GEMINI_API_KEY`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
+환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`(선택), `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
 Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 도메인 규칙
@@ -67,9 +67,8 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 알려진 문제
 
-- `gemini-2.5-flash`와 `@google/generative-ai`는 지원이 끝났습니다.
 - `README.md`가 없고, `DELIVERY_REPORT.md`의 "`any` 제거"는 현재 코드와 다릅니다.
-- 쓰이지 않는 `/api/place-search` 라우트, 중복 Zapier 함수(`webhook-zapier`), 폐기된 `ai-date-planner` 함수 및 미사용 의존성이 남아 있습니다.
+- 쓰이지 않는 `/api/place-search` 라우트, 중복 Zapier 함수(`webhook-zapier`), 폐기된 `ai-date-planner` 함수가 남아 있습니다.
 
 ## 작업 규칙
 
@@ -92,11 +91,11 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - **1·9 (워크트리)**: `git worktree add .worktrees/<이름> -b <브랜치>`. `.agents/GEMINI.md`의 `main/dev/feature/*` 전략보다 위 규칙을 따릅니다(`dev` 브랜치는 없음). `tsconfig.json`이 `**/*.ts`를 포함하므로, 워크트리가 남아 있으면 원래 체크아웃의 `tsc`가 그 코드까지 검사합니다.
 - **2 (클린 아키텍처)**: 계층은 위 "구조와 의존 방향". 새 코드는 `domain` 인터페이스를 통해 주입합니다. `/lib`, `@/lib/supabaseClient.ts`는 없고 Supabase 클라이언트는 `infrastructure/supabase/client.ts`입니다.
 - **3 (중복)**: 장소 검색 로직은 한 곳으로 모읍니다.
-- **4 (600줄)**: 600줄 초과 파일 금지(`.eslintrc.json`의 `max-lines`로 강제).
+- **4 (600줄)**: 600줄 초과 파일 금지(`eslint.config.mjs`의 `max-lines`로 강제).
 - **5**: `.agents/GEMINI.md`의 "전체 재작성은 범위 밖으로 표시하고 멈춘다"가 작업 범위와 부딪히면 사용자에게 묻습니다.
 - **6 (강제 수단)**:
   - `.githooks/pre-push`(`git config core.hooksPath .githooks`): `npm run check` 실행 및 `.github/workflows/` 부재 확인
-  - `.eslintrc.json`: `next/core-web-vitals`, 계층 import 제한(`no-restricted-imports`), `@typescript-eslint/no-explicit-any`, `max-lines` 600
+  - `eslint.config.mjs`: `eslint-config-next/core-web-vitals`, `eslint-config-next/typescript`, 계층 import 제한(`no-restricted-imports`), `@typescript-eslint/no-explicit-any`, `max-lines` 600
   - `vitest` 기반 자동 테스트(`tests/`)
 - **8 (전체 CI)**: 로컬에서 `npm run check` (`check:no-ci`, `typecheck`, `lint`, `test`, `build`). 배포 설정 파일은 저장소에 없고 GitHub 배포 기록도 0건이므로, 배포가 설정되기 전에는 배포 단계를 건너뜁니다.
 - **11 (스킬)**: 화면이 있으므로 UI 작업에는 hallmark(새 화면), Impeccable, unslop이 해당합니다. 인증·RLS·API 라우트 작업에는 cloudflare/security-audit-skill. `.agents/skills/`(gstack, superpowers)는 Antigravity용입니다.

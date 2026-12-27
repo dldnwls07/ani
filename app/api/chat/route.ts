@@ -1,6 +1,6 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
 import { NextResponse } from 'next/server'
 import { checkRateLimit, requireAuthenticatedUser } from '@/infrastructure/api/authGuard'
+import { GeminiClientError, generateGeminiText } from '@/infrastructure/ai/geminiClient'
 
 const MAX_MESSAGE_LENGTH = 1000
 const GEMINI_TIMEOUT_MS = 15_000
@@ -34,21 +34,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'JSON 본문을 해석할 수 없습니다.' }, { status: 400 })
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim()
-  if (!apiKey || apiKey === 'your-gemini-api-key' || apiKey.includes('your_')) {
-    return NextResponse.json(
-      { error: 'Gemini API 키가 설정되지 않았습니다.' },
-      { status: 503 }
-    )
-  }
-
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS)
-
   try {
-    const genAI = new GoogleGenerativeAI(apiKey)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
-
     const systemPrompt = [
       '당신은 커플 전용 앱의 AI 비서입니다.',
       '친절하고, 따뜻하며, 위트 있는 말투를 사용하세요.',
@@ -56,19 +42,18 @@ export async function POST(req: Request) {
       '답변은 짧고 명확하게(3문장 이내) 하세요.',
     ].join('\n')
 
-    const result = await model.generateContent([systemPrompt, message], {
-      signal: controller.signal,
+    const responseText = await generateGeminiText({
+      contents: message,
+      systemInstruction: systemPrompt,
+      timeoutMs: GEMINI_TIMEOUT_MS,
     })
-    const responseText = result.response.text()
 
     return NextResponse.json({ data: responseText })
   } catch (error: unknown) {
-    if (controller.signal.aborted) {
-      return NextResponse.json({ error: 'AI 응답 시간이 초과되었습니다.' }, { status: 504 })
+    if (error instanceof GeminiClientError) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode })
     }
-    console.error('[Chat API] Gemini error:', error)
+    console.error('[Chat API] Unexpected error:', error)
     return NextResponse.json({ error: 'AI 답변 생성 중 오류가 발생했습니다.' }, { status: 502 })
-  } finally {
-    clearTimeout(timer)
   }
 }

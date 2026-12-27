@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Heart, Sparkles, Calendar, Check, X, Loader2, ArrowRight, ShieldCheck, Info, AlertCircle } from 'lucide-react'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
@@ -43,18 +43,19 @@ export function DatePlannerModal() {
   const { isModalOpen, closeModal, isGenerating, isVerified, result, targetDate, generate, clear } = useDatePlannerStore()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [localDate, setLocalDate] = useState(targetDate || format(new Date(), 'yyyy-MM-dd'))
+  const [editedDate, setEditedDate] = useState<string | null>(null)
+  const localDate = editedDate ?? targetDate ?? format(new Date(), 'yyyy-MM-dd')
 
-  useEffect(() => {
-    if (isModalOpen && targetDate) {
-      setLocalDate(targetDate)
-      setSaveError(null)
-    }
-  }, [isModalOpen, targetDate])
+  const handleClose = () => {
+    setSaveError(null)
+    setEditedDate(null)
+    closeModal()
+  }
 
   const handleGenerate = async () => {
     if (!couple || !localDate) return
     setSaveError(null)
+    setEditedDate(null)
     generate(couple.id, localDate)
     closeModal()
   }
@@ -125,7 +126,7 @@ export function DatePlannerModal() {
 
       alert('새로운 추천 일정이 캘린더에 등록되었습니다! 💕')
       clear()
-      closeModal()
+      handleClose()
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : '일정 저장 중 오류가 발생했습니다.')
     } finally {
@@ -142,7 +143,7 @@ export function DatePlannerModal() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/60 backdrop-blur-md z-[200]"
-            onClick={closeModal}
+            onClick={handleClose}
           />
           <motion.div
             initial={{ y: '100%' }}
@@ -168,7 +169,7 @@ export function DatePlannerModal() {
                   </p>
                 </div>
                 <button
-                  onClick={closeModal}
+                  onClick={handleClose}
                   className="p-3 bg-gray-50 rounded-2xl text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="w-6 h-6" />
@@ -188,7 +189,7 @@ export function DatePlannerModal() {
                       <input
                         type="date"
                         value={localDate}
-                        onChange={(e) => setLocalDate(e.target.value)}
+                        onChange={(e) => setEditedDate(e.target.value)}
                         className="flex-1 bg-transparent text-lg text-gray-800 font-black focus:outline-none"
                       />
                     </div>
@@ -333,6 +334,7 @@ export function DatePlannerModal() {
                 <button
                   onClick={() => {
                     setSaveError(null)
+                    setEditedDate(null)
                     clear()
                   }}
                   className="flex-1 py-5 bg-gray-50 text-gray-500 font-black rounded-[2rem] hover:bg-gray-100 transition-all active:scale-[0.98]"
