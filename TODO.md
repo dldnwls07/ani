@@ -18,7 +18,7 @@
 - [x] API 키 관리 환경 변수(.env.local) - **Gemini 2.5 Flash 연동 완료** (@be-dev)
 - [x] Row Level Security (RLS) 정책 적용 완료 (@be-dev)
 - [x] 초대 코드 기반 커플 매칭 RPC(match_couple) 적용 완료 (@be-dev)
-- [x] **AI 채팅 비서(ani-Assistant) Gemini 연동 완료** (@agent-skill-dev)
+- [x] **AI 채팅 비서(couple_calendar Assistant) Gemini 연동 완료** (@agent-skill-dev)
 - [x] **[고도화] Superpowers(obra/superpowers) 에이전트 방법론 통합 완료** (@prompt-planner)
 
 ### Phase 3: 도메인 고도화 및 데이터 연동 (완료 ✅)
@@ -66,6 +66,7 @@
 
 ### Phase 10: Git 저장소 동기화 및 품질 안정화 (진행 중)
 - [x] 빌드 복구(`WishlistUseCase`/`AuthUseCase` 복원, `IAuthRepository` 도메인 이동, 타입 오류 해결, `.env.local.example` 보완, ESLint/Vitest/`npm run check`/pre-push 훅 구축, `AGENTS.md` 단일 원본 전환)
+- [x] 저장소 리네임(`dldnwls07/ani` → `dldnwls07/couple_calendar`, `urisai` → `couple_calendar`)에 따른 패키지·메타데이터·문서·코드 식별자 정리
 - [ ] DB 권한 정책(RLS) 수정 및 PGlite 테스트
 - [ ] 가짜 사용자 제거 및 실제 세션 연결
 - [ ] 추천 API 보호 및 정직한 실패 처리
