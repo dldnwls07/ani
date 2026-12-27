@@ -1,6 +1,6 @@
 // ============================================================
 // Supabase Client - Infrastructure layer
-// Lazy-initialized browser client and server client factory
+// Lazy-initialized browser client
 // ============================================================
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
@@ -36,13 +36,3 @@ export const supabaseBrowser: SupabaseClient = new Proxy({} as SupabaseClient, {
     return typeof value === 'function' ? value.bind(client) : value
   },
 })
-
-// Server Component / Route Handler client factory
-export const createServerClient = (): SupabaseClient => {
-  const { url, anonKey } = getRequiredEnv()
-  return createClient(
-    url,
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? anonKey,
-    { auth: { persistSession: false } }
-  )
-}

@@ -10,7 +10,7 @@ const eslintConfig = [
   {
     rules: {
       'max-lines': ['error', { max: 600, skipBlankLines: false, skipComments: false }],
-      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [
         'warn',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
@@ -20,7 +20,6 @@ const eslintConfig = [
   {
     files: ['domain/**/*.ts', 'domain/**/*.tsx'],
     rules: {
-      '@typescript-eslint/no-explicit-any': 'error',
       'no-restricted-imports': [
         'error',
         {
@@ -46,7 +45,6 @@ const eslintConfig = [
   {
     files: ['application/**/*.ts', 'application/**/*.tsx'],
     rules: {
-      '@typescript-eslint/no-explicit-any': 'error',
       'no-restricted-imports': [
         'error',
         {

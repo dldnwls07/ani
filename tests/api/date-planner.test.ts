@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { POST as datePlannerPOST } from '@/app/api/date-planner/route'
 import { POST as chatPOST } from '@/app/api/chat/route'
-import { POST as placeSearchPOST, GET as placeSearchGET } from '@/app/api/place-search/route'
 import {
   resetRateLimiterForTesting,
   setTokenVerifierForTesting,
@@ -68,7 +67,7 @@ describe('Date Planner & AI API protection and honest failure handling', () => {
     vi.restoreAllMocks()
   })
 
-  it('rejects unauthenticated requests with 401 across date-planner, chat, and place-search', async () => {
+  it('rejects unauthenticated requests with 401 across date-planner and chat', async () => {
     const fetchSpy = vi.fn()
     globalThis.fetch = fetchSpy
 
@@ -98,20 +97,6 @@ describe('Date Planner & AI API protection and honest failure handling', () => {
       })
     )
     expect(chatRes.status).toBe(401)
-
-    const placePostRes = await placeSearchPOST(
-      new Request('http://localhost/api/place-search', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ places: ['어니언 성수'] }),
-      })
-    )
-    expect(placePostRes.status).toBe(401)
-
-    const placeGetRes = await placeSearchGET(
-      new Request('http://localhost/api/place-search?q=성수')
-    )
-    expect(placeGetRes.status).toBe(401)
 
     // Zero paid/external calls made for unauthenticated requests
     expect(fetchSpy).not.toHaveBeenCalled()

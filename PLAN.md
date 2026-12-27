@@ -3,7 +3,7 @@
 ## 1. Business Strategy & Goals
 - **시장 목표**: 2030 직장인 및 학생 커플을 타겟으로 한 '지능형 라이프 매니지먼트 플랫폼' 런칭, 1년 내 시장 점유율 10% 확보.
 - **수익 모델**: 프리미엄 멤버십(구독) 및 데이트 코스 제휴 수수료.
-- **AI 전략**: **Google Gemini 2.5 Flash**를 도입하여 비용 효율적이고 초고성능인 AI 비서 환경 구축 완료.
+- **AI 전략**: **Google Gemini 3.8 Flash (`@google/genai`)**를 도입하여 비용 효율적이고 고성능인 AI 비서 환경 구축 완료.
 
 ## 2. 프로젝트 비전
 **"단순한 일정 공유를 넘어, 커플의 일상을 조율하고 유대감을 강화하는 든든한 파트너"**
@@ -15,9 +15,9 @@
 - **핵심 가치**: 실시간 동기화, 지능적 데이트 제안, 프라이버시가 보장되는 둘만의 공간.
 
 ## 4. 기술 스택 (Tech Stack)
-- **Frontend**: Next.js 14 (App Router), Tailwind CSS, Framer Motion, Lucide-react.
+- **Frontend**: Next.js 16 (App Router), Tailwind CSS, Framer Motion, Lucide-react.
 - **Backend/DB**: Supabase (PostgreSQL, Realtime Sync, Storage).
-- **AI Model**: **Google Gemini 2.5 Flash** (Chat, Planning, Analysis).
+- **AI Model**: **Google Gemini 3.8 Flash (`@google/genai`)** (Chat, Planning, Analysis).
 - **AI Harness**: **[Planner-Generator-Evaluator]** 다중 에이전트 루프 기반 고신뢰성 응답 엔진. (Harness Engineering 적용 - 생성자와 검증자가 목표 성능에 도달할 때까지 무한 루프를 도는 구조)
 - **HDD (Harness-Driven Development)**: 모든 에이전트 사이의 결과물은 검증단계를 거치며, 통과하지 못할 경우 피드백과 함께 이전 단계로 루프백(Infinite Loop) 함.
 - **Security**: Row Level Security (RLS)를 통한 철저한 커플간 데이터 격리.

@@ -1,4 +1,4 @@
-import { Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
+import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { UUID, Result } from '@/domain/shared/types'
 
