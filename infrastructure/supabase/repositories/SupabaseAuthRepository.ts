@@ -71,6 +71,12 @@ export class SupabaseAuthRepository implements IAuthRepository {
     return { data: { url: data?.url }, error: null }
   }
 
+  async exchangeCodeForSession(code: string): Promise<Result<void>> {
+    const { error } = await supabaseBrowser.auth.exchangeCodeForSession(code)
+    if (error) return { data: null, error: error.message }
+    return { data: null, error: null }
+  }
+
   async getSession(): Promise<Result<AuthSession>> {
     const { data, error } = await supabaseBrowser.auth.getSession()
     if (error) return { data: null, error: error.message }

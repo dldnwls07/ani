@@ -4,17 +4,22 @@
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 import { UUID, Result } from '@/domain/shared/types'
 
+export interface DateCourseItem {
+  time: string
+  endTime?: string
+  place: string
+  recommendation: string
+  category: string
+  isAI?: boolean
+  mapUrl?: string
+  source?: 'naver' | 'kakao'
+  verified?: boolean
+}
+
 export interface DateCourse {
   title: string
   description: string
-  items: {
-    time: string
-    endTime?: string
-    place: string
-    recommendation: string
-    category: string
-    isAI?: boolean
-  }[]
+  items: DateCourseItem[]
   reason: string
 }
 

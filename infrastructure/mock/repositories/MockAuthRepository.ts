@@ -48,6 +48,10 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: { url: '/auth/callback' }, error: null }
   }
 
+  async exchangeCodeForSession(_code: string): Promise<Result<void>> {
+    return { data: null, error: null }
+  }
+
   async getSession(): Promise<Result<AuthSession>> {
     if (!this.currentUser) return { data: null, error: null }
     return {
