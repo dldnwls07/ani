@@ -1,9 +1,226 @@
 -- CoupleConnect Supabase Database Schema & RLS Policies
--- 버전: 1.1 (멱등성 보장 - 여러 번 실행해도 안전)
--- 실행 방법: Supabase Dashboard > SQL Editor에서 전체 복사 후 Run
+-- Version: 2.1 (Idempotent - safe to execute multiple times on fresh or existing DBs)
+-- Usage: Run in Supabase Dashboard > SQL Editor
 
 -- ============================================================
--- 0. 기존 정책(Policy) 및 함수 초기화 (안전한 재실행을 위해)
+-- 1. Extensions
+-- ============================================================
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- ============================================================
+-- 2. Tables (IF NOT EXISTS for safe re-execution)
+-- ============================================================
+
+-- 2.1 Couples
+CREATE TABLE IF NOT EXISTS public.couples (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  invite_code VARCHAR(6) UNIQUE NOT NULL,
+  partner_1_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  partner_2_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  connection_date DATE,
+  theme_preference JSONB DEFAULT '{"primary": "#FF6B6B", "secondary": "#4ECDC4"}'::jsonb,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.couples'::regclass AND conname = 'unique_partner_1'
+  ) THEN
+    ALTER TABLE public.couples ADD CONSTRAINT unique_partner_1 UNIQUE (partner_1_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.couples'::regclass AND conname = 'unique_partner_2'
+  ) THEN
+    ALTER TABLE public.couples ADD CONSTRAINT unique_partner_2 UNIQUE (partner_2_id);
+  END IF;
+END $$;
+
+-- 2.2 Profiles
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  nickname VARCHAR(50) NOT NULL,
+  avatar_url TEXT,
+  couple_id UUID REFERENCES public.couples(id) ON DELETE SET NULL,
+  status_message VARCHAR(50) DEFAULT '온라인',
+  status_updated_at TIMESTAMPTZ DEFAULT NOW(),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2.3 Schedules
+CREATE TABLE IF NOT EXISTS public.schedules (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+  creator_id UUID NOT NULL REFERENCES public.profiles(id),
+  title VARCHAR(100) NOT NULL,
+  description TEXT,
+  start_datetime TIMESTAMPTZ NOT NULL,
+  end_datetime TIMESTAMPTZ NOT NULL,
+  is_all_day BOOLEAN DEFAULT FALSE,
+  location_data JSONB,
+  schedule_type VARCHAR(20) DEFAULT 'SHARED', -- 'SHARED', 'PRIVATE', 'HIDDEN'
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2.4 Wishlists
+CREATE TABLE IF NOT EXISTS public.wishlists (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+  creator_id UUID NOT NULL REFERENCES public.profiles(id),
+  pioneer_url TEXT,
+  title VARCHAR(100) NOT NULL,
+  category VARCHAR(30), -- 'CAFE', 'RESTAURANT', 'EXHIBITION', 'TRIP', 'ETC'
+  agreed_by VARCHAR(50)[] DEFAULT '{}',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2.5 Anniversaries
+CREATE TABLE IF NOT EXISTS public.anniversaries (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+  title VARCHAR(100) NOT NULL,
+  anniversary_date DATE NOT NULL,
+  is_recurring BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2.6 Messages
+CREATE TABLE IF NOT EXISTS public.messages (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+  sender_id UUID REFERENCES public.profiles(id), -- NULL indicates AI message
+  content TEXT NOT NULL,
+  message_type VARCHAR(20) DEFAULT 'TEXT', -- 'TEXT', 'IMAGE', 'SYSTEM'
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================
+-- 3. Security Helper Functions & Integrity Triggers
+-- ============================================================
+
+-- Non-recursive SECURITY DEFINER lookup for the current authenticated user's couple_id.
+-- NOTE: STABLE volatility is security-critical for pre-UPDATE snapshot semantics in WITH CHECK.
+CREATE OR REPLACE FUNCTION public.get_my_couple_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT couple_id
+  FROM public.profiles
+  WHERE id = auth.uid()
+  LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_my_couple_id() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_couple_id() TO authenticated;
+
+-- Defense-in-depth: block clients from mutating profiles.couple_id directly
+CREATE OR REPLACE FUNCTION public.protect_profile_couple_id()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF current_user IN ('authenticated', 'anon') THEN
+    IF NEW.couple_id IS DISTINCT FROM OLD.couple_id THEN
+      RAISE EXCEPTION 'Direct modification of profile couple_id is not allowed.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_profile_couple_id ON public.profiles;
+CREATE TRIGGER trg_protect_profile_couple_id
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_profile_couple_id();
+
+-- Enforce server timestamps on client-originated couple creation so invite expiry cannot be bypassed
+CREATE OR REPLACE FUNCTION public.normalize_couple_timestamps()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF current_user IN ('authenticated', 'anon') THEN
+    NEW.created_at := NOW();
+    NEW.updated_at := NOW();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_normalize_couple_timestamps ON public.couples;
+CREATE TRIGGER trg_normalize_couple_timestamps
+  BEFORE INSERT ON public.couples
+  FOR EACH ROW
+  EXECUTE FUNCTION public.normalize_couple_timestamps();
+
+-- Prevent clients from mutating couple membership, invite_code, or created_at directly via UPDATE
+CREATE OR REPLACE FUNCTION public.protect_couple_membership()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF current_user IN ('authenticated', 'anon') THEN
+    IF NEW.partner_1_id IS DISTINCT FROM OLD.partner_1_id
+       OR NEW.partner_2_id IS DISTINCT FROM OLD.partner_2_id
+       OR NEW.invite_code IS DISTINCT FROM OLD.invite_code
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+      RAISE EXCEPTION 'Direct modification of couple membership, invite code, or created_at is not allowed.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_couple_membership ON public.couples;
+CREATE TRIGGER trg_protect_couple_membership
+  BEFORE UPDATE ON public.couples
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_couple_membership();
+
+-- Shared trigger: prevent clients from changing immutable creator_id or couple_id columns
+CREATE OR REPLACE FUNCTION public.protect_ownership_columns()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF current_user IN ('authenticated', 'anon') THEN
+    IF NEW.creator_id IS DISTINCT FROM OLD.creator_id
+       OR NEW.couple_id IS DISTINCT FROM OLD.couple_id THEN
+      RAISE EXCEPTION 'Cannot change record creator or couple.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_schedule_ownership ON public.schedules;
+CREATE TRIGGER trg_protect_schedule_ownership
+  BEFORE UPDATE ON public.schedules
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_ownership_columns();
+
+DROP TRIGGER IF EXISTS trg_protect_wishlist_ownership ON public.wishlists;
+CREATE TRIGGER trg_protect_wishlist_ownership
+  BEFORE UPDATE ON public.wishlists
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_ownership_columns();
+
+-- ============================================================
+-- 4. Reset Existing Policies (Idempotent, safe after tables exist)
 -- ============================================================
 DROP POLICY IF EXISTS "Users can create own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Users can view own profile or partner" ON public.profiles;
@@ -21,198 +238,259 @@ DROP POLICY IF EXISTS "Schedules deletable by creator" ON public.schedules;
 DROP POLICY IF EXISTS "Wishlists viewable by couple" ON public.wishlists;
 DROP POLICY IF EXISTS "Wishlists insertable by couple" ON public.wishlists;
 DROP POLICY IF EXISTS "Wishlists updatable by couple" ON public.wishlists;
+DROP POLICY IF EXISTS "Wishlists deletable by couple" ON public.wishlists;
 
 DROP POLICY IF EXISTS "Anniversaries viewable by couple" ON public.anniversaries;
 DROP POLICY IF EXISTS "Anniversaries insertable by couple" ON public.anniversaries;
+DROP POLICY IF EXISTS "Anniversaries updatable by couple" ON public.anniversaries;
+DROP POLICY IF EXISTS "Anniversaries deletable by couple" ON public.anniversaries;
+
+DROP POLICY IF EXISTS "Messages viewable by couple" ON public.messages;
+DROP POLICY IF EXISTS "Messages insertable by couple" ON public.messages;
 
 -- ============================================================
--- 1. Extensions (필수 확장 모듈)
--- ============================================================
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- ============================================================
--- 2. Tables (IF NOT EXISTS로 안전하게 생성)
--- ============================================================
-
--- 2.1 커플 정보 테이블 (Couples)
--- 가장 핵심이 되는 테이블로, 두 사용자를 하나로 묶어줍니다.
-CREATE TABLE IF NOT EXISTS public.couples (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  invite_code VARCHAR(6) UNIQUE NOT NULL, -- 초대 코드 (A7X9Q2 형식)
-  partner_1_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  partner_2_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  connection_date DATE, -- 우리 사귄 날
-  theme_preference JSONB DEFAULT '{"primary": "#FF6B6B", "secondary": "#4ECDC4"}'::jsonb,
-  is_active BOOLEAN DEFAULT TRUE,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- UNIQUE 제약 조건 (이미 있으면 무시)
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'unique_partner_1'
-  ) THEN
-    ALTER TABLE public.couples ADD CONSTRAINT unique_partner_1 UNIQUE (partner_1_id);
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'unique_partner_2'
-  ) THEN
-    ALTER TABLE public.couples ADD CONSTRAINT unique_partner_2 UNIQUE (partner_2_id);
-  END IF;
-END $$;
-
--- 2.2 사용자 프로필 테이블 (Profiles)
-CREATE TABLE IF NOT EXISTS public.profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  nickname VARCHAR(50) NOT NULL,
-  avatar_url TEXT,
-  couple_id UUID REFERENCES public.couples(id) ON DELETE SET NULL,
-  status_message VARCHAR(50) DEFAULT '온라인', -- '공부 중', '회의 중' 등
-  status_updated_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- 2.3 일정 테이블 (Schedules)
-CREATE TABLE IF NOT EXISTS public.schedules (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
-  creator_id UUID NOT NULL REFERENCES public.profiles(id),
-  title VARCHAR(100) NOT NULL,
-  description TEXT,
-  start_datetime TIMESTAMPTZ NOT NULL,
-  end_datetime TIMESTAMPTZ NOT NULL,
-  is_all_day BOOLEAN DEFAULT FALSE,
-  location_data JSONB, -- { "name": "스타벅스", "lat": 12.3, "lng": 45.6 }
-  schedule_type VARCHAR(20) DEFAULT 'SHARED', -- 'SHARED', 'PRIVATE', 'HIDDEN'
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- 2.4 데이트 위시리스트 (Wishlists)
-CREATE TABLE IF NOT EXISTS public.wishlists (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
-  creator_id UUID NOT NULL REFERENCES public.profiles(id),
-  pioneer_url TEXT, -- 인스타그램/블로그 링크
-  title VARCHAR(100) NOT NULL,
-  category VARCHAR(30), -- 'CAFE', 'RESTAURANT', 'EXHIBITION'
-  agreed_by VARCHAR(50)[] DEFAULT '{}',
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- 2.5 기념일 (Anniversaries)
-CREATE TABLE IF NOT EXISTS public.anniversaries (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
-  title VARCHAR(100) NOT NULL,
-  anniversary_date DATE NOT NULL,
-  is_recurring BOOLEAN DEFAULT TRUE, -- 매년 반복
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- ============================================================
--- 3. RLS (Row Level Security) 활성화
+-- 5. Enable Row Level Security (RLS)
 -- ============================================================
 ALTER TABLE public.couples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wishlists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.anniversaries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 -- ============================================================
--- 3.1 Profiles 정책
+-- 5.1 Profiles Policies (authenticated only; anon denied by default)
 -- ============================================================
 CREATE POLICY "Users can create own profile"
   ON public.profiles FOR INSERT
-  WITH CHECK (auth.uid() = id);
+  TO authenticated
+  WITH CHECK (
+    auth.uid() = id
+    AND couple_id IS NULL
+  );
 
 CREATE POLICY "Users can view own profile or partner"
   ON public.profiles FOR SELECT
+  TO authenticated
   USING (
-    auth.uid() = id OR
-    couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid())
+    auth.uid() = id
+    OR (
+      public.get_my_couple_id() IS NOT NULL
+      AND couple_id = public.get_my_couple_id()
+    )
   );
 
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
-  USING (auth.uid() = id);
+  TO authenticated
+  USING (auth.uid() = id)
+  WITH CHECK (
+    auth.uid() = id
+    AND couple_id IS NOT DISTINCT FROM public.get_my_couple_id()
+  );
 
 -- ============================================================
--- 3.2 Couples 정책
+-- 5.2 Couples Policies (authenticated only)
 -- ============================================================
 CREATE POLICY "Couples viewable by members"
   ON public.couples FOR SELECT
+  TO authenticated
   USING (auth.uid() = partner_1_id OR auth.uid() = partner_2_id);
 
 CREATE POLICY "Couples insertable by authenticated users"
   ON public.couples FOR INSERT
-  WITH CHECK (auth.uid() IS NOT NULL);
+  TO authenticated
+  WITH CHECK (
+    auth.uid() IS NOT NULL
+    AND partner_1_id = auth.uid()
+    AND partner_2_id IS NULL
+    AND invite_code ~ '^[A-Z0-9]{6}$'
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND couple_id IS NULL
+    )
+  );
 
 CREATE POLICY "Couples updatable by members"
   ON public.couples FOR UPDATE
-  USING (auth.uid() = partner_1_id OR auth.uid() = partner_2_id);
+  TO authenticated
+  USING (auth.uid() = partner_1_id OR auth.uid() = partner_2_id)
+  WITH CHECK (auth.uid() = partner_1_id OR auth.uid() = partner_2_id);
 
 -- ============================================================
--- 3.3 Schedules 정책
+-- 5.3 Schedules Policies (authenticated only)
 -- ============================================================
 CREATE POLICY "Schedules viewable by couple"
   ON public.schedules FOR SELECT
-  USING (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+    AND (schedule_type = 'SHARED' OR creator_id = auth.uid())
+  );
 
 CREATE POLICY "Schedules insertable by couple"
   ON public.schedules FOR INSERT
-  WITH CHECK (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+    AND creator_id = auth.uid()
+  );
 
 CREATE POLICY "Schedules updatable by couple"
   ON public.schedules FOR UPDATE
-  USING (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+    AND (schedule_type = 'SHARED' OR creator_id = auth.uid())
+  )
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+    AND (schedule_type = 'SHARED' OR creator_id = auth.uid())
+  );
 
 CREATE POLICY "Schedules deletable by creator"
   ON public.schedules FOR DELETE
-  USING (creator_id = auth.uid());
+  TO authenticated
+  USING (
+    creator_id = auth.uid()
+    AND public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
 
 -- ============================================================
--- 3.4 Wishlists & Anniversaries 정책
+-- 5.4 Wishlists Policies (authenticated only)
 -- ============================================================
 CREATE POLICY "Wishlists viewable by couple"
   ON public.wishlists FOR SELECT
-  USING (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
 
 CREATE POLICY "Wishlists insertable by couple"
   ON public.wishlists FOR INSERT
-  WITH CHECK (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+    AND creator_id = auth.uid()
+  );
 
 CREATE POLICY "Wishlists updatable by couple"
   ON public.wishlists FOR UPDATE
-  USING (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  )
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
 
+CREATE POLICY "Wishlists deletable by couple"
+  ON public.wishlists FOR DELETE
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
+
+-- ============================================================
+-- 5.5 Anniversaries Policies (authenticated only)
+-- ============================================================
 CREATE POLICY "Anniversaries viewable by couple"
   ON public.anniversaries FOR SELECT
-  USING (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
 
 CREATE POLICY "Anniversaries insertable by couple"
   ON public.anniversaries FOR INSERT
-  WITH CHECK (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
+  TO authenticated
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
+
+CREATE POLICY "Anniversaries updatable by couple"
+  ON public.anniversaries FOR UPDATE
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  )
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
+
+CREATE POLICY "Anniversaries deletable by couple"
+  ON public.anniversaries FOR DELETE
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
 
 -- ============================================================
--- 4. RPC 함수: 초대 코드로 커플 매칭
+-- 5.6 Messages Policies (authenticated only)
 -- ============================================================
-CREATE OR REPLACE FUNCTION match_couple(p_invite_code VARCHAR)
-RETURNS UUID AS $$
+CREATE POLICY "Messages viewable by couple"
+  ON public.messages FOR SELECT
+  TO authenticated
+  USING (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+  );
+
+CREATE POLICY "Messages insertable by couple"
+  ON public.messages FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.get_my_couple_id() IS NOT NULL
+    AND couple_id = public.get_my_couple_id()
+    AND (sender_id IS NULL OR sender_id = auth.uid())
+  );
+
+-- ============================================================
+-- 6. RPC Function: Match Couple by Invite Code
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.match_couple(p_invite_code VARCHAR)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_couple_id UUID;
   v_partner_1 UUID;
   v_my_id UUID;
+  v_locked_count INT;
+  v_already_coupled_count INT;
 BEGIN
   v_my_id := auth.uid();
 
-  -- 1. 코드에 해당하는 커플 레코드 탐색 및 검증
+  IF v_my_id IS NULL THEN
+    RAISE EXCEPTION '로그인이 필요합니다.';
+  END IF;
+
+  -- Lock candidate couple row to prevent concurrent matching races
   SELECT id, partner_1_id INTO v_couple_id, v_partner_1
   FROM public.couples
-  WHERE invite_code = p_invite_code AND partner_2_id IS NULL;
+  WHERE invite_code = UPPER(TRIM(p_invite_code))
+    AND partner_1_id IS NOT NULL
+    AND partner_2_id IS NULL
+    AND is_active = TRUE
+    AND created_at >= NOW() - INTERVAL '7 days'
+  FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION '유효하지 않거나 만료된 초대 코드입니다.';
@@ -222,68 +500,67 @@ BEGIN
     RAISE EXCEPTION '본인이 생성한 코드로는 매칭할 수 없습니다.';
   END IF;
 
-  -- 2. partner_2_id 설정
+  -- Lock both profiles in deterministic UUID order to avoid deadlocks and verify both exist & are unmatched
+  WITH locked_profiles AS (
+    SELECT id, couple_id
+    FROM public.profiles
+    WHERE id IN (v_partner_1, v_my_id)
+    ORDER BY id
+    FOR UPDATE
+  )
+  SELECT
+    COUNT(*),
+    COUNT(*) FILTER (WHERE couple_id IS NOT NULL)
+  INTO v_locked_count, v_already_coupled_count
+  FROM locked_profiles;
+
+  IF v_locked_count < 2 THEN
+    RAISE EXCEPTION '프로필이 존재하지 않습니다.';
+  END IF;
+
+  IF v_already_coupled_count > 0 THEN
+    RAISE EXCEPTION '이미 커플에 연결되어 있습니다.';
+  END IF;
+
+  -- Clean up any stale pending invite created by the joining user so it cannot hijack later
+  DELETE FROM public.couples
+  WHERE partner_1_id = v_my_id
+    AND partner_2_id IS NULL
+    AND id <> v_couple_id;
+
   UPDATE public.couples
-  SET partner_2_id = v_my_id
+  SET partner_2_id = v_my_id,
+      updated_at = NOW()
   WHERE id = v_couple_id;
 
-  -- 3. 두 사용자의 profile에 couple_id 매핑
   UPDATE public.profiles
-  SET couple_id = v_couple_id
+  SET couple_id = v_couple_id,
+      updated_at = NOW()
   WHERE id IN (v_partner_1, v_my_id);
 
   RETURN v_couple_id;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
--- 2.6 채팅 메시지 테이블 (Messages)
-CREATE TABLE IF NOT EXISTS public.messages (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
-  sender_id UUID REFERENCES public.profiles(id), -- NULL이면 AI가 보낸 메시지
-  content TEXT NOT NULL,
-  message_type VARCHAR(20) DEFAULT 'TEXT', -- 'TEXT', 'IMAGE', 'SYSTEM'
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
+REVOKE ALL ON FUNCTION public.match_couple(VARCHAR) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.match_couple(VARCHAR) TO authenticated;
 
 -- ============================================================
--- 3. RLS (Row Level Security) 활성화
--- ============================================================
-ALTER TABLE public.couples ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.wishlists ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.anniversaries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
-
--- ... (기타 정책 생략) ...
-
--- 3.5 Messages 정책
-CREATE POLICY "Messages viewable by couple" ON public.messages FOR SELECT USING (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
-CREATE POLICY "Messages insertable by couple" ON public.messages FOR INSERT WITH CHECK (couple_id = (SELECT couple_id FROM public.profiles WHERE id = auth.uid()));
-
--- ============================================================
--- 4. RPC 함수: 초대 코드로 커플 매칭
--- ============================================================
--- ... (기본 match_couple 함수 유지) ...
-
--- ============================================================
--- 5. Realtime 통신 활성화
+-- 7. Realtime Publication Setup (Idempotent)
 -- ============================================================
 DO $$
+DECLARE
+  tbl TEXT;
 BEGIN
-  -- messages 테이블 realtime 등록
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime' AND tablename = 'messages'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE messages;
-  END IF;
-  
-  -- 기존 테이블 유지...
+  FOREACH tbl IN ARRAY ARRAY['messages', 'schedules', 'profiles', 'wishlists', 'couples']
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = tbl
+    ) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+    END IF;
+  END LOOP;
 END $$;
-
--- ============================================================
--- ✅ 스키마 적용 완료! Table Editor에서 테이블 5개를 확인하세요.
--- couples / profiles / schedules / wishlists / anniversaries
--- ============================================================

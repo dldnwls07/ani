@@ -67,7 +67,6 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 알려진 문제
 
-- `schema.sql`의 RLS 정책이 무한 재귀를 일으켜 주요 테이블 조회가 실패합니다.
 - 로그인해도 `useAuthStore`, `useCoupleStore`의 고정된 개발용 커플이 쓰입니다.
 - 추천이 실패해도 성공처럼 보이고, 저장 결과의 `error`를 확인하지 않는 화면이 있습니다.
 - `gemini-2.5-flash`와 `@google/generative-ai`는 지원이 끝났습니다.
