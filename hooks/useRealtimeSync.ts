@@ -3,70 +3,76 @@ import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 
+interface ProfileRealtimeRow {
+  status_message?: string | null
+  status_updated_at?: string | null
+  nickname?: string | null
+  avatar_url?: string | null
+}
+
 /**
- * useRealtimeSync - 파트너의 상태 변화 및 실시간 인터랙션(콕 찌르기, 하트 등)을 감지합니다.
+ * Subscribes to partner profile updates and couple realtime broadcasts.
  */
 export function useRealtimeSync() {
-  const { user } = useAuthStore()
-  const { couple, partner, setPartner } = useCoupleStore()
+  const userId = useAuthStore((s) => s.user?.id)
+  const coupleId = useCoupleStore((s) => s.couple?.id)
+  const partnerId = useCoupleStore((s) => s.partner?.id)
+  const setPartner = useCoupleStore((s) => s.setPartner)
 
   useEffect(() => {
-    if (!user || !couple || !partner) return
+    if (!userId || !coupleId || !partnerId) return
 
-    // 1. 개발 모드 체크
-    const isDevMode = user.id.startsWith('00000000')
-    if (isDevMode) return
+    const channel = supabaseBrowser.channel(`couple-realtime-${coupleId}`)
 
-    // 2. 실시간 채널 생성 (커플 전용 채널)
-    const channel = supabaseBrowser.channel(`couple-realtime-${couple.id}`)
-
-    // [A] 파트너 프로필 업데이트 감지 (DB 기반)
     channel.on(
       'postgres_changes',
-      { 
-        event: 'UPDATE', 
-        schema: 'public', 
-        table: 'profiles', 
-        filter: `id=eq.${partner.id}` 
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'profiles',
+        filter: `id=eq.${partnerId}`,
       },
-      (payload: any) => {
-        if (payload.new) {
+      (payload: { new?: ProfileRealtimeRow }) => {
+        const updated = payload.new
+        const currentPartner = useCoupleStore.getState().partner
+        if (updated && currentPartner) {
           setPartner({
-            ...partner,
-            statusMessage: payload.new.status_message,
-            statusUpdatedAt: payload.new.status_updated_at,
-            nickname: payload.new.nickname,
-            avatarUrl: payload.new.avatar_url
+            ...currentPartner,
+            statusMessage:
+              updated.status_message !== undefined
+                ? updated.status_message ?? '온라인'
+                : currentPartner.statusMessage,
+            statusUpdatedAt:
+              updated.status_updated_at !== undefined
+                ? updated.status_updated_at ?? currentPartner.statusUpdatedAt
+                : currentPartner.statusUpdatedAt,
+            nickname:
+              updated.nickname !== undefined
+                ? updated.nickname ?? currentPartner.nickname
+                : currentPartner.nickname,
+            avatarUrl:
+              'avatar_url' in updated
+                ? updated.avatar_url ?? undefined
+                : currentPartner.avatarUrl,
           })
         }
       }
     )
 
-    // [B] 실시간 브로드캐스트 감지 (휘발성 인터랙션)
-    channel.on(
-      'broadcast',
-      { event: 'interaction' },
-      ({ payload }) => {
-        // 내가 보낸 것은 무시
-        if (payload.senderId === user.id) return
+    channel.on('broadcast', { event: 'interaction' }, ({ payload }) => {
+      if (payload?.senderId === userId) return
 
-        // 전역 이벤트로 전파 (DashboardPage 등에서 수신)
-        if (payload.type === 'poke') {
-          window.dispatchEvent(new CustomEvent('partner-poke'))
-        } else if (payload.type === 'heart') {
-          window.dispatchEvent(new CustomEvent('partner-heart'))
-        }
-      }
-    )
-
-    channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        console.log('[Realtime] Couple channel connected:', couple.id)
+      if (payload?.type === 'poke') {
+        window.dispatchEvent(new CustomEvent('partner-poke'))
+      } else if (payload?.type === 'heart') {
+        window.dispatchEvent(new CustomEvent('partner-heart'))
       }
     })
 
-    return () => { 
-      supabaseBrowser.removeChannel(channel) 
+    channel.subscribe()
+
+    return () => {
+      supabaseBrowser.removeChannel(channel)
     }
-  }, [user, couple, partner, setPartner])
+  }, [userId, coupleId, partnerId, setPartner])
 }

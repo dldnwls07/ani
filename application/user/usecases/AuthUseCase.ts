@@ -28,6 +28,10 @@ export class AuthUseCase {
     return this.authRepository.signInWithGoogle()
   }
 
+  async exchangeCodeForSession(code: string): Promise<Result<void>> {
+    return this.authRepository.exchangeCodeForSession(code)
+  }
+
   async getSession(): Promise<Result<AuthSession>> {
     return this.authRepository.getSession()
   }

@@ -19,6 +19,6 @@ export interface Schedule extends BaseEntity {
   startDatetime: string   // ISO datetime string
   endDatetime: string
   isAllDay: boolean
-  locationData?: LocationData
+  locationData?: LocationData | null
   scheduleType: ScheduleType
 }

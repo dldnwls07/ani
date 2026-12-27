@@ -22,5 +22,6 @@ export interface IAuthRepository {
   signUp(email: string, password: string, nickname: string): Promise<Result<User>>
   signOut(): Promise<Result<void>>
   signInWithGoogle(): Promise<Result<OAuthRedirectResult>>
+  exchangeCodeForSession(code: string): Promise<Result<void>>
   getSession(): Promise<Result<AuthSession>>
 }

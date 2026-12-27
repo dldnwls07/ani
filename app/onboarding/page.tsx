@@ -4,13 +4,16 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Copy, Check, ArrowRight, Loader2, Sparkles } from 'lucide-react'
-import { coupleUseCase } from '@/infrastructure/di/usecases'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
+import { coupleUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { useAuthStore } from '@/hooks/useAuthStore'
+import { useCoupleStore } from '@/hooks/useCoupleStore'
 
 type Step = 'choice' | 'create' | 'join'
 
 export default function OnboardingPage() {
   const router = useRouter()
+  const { user, setUser } = useAuthStore()
+  const { setCouple, setPartner } = useCoupleStore()
   const [step, setStep] = useState<Step>('choice')
   const [inviteCode, setInviteCode] = useState('')
   const [generatedCode, setGeneratedCode] = useState('')
@@ -22,32 +25,65 @@ export default function OnboardingPage() {
   const handleCreateCouple = async () => {
     setLoading(true)
     setError(null)
-    const { data: sessionData } = await supabaseBrowser.auth.getSession()
-    const user = sessionData?.session?.user
-    if (!user) { setError('로그인이 필요합니다.'); setLoading(false); return }
 
-    const { data, error } = await coupleUseCase.createCouple(
-      user.id,
-      connectionDate || undefined
-    )
-    if (error) { setError(error); setLoading(false); return }
+    try {
+      if (!user) {
+        setError('로그인이 필요합니다.')
+        return
+      }
 
-    setGeneratedCode(data!.inviteCode)
-    setLoading(false)
+      const { data, error: createError } = await coupleUseCase.createCouple(
+        user.id,
+        connectionDate || undefined
+      )
+      if (createError || !data) {
+        setError(createError ?? '초대 코드 생성에 실패했습니다.')
+        return
+      }
+
+      setGeneratedCode(data.inviteCode)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '초대 코드 생성 중 오류가 발생했습니다.')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(generatedCode)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(generatedCode)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError('클립보드 복사에 실패했습니다. 코드를 직접 선택해 복사해 주세요.')
+    }
   }
 
   const handleJoinCouple = async () => {
     setLoading(true)
     setError(null)
-    const { error } = await coupleUseCase.matchCouple(inviteCode.toUpperCase())
-    if (error) { setError(error); setLoading(false); return }
-    router.push('/dashboard')
+    try {
+      const { error: matchError } = await coupleUseCase.matchCouple(inviteCode.trim().toUpperCase())
+      if (matchError) {
+        setError(matchError)
+        return
+      }
+
+      const hydrated = await sessionBootstrapUseCase.hydrateSession()
+      if (hydrated.error || !hydrated.data || !hydrated.data.couple) {
+        setError(hydrated.error ?? '커플 정보를 동기화하지 못했습니다. 다시 시도해 주세요.')
+        return
+      }
+
+      setUser(hydrated.data.user)
+      setCouple(hydrated.data.couple)
+      setPartner(hydrated.data.partner)
+      router.replace('/dashboard')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '커플 연결 중 오류가 발생했습니다.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -59,7 +95,6 @@ export default function OnboardingPage() {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-sm"
       >
-        {/* 헤더 */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-rose-400 to-pink-500 rounded-2xl shadow-lg mb-4">
             <Heart className="w-8 h-8 text-white fill-white" />
@@ -68,7 +103,6 @@ export default function OnboardingPage() {
           <p className="text-sm text-gray-400 mt-1">파트너와 함께 시작하세요 💕</p>
         </div>
 
-        {/* Step: 선택 */}
         {step === 'choice' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
             <button
@@ -101,7 +135,6 @@ export default function OnboardingPage() {
           </motion.div>
         )}
 
-        {/* Step: 초대 코드 생성 */}
         {step === 'create' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
             {!generatedCode ? (
@@ -122,7 +155,14 @@ export default function OnboardingPage() {
                   disabled={loading}
                   className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 transition-all shadow-md"
                 >
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>초대 코드 생성</span><ArrowRight className="w-4 h-4" /></>}
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>초대 코드 생성</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </>
             ) : (
@@ -136,17 +176,28 @@ export default function OnboardingPage() {
                   onClick={handleCopy}
                   className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-2 text-gray-600 hover:bg-gray-50 transition-all"
                 >
-                  {copied ? <><Check className="w-4 h-4 text-green-500" /><span className="text-green-500">복사됨!</span></> : <><Copy className="w-4 h-4" /><span>코드 복사</span></>}
+                  {copied ? (
+                    <>
+                      <Check className="w-4 h-4 text-green-500" />
+                      <span className="text-green-500">복사됨!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>코드 복사</span>
+                    </>
+                  )}
                 </button>
-                <p className="text-xs text-gray-400">파트너가 연결하면 자동으로 대시보드로 이동됩니다</p>
+                <p className="text-xs text-gray-400">파트너가 연결을 완료한 뒤 새로고침하면 대시보드로 이동합니다</p>
               </div>
             )}
             {error && <p className="text-xs text-red-500 text-center">{error}</p>}
-            <button onClick={() => setStep('choice')} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors">← 뒤로</button>
+            <button onClick={() => setStep('choice')} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors">
+              ← 뒤로
+            </button>
           </motion.div>
         )}
 
-        {/* Step: 코드 입력 */}
         {step === 'join' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
             <div>
@@ -164,13 +215,15 @@ export default function OnboardingPage() {
             <button
               id="join-btn"
               onClick={handleJoinCouple}
-              disabled={loading || inviteCode.length !== 6}
+              disabled={loading || inviteCode.trim().length !== 6}
               className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 disabled:opacity-40 hover:opacity-90 transition-all shadow-md"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>연결하기 💕</span></>}
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>연결하기 💕</span>}
             </button>
             {error && <p className="text-xs text-red-500 text-center">{error}</p>}
-            <button onClick={() => setStep('choice')} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors">← 뒤로</button>
+            <button onClick={() => setStep('choice')} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors">
+              ← 뒤로
+            </button>
           </motion.div>
         )}
       </motion.div>

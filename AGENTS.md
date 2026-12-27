@@ -19,7 +19,7 @@
 
 현재 어긋난 곳(따라 하지 말 것):
 - `application`의 `Chat/DatePlanner` 유스케이스는 `supabaseBrowser`를 직접 호출합니다.
-- `app/`의 `calendar`, `dashboard`, `login`, `onboarding`과 `hooks/useRealtimeSync.ts`가 `supabaseBrowser`를 직접 씁니다.
+- `app/calendar`와 `hooks/useRealtimeSync.ts`, `hooks/useSessionSync.ts`가 Realtime/Auth 구독을 위해 `supabaseBrowser`를 직접 씁니다.
 
 ## 명령
 
@@ -67,8 +67,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 알려진 문제
 
-- 로그인해도 `useAuthStore`, `useCoupleStore`의 고정된 개발용 커플이 쓰입니다.
-- 추천이 실패해도 성공처럼 보이고, 저장 결과의 `error`를 확인하지 않는 화면이 있습니다.
+- 추천이 실패해도 성공처럼 보이는 문제가 남아 있습니다.
 - `gemini-2.5-flash`와 `@google/generative-ai`는 지원이 끝났습니다.
 - `README.md`가 없고, `DELIVERY_REPORT.md`의 "`any` 제거"는 현재 코드와 다릅니다.
 - 장소 검색·이름 비교 코드가 `date-planner`와 `place-search` 라우트에 중복되고, Zapier 함수가 두 벌입니다.

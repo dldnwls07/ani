@@ -4,73 +4,95 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
-import { authUseCase } from '@/infrastructure/di/usecases'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
+import { authUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { useAuthStore } from '@/hooks/useAuthStore'
+import { useCoupleStore } from '@/hooks/useCoupleStore'
 
 type Mode = 'login' | 'signup'
 
 export default function AuthPage() {
   const router = useRouter()
+  const { setUser, setInitialized } = useAuthStore()
+  const { setCouple, setPartner } = useCoupleStore()
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [nickname, setNickname] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const syncAndRedirect = async () => {
+    const hydrated = await sessionBootstrapUseCase.hydrateSession()
+    if (hydrated.error || !hydrated.data || hydrated.data.status === 'unauthenticated') {
+      setError(hydrated.error ?? '프로필을 불러오지 못했습니다. 다시 시도해 주세요.')
+      return false
+    }
+
+    setUser(hydrated.data.user)
+    setCouple(hydrated.data.couple)
+    setPartner(hydrated.data.partner)
+    setInitialized(true)
+
+    if (hydrated.data.couple) {
+      router.replace('/dashboard')
+    } else {
+      router.replace('/onboarding')
+    }
+    return true
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setNotice(null)
 
-    if (mode === 'login') {
-      const { data, error } = await authUseCase.signIn(email, password)
-      if (error) { setError(error); setLoading(false); return }
+    try {
+      if (mode === 'login') {
+        const { error: signInError } = await authUseCase.signIn(email, password)
+        if (signInError) {
+          setError(signInError)
+          return
+        }
 
-      // 로그인 후 프로필 존재 여부 확인
-      const { data: profile } = await supabaseBrowser
-        .from('profiles')
-        .select('couple_id')
-        .eq('id', data!.id)
-        .single()
-
-      if (profile?.couple_id) {
-        router.push('/dashboard')
+        await syncAndRedirect()
       } else {
-        router.push('/onboarding')
+        const { data, error: signUpError } = await authUseCase.signUp(email, password, nickname)
+        if (signUpError) {
+          setError(signUpError)
+          return
+        }
+
+        if (!data) {
+          setError('회원가입에 실패했습니다.')
+          return
+        }
+
+        const { data: session, error: sessionError } = await authUseCase.getSession()
+        if (sessionError) {
+          setError(sessionError)
+          return
+        }
+
+        if (!session) {
+          // Email confirmation enabled: profile will be created automatically on first verified login
+          setNotice('인증 이메일을 보냈습니다! 이메일 확인 후 로그인해 주세요.')
+          setMode('login')
+          return
+        }
+
+        await syncAndRedirect()
       }
-    } else {
-      const { data, error: signUpError } = await authUseCase.signUp(email, password, nickname)
-      if (signUpError) { setError(signUpError); setLoading(false); return }
-
-      if (!data) {
-        setError('회원가입에 실패했습니다.')
-        setLoading(false)
-        return
-      }
-
-      // 프로필 생성 시도
-      const { error: profileError } = await supabaseBrowser.from('profiles').insert({
-        id: data.id,
-        nickname,
-      })
-
-      if (profileError) {
-        // 세션이 없는 경우 (이메일 인증 대기 중일 가능성 농후)
-        console.error('Profile Update Error:', profileError)
-        setError('인증 이메일을 보냈습니다! 이메일 확인 후 로그인해 주세요.')
-        setLoading(false)
-        return
-      }
-
-      router.push('/onboarding')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '요청 처리 중 오류가 발생했습니다.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-white to-pink-50 flex items-center justify-center p-5">
-      {/* 배경 블러 장식 */}
       <div className="absolute top-20 -left-20 w-72 h-72 bg-rose-200 rounded-full blur-3xl opacity-30 pointer-events-none" />
       <div className="absolute bottom-20 -right-20 w-72 h-72 bg-pink-200 rounded-full blur-3xl opacity-30 pointer-events-none" />
 
@@ -80,7 +102,6 @@ export default function AuthPage() {
         transition={{ duration: 0.5 }}
         className="w-full max-w-sm relative"
       >
-        {/* 로고 */}
         <div className="text-center mb-8">
           <motion.div
             animate={{ scale: [1, 1.1, 1] }}
@@ -93,12 +114,16 @@ export default function AuthPage() {
           <p className="text-sm text-gray-400 mt-1">우리만의 공간</p>
         </div>
 
-        {/* 탭 전환 */}
         <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
           {(['login', 'signup'] as Mode[]).map((m) => (
             <button
               key={m}
-              onClick={() => { setMode(m); setError(null) }}
+              type="button"
+              onClick={() => {
+                setMode(m)
+                setError(null)
+                setNotice(null)
+              }}
               className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                 mode === m
                   ? 'bg-white text-gray-800 shadow-sm'
@@ -110,7 +135,6 @@ export default function AuthPage() {
           ))}
         </div>
 
-        {/* 폼 */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <motion.div
@@ -126,6 +150,7 @@ export default function AuthPage() {
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 required
+                maxLength={50}
                 className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
               />
             </motion.div>
@@ -158,11 +183,21 @@ export default function AuthPage() {
             />
           </div>
 
+          {notice && (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-xs text-emerald-700 text-center bg-emerald-50 py-2 px-3 rounded-lg"
+            >
+              {notice}
+            </motion.p>
+          )}
+
           {error && (
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="text-xs text-red-500 text-center bg-red-50 py-2 rounded-lg"
+              className="text-xs text-red-500 text-center bg-red-50 py-2 px-3 rounded-lg"
             >
               {error}
             </motion.p>
@@ -185,7 +220,6 @@ export default function AuthPage() {
           </button>
         </form>
 
-        {/* 구분선 */}
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-100"></div>
@@ -195,18 +229,27 @@ export default function AuthPage() {
           </div>
         </div>
 
-        {/* 소셜 로그인 버튼 */}
         <div className="space-y-3">
           <button
             id="google-login-btn"
+            type="button"
+            disabled={loading}
             onClick={async () => {
               setLoading(true)
-              const { error } = await authUseCase.signInWithGoogle()
-              if (error) { setError(error); setLoading(false); }
+              setError(null)
+              const { error: oauthError } = await authUseCase.signInWithGoogle()
+              if (oauthError) {
+                setError(oauthError)
+                setLoading(false)
+              }
             }}
-            className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-[98%] transition-all shadow-sm"
+            className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
           >
-            <img src="https://www.gstatic.com/firebase/anonymous-scan/google.svg" alt="Google" className="w-5 h-5" />
+            <img
+              src="https://www.gstatic.com/firebase/anonymous-scan/google.svg"
+              alt="Google"
+              className="w-5 h-5"
+            />
             <span>Google로 계속하기</span>
           </button>
         </div>

@@ -2,15 +2,26 @@
 // Composition Root - Wires concrete Supabase repositories into UseCases
 // ============================================================
 import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
+import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBootstrapUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
+import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 import { SupabaseWishlistRepository } from '@/infrastructure/supabase/repositories/SupabaseWishlistRepository'
 
-export const authUseCase = new AuthUseCase(new SupabaseAuthRepository())
-export const coupleUseCase = new CoupleUseCase(new SupabaseCoupleRepository())
+const authRepository = new SupabaseAuthRepository()
+const userRepository = new SupabaseUserRepository()
+const coupleRepository = new SupabaseCoupleRepository()
+
+export const authUseCase = new AuthUseCase(authRepository)
+export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
+  authRepository,
+  userRepository,
+  coupleRepository
+)
+export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const scheduleUseCase = new ScheduleUseCase(new SupabaseScheduleRepository())
 export const wishlistUseCase = new WishlistUseCase(new SupabaseWishlistRepository())
