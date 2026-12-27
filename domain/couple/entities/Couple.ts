@@ -1,5 +1,5 @@
 // ============================================================
-// Couple 도메인 엔티티
+// Couple Domain Entity
 // ============================================================
 import { BaseEntity, UUID } from '@/domain/shared/types'
 
@@ -9,23 +9,34 @@ export interface ThemePreference {
 }
 
 export interface Couple extends BaseEntity {
-  inviteCode: string          // 6자리 초대 코드 (e.g. "A7X9Q2")
+  inviteCode: string          // 6-character invite code (e.g. "A7X9Q2")
   partner1Id?: UUID
   partner2Id?: UUID
-  connectionDate?: string     // 사귄 날 (ISO date string)
+  connectionDate?: string     // ISO date string
   themePreference: ThemePreference
   isActive: boolean
 }
 
-// 값 객체: 초대 코드 생성 규칙
+// Value Object: Cryptographically secure invite code generation and validation
 export class InviteCode {
   private static readonly CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   private static readonly LENGTH = 6
 
   static generate(): string {
-    return Array.from({ length: this.LENGTH }, () =>
-      this.CHARSET[Math.floor(Math.random() * this.CHARSET.length)]
-    ).join('')
+    const maxByte = Math.floor(256 / this.CHARSET.length) * this.CHARSET.length
+    const chars: string[] = []
+    const buf = new Uint8Array(this.LENGTH * 2)
+
+    while (chars.length < this.LENGTH) {
+      crypto.getRandomValues(buf)
+      for (let i = 0; i < buf.length && chars.length < this.LENGTH; i++) {
+        if (buf[i] < maxByte) {
+          chars.push(this.CHARSET[buf[i] % this.CHARSET.length])
+        }
+      }
+    }
+
+    return chars.join('')
   }
 
   static isValid(code: string): boolean {
