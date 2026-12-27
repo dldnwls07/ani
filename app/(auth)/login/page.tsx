@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
-import { authUseCase } from '@/application/user/usecases/AuthUseCase'
+import { authUseCase } from '@/infrastructure/di/usecases'
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 
 type Mode = 'login' | 'signup'

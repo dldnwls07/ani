@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, Plus, Heart, MapPin, X, Trash2, ExternalLink, Utensils, Coffee, Camera, Plane } from 'lucide-react'
-import { wishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
+import { wishlistUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { WishItem, WishCategory } from '@/domain/wishlist/entities/WishItem'
@@ -53,7 +53,7 @@ export default function WishlistPage() {
   // 동의(좋아요) 토글
   const handleToggleAgree = async (id: string, currentAgreed: string[]) => {
     if (!user) return
-    const { data, error } = await wishlistUseCase.toggleAgree(id as any, user.id as any, currentAgreed as any)
+    const { data, error } = await wishlistUseCase.toggleAgree(id, user.id, currentAgreed)
     if (!error && data) {
       setWishlist(prev => prev.map(w => w.id === id ? { ...w, agreedBy: data } : w))
     }
@@ -119,14 +119,14 @@ export default function WishlistPage() {
                    {/* 같이 한 사람들 아바타 등 표시 가능 */}
                 </div>
                 <button 
-                   onClick={() => handleToggleAgree(wish.id, wish.agreedBy as any)}
+                   onClick={() => handleToggleAgree(wish.id, wish.agreedBy)}
                    className={`px-4 py-2 rounded-2xl flex items-center space-x-2 transition-all ${
-                     wish.agreedBy.includes(user?.id as any) 
+                     user && wish.agreedBy.includes(user.id)
                      ? 'bg-rose-500 text-white shadow-lg shadow-rose-200' 
                      : 'bg-gray-50 text-gray-400'
                    }`}
                 >
-                  <Heart className={`w-4 h-4 ${wish.agreedBy.includes(user?.id as any) ? 'fill-white' : ''}`} />
+                  <Heart className={`w-4 h-4 ${user && wish.agreedBy.includes(user.id) ? 'fill-white' : ''}`} />
                   <span className="text-xs font-black">{wish.agreedBy.length > 0 ? wish.agreedBy.length : '나도 가고싶어'}</span>
                 </button>
               </div>

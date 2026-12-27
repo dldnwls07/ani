@@ -1,13 +1,11 @@
 import { supabaseBrowser } from '../client'
 import { User } from '@/domain/user/entities/User'
+import {
+  AuthSession,
+  IAuthRepository,
+  OAuthRedirectResult,
+} from '@/domain/user/repositories/IAuthRepository'
 import { Result } from '@/domain/shared/types'
-
-export interface IAuthRepository {
-  signIn(email: string, password: string): Promise<Result<User>>
-  signUp(email: string, password: string, nickname: string): Promise<Result<User>>
-  signOut(): Promise<Result<void>>
-  getSession(): Promise<Result<any>>
-}
 
 export class SupabaseAuthRepository implements IAuthRepository {
   async signIn(email: string, password: string): Promise<Result<User>> {
@@ -15,8 +13,23 @@ export class SupabaseAuthRepository implements IAuthRepository {
       email,
       password,
     })
-    if (error) return { data: null, error: error.message }
-    return { data: data.user as unknown as User, error: null }
+    if (error || !data.user) {
+      return { data: null, error: error?.message ?? '로그인에 실패했습니다.' }
+    }
+    return {
+      data: {
+        id: data.user.id,
+        email: data.user.email ?? email,
+        nickname:
+          typeof data.user.user_metadata?.nickname === 'string'
+            ? data.user.user_metadata.nickname
+            : '',
+        statusMessage: '온라인',
+        statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
+        createdAt: data.user.created_at,
+      },
+      error: null,
+    }
   }
 
   async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
@@ -25,19 +38,53 @@ export class SupabaseAuthRepository implements IAuthRepository {
       password,
       options: { data: { nickname } },
     })
-    if (error) return { data: null, error: error.message }
-    return { data: data.user as unknown as User, error: null }
+    if (error || !data.user) {
+      return { data: null, error: error?.message ?? '회원가입에 실패했습니다.' }
+    }
+    return {
+      data: {
+        id: data.user.id,
+        email: data.user.email ?? email,
+        nickname,
+        statusMessage: '온라인',
+        statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
+        createdAt: data.user.created_at,
+      },
+      error: null,
+    }
   }
 
   async signOut(): Promise<Result<void>> {
     const { error } = await supabaseBrowser.auth.signOut()
-    if (error) return { error: error.message }
-    return { error: null }
+    if (error) return { data: null, error: error.message }
+    return { data: null, error: null }
   }
 
-  async getSession(): Promise<Result<any>> {
+  async signInWithGoogle(): Promise<Result<OAuthRedirectResult>> {
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined
+    const { data, error } = await supabaseBrowser.auth.signInWithOAuth({
+      provider: 'google',
+      options: redirectTo ? { redirectTo } : undefined,
+    })
+    if (error) return { data: null, error: error.message }
+    return { data: { url: data?.url }, error: null }
+  }
+
+  async getSession(): Promise<Result<AuthSession>> {
     const { data, error } = await supabaseBrowser.auth.getSession()
     if (error) return { data: null, error: error.message }
-    return { data: data.session, error: null }
+    if (!data.session) return { data: null, error: null }
+    return {
+      data: {
+        accessToken: data.session.access_token,
+        user: {
+          id: data.session.user.id,
+          email: data.session.user.email,
+          userMetadata: data.session.user.user_metadata,
+        },
+      },
+      error: null,
+    }
   }
 }

@@ -6,11 +6,12 @@ export class MockCoupleRepository implements ICoupleRepository {
   private couples: Couple[] = [
     {
       id: '00000000-0000-0000-0000-000000000001' as UUID,
-      inviteCode: 'MOCK123',
+      inviteCode: 'MOCK12',
       partner1Id: '00000000-0000-0000-0000-000000000001' as UUID,
       partner2Id: '00000000-0000-0000-0000-000000000002' as UUID,
       connectionDate: '2024-01-01',
-      themePreference: 'LIGHT',
+      themePreference: { primary: '#FF6B6B', secondary: '#4ECDC4' },
+      isActive: true,
       createdAt: new Date().toISOString()
     }
   ]

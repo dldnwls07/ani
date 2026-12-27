@@ -1,5 +1,9 @@
 import { User } from '@/domain/user/entities/User'
-import { IAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
+import {
+  AuthSession,
+  IAuthRepository,
+  OAuthRedirectResult,
+} from '@/domain/user/repositories/IAuthRepository'
 import { Result, UUID } from '@/domain/shared/types'
 
 export class MockAuthRepository implements IAuthRepository {
@@ -7,35 +11,54 @@ export class MockAuthRepository implements IAuthRepository {
 
   async signIn(email: string, password: string): Promise<Result<User>> {
     if (password === 'error') return { data: null, error: '비밀번호가 틀렸습니다.' }
-    
+
+    const now = new Date().toISOString()
     this.currentUser = {
       id: '00000000-0000-0000-0000-000000000001' as UUID,
       email,
       nickname: 'MockUser',
-      createdAt: new Date().toISOString()
-    } as User
-    
+      statusMessage: '온라인',
+      statusUpdatedAt: now,
+      createdAt: now,
+    }
+
     return { data: this.currentUser, error: null }
   }
 
-  async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
+  async signUp(email: string, _password: string, nickname: string): Promise<Result<User>> {
+    const now = new Date().toISOString()
     this.currentUser = {
       id: '00000000-0000-0000-0000-000000000001' as UUID,
       email,
       nickname,
-      createdAt: new Date().toISOString()
-    } as User
-    
+      statusMessage: '온라인',
+      statusUpdatedAt: now,
+      createdAt: now,
+    }
+
     return { data: this.currentUser, error: null }
   }
 
   async signOut(): Promise<Result<void>> {
     this.currentUser = null
-    return { error: null }
+    return { data: null, error: null }
   }
 
-  async getSession(): Promise<Result<any>> {
-    if (!this.currentUser) return { data: null, error: '세션이 없습니다.' }
-    return { data: { user: this.currentUser }, error: null }
+  async signInWithGoogle(): Promise<Result<OAuthRedirectResult>> {
+    return { data: { url: '/auth/callback' }, error: null }
+  }
+
+  async getSession(): Promise<Result<AuthSession>> {
+    if (!this.currentUser) return { data: null, error: null }
+    return {
+      data: {
+        accessToken: 'mock-token',
+        user: {
+          id: this.currentUser.id,
+          email: this.currentUser.email,
+        },
+      },
+      error: null,
+    }
   }
 }

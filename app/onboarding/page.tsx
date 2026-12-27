@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Copy, Check, ArrowRight, Loader2, Sparkles } from 'lucide-react'
-import { coupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
+import { coupleUseCase } from '@/infrastructure/di/usecases'
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 
 type Step = 'choice' | 'create' | 'join'
