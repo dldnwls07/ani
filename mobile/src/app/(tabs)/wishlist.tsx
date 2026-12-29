@@ -90,7 +90,13 @@ function WishCard({ wish, onToggle }: { wish: WishItem; onToggle: () => void }) 
 
   const agreedByMe = Boolean(user && wish.agreedBy.includes(user.id))
   const agreedByPartner = Boolean(partner && wish.agreedBy.includes(partner.id))
-  const agreeLabel = agreedByMe ? (agreedByPartner ? '서로 찜함' : '내가 찜함') : '같이 가기'
+  const agreeLabel = agreedByMe
+    ? agreedByPartner
+      ? '서로 찜함'
+      : '내가 찜함'
+    : agreedByPartner
+      ? '상대가 찜함'
+      : '같이 가기'
   const creator = [user, partner].find((person) => person?.id === wish.creatorId)
 
   return (
