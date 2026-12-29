@@ -11,11 +11,12 @@ export function useMonthlySchedules(month: Date) {
   const revision = useScheduleRevision((s) => s.revision)
   const [schedules, setSchedules] = useState<Schedule[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [isLoaded, setIsLoaded] = useState(false)
+  const [loadedMonth, setLoadedMonth] = useState<string | null>(null)
   const [loadCount, setLoadCount] = useState(0)
 
   const year = month.getFullYear()
   const monthNumber = month.getMonth() + 1
+  const monthKey = `${year}-${monthNumber}`
 
   useEffect(() => {
     if (!coupleId) return
@@ -27,7 +28,7 @@ export function useMonthlySchedules(month: Date) {
         monthNumber
       )
       if (!active) return
-      setIsLoaded(true)
+      setLoadedMonth(monthKey)
       if (loadError) {
         setError(`일정을 불러오지 못했습니다: ${loadError}`)
         return
@@ -40,7 +41,7 @@ export function useMonthlySchedules(month: Date) {
     return () => {
       active = false
     }
-  }, [coupleId, year, monthNumber, revision, loadCount])
+  }, [coupleId, year, monthNumber, monthKey, revision, loadCount])
 
   useCoupleTableSync({
     table: 'schedules',
@@ -60,5 +61,11 @@ export function useMonthlySchedules(month: Date) {
     return true
   }, [])
 
-  return { schedules, error, isLoaded, clearError: () => setError(null), deleteSchedule }
+  return {
+    schedules,
+    error,
+    isLoaded: loadedMonth === monthKey,
+    clearError: () => setError(null),
+    deleteSchedule,
+  }
 }
