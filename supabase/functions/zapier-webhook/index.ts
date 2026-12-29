@@ -57,7 +57,9 @@ Deno.serve(async (req) => {
 
     // This webhook sees every row regardless of RLS, so only shared schedules may leave the database.
     const isSharedSchedule = table === 'schedules' && record?.schedule_type === 'SHARED'
-    if (isSharedSchedule && type === 'INSERT' && record.title) {
+    // A changed or cancelled occurrence of a series is not a new schedule.
+    const isNewSchedule = isSharedSchedule && type === 'INSERT' && !record.recurring_schedule_id
+    if (isNewSchedule && record.title) {
       const { title, start_datetime, couple_id } = record
 
       const zapierPayload = {

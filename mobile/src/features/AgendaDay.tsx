@@ -3,7 +3,10 @@ import { StyleSheet, View } from 'react-native'
 import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
+  getScheduleKey,
+  getScheduleOwner,
   getScheduleOwnerLabel,
+  getScheduleRecurrenceLabel,
   getScheduleShortTime,
   getScheduleTimeLabel,
 } from '@/hooks/scheduleLabels'
@@ -35,7 +38,7 @@ export function AgendaDay(props: AgendaDayProps) {
       ))}
       {schedules.map((schedule) => (
         <ScheduleRow
-          key={schedule.id}
+          key={getScheduleKey(schedule)}
           schedule={schedule}
           day={day}
           userId={userId}
@@ -58,7 +61,7 @@ function ScheduleRow({
   onEdit: () => void
 }) {
   const isPrivate = schedule.scheduleType !== 'SHARED'
-  const owner = schedule.creatorId === userId ? 'me' : 'partner'
+  const recurrence = getScheduleRecurrenceLabel(schedule)
   return (
     <Card style={styles.row}>
       <Txt variant="labelMd" color={colors.inkSoft} tabular style={styles.time}>
@@ -70,12 +73,17 @@ function ScheduleRow({
           {isPrivate ? (
             <Icon name="lock" size={13} color={colors.inkSoft} />
           ) : (
-            <View style={[styles.ownerDot, { backgroundColor: ownerColors[owner] }]} />
+            <View style={[styles.ownerDot, { backgroundColor: ownerColors[getScheduleOwner(schedule, userId)] }]} />
           )}
           <Txt variant="bodySm" color={colors.inkSoft} tabular style={styles.text}>
             {`${getScheduleTimeLabel(schedule, day)} · ${getScheduleOwnerLabel(schedule, userId)}`}
           </Txt>
         </View>
+        {recurrence && (
+          <Txt variant="bodySm" color={colors.inkSoft}>
+            {recurrence}
+          </Txt>
+        )}
         {schedule.locationData?.name && (
           <View style={styles.detail}>
             <Icon name="location_on" size={13} color={colors.inkSoft} />

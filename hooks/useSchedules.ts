@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { DateRange } from '@/domain/shared/types'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
@@ -51,22 +51,10 @@ export function useSchedules({ start, end }: DateRange) {
     onChange: () => setLoadCount((count) => count + 1),
   })
 
-  const deleteSchedule = useCallback(async (id: string) => {
-    setError(null)
-    const { error: deleteError } = await scheduleUseCase.deleteSchedule(id)
-    if (deleteError) {
-      setError(`일정 삭제에 실패했습니다: ${deleteError}`)
-      return false
-    }
-    useScheduleRevision.getState().bump()
-    return true
-  }, [])
-
   return {
     schedules,
     error,
     isLoaded: loadedRange === rangeKey,
     clearError: () => setError(null),
-    deleteSchedule,
   }
 }

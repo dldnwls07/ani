@@ -6,6 +6,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { HALF_HOUR_OPTIONS, parseLocalDateString } from '@/domain/shared/localDate'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { EditScopeChoice, ScheduleRepeatFields } from './ScheduleRepeatFields'
 
 interface ScheduleFormModalProps {
   form: ReturnType<typeof useScheduleForm>
@@ -65,6 +66,8 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                 <span>{error}</span>
               </div>
             )}
+
+            <EditScopeChoice form={form} />
 
             <input
               type="text"
@@ -179,6 +182,8 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
               />
             </div>
 
+            <ScheduleRepeatFields form={form} />
+
             <textarea
               aria-label="메모"
               value={form.notes}
@@ -211,6 +216,22 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
             >
               {saving ? '저장 중...' : isEdit ? '수정하기' : '등록하기'}
             </button>
+
+            {form.canDelete && (
+              <button
+                onClick={() => {
+                  if (window.confirm('일정을 삭제하시겠습니까?')) void form.remove()
+                }}
+                disabled={saving}
+                className="w-full mt-2 py-3 text-sm font-bold text-gray-500 hover:text-rose-500"
+              >
+                {!form.canChooseScope
+                  ? '일정 삭제'
+                  : form.scope === 'occurrence'
+                    ? '이 일정만 삭제'
+                    : '모든 반복 삭제'}
+              </button>
+            )}
           </motion.div>
         </>
       )}

@@ -91,10 +91,17 @@ export function withEndTime(range: DateRange, time: string): DateRange {
   return { ...range, end: end > range.start ? end : addDays(end, 1) }
 }
 
+/** The range to edit: an all-day schedule shows its last day instead of the exclusive end. */
+export function toEditableRange(schedule: ScheduleTimes & Pick<Schedule, 'isAllDay'>): DateRange {
+  const start = new Date(schedule.startDatetime)
+  const end = new Date(schedule.endDatetime)
+  return { start, end: schedule.isAllDay ? addMilliseconds(end, -1) : end }
+}
+
 /** The instants to store. Returns null when the end is before the start. */
 export function toStoredRange(range: DateRange, isAllDay: boolean): DateRange | null {
   if (isAllDay) {
-    const stored = { start: startOfDay(range.start), end: endOfDay(range.end) }
+    const stored = { start: startOfDay(range.start), end: startOfDay(addDays(range.end, 1)) }
     return stored.end > stored.start ? stored : null
   }
   return range.end > range.start ? range : null

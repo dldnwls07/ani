@@ -75,13 +75,17 @@ describe('DatePlannerUseCase', () => {
     }) as Schedule
 
   it('sends only what the target day needs, no private details, and reports verification from the server', async () => {
+    const secretSeries: Schedule = {
+      ...schedule('secret series', 20, 'PRIVATE'),
+      recurrenceRule: 'FREQ=WEEKLY',
+    }
     const fetchMock = stubFetch(200, {
       data: { title: '코스', items: [] },
       meta: { verified: true },
     })
     const planner = new DatePlannerUseCase(
       {
-        findByRange: async () => ({ data: [schedule('a', 27), schedule('b', 28), schedule('secret', 27, 'PRIVATE')],
+        findByRange: async () => ({ data: [schedule('a', 27), schedule('b', 28), schedule('secret', 27, 'PRIVATE'), secretSeries],
           error: null,
         }),
       } as unknown as IScheduleRepository,
@@ -94,6 +98,7 @@ describe('DatePlannerUseCase', () => {
     const time = { startDatetime: at(27, 14), endDatetime: at(27, 16) }
     expect(body.schedules).toEqual([
       { ...time, title: 'a', locationData: { name: 'place' } },
+      time,
       time,
     ])
     expect(data?.verified).toBe(true)

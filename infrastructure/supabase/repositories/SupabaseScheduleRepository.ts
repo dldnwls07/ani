@@ -1,6 +1,13 @@
 import { supabaseBrowser } from '../client'
-import { LocationData, Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
+import { addDays, format } from 'date-fns'
+import {
+  LocationData,
+  Schedule,
+  ScheduleAttendee,
+  ScheduleType,
+} from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
+import { parseLocalDateString } from '@/domain/shared/localDate'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 interface ScheduleRow {
@@ -14,8 +21,48 @@ interface ScheduleRow {
   is_all_day: boolean
   location_data: LocationData | null
   schedule_type: string
+  start_date: string | null
+  end_date: string | null
+  attendee: ScheduleAttendee | null
+  recurrence_rule: string | null
+  time_zone: string | null
+  recurring_schedule_id: string | null
+  original_date: string | null
+  is_cancelled: boolean
   created_at: string
   updated_at: string
+}
+
+/** Midnight where the viewer is. Rows from before all-day dates existed only have the instant. */
+function dayOrInstant(day: string | null, instant: string): string {
+  const midnight = day ? parseLocalDateString(day) : null
+  return midnight ? midnight.toISOString() : instant
+}
+
+function toRow(data: Partial<Schedule>): Record<string, unknown> {
+  const isAllDay = data.isAllDay && data.startDatetime && data.endDatetime
+  const toDay = (instant: string) => format(new Date(instant), 'yyyy-MM-dd')
+  return {
+    couple_id: data.coupleId,
+    creator_id: data.creatorId,
+    title: data.title,
+    description: data.description,
+    start_datetime: data.startDatetime,
+    end_datetime: data.endDatetime,
+    is_all_day: data.isAllDay,
+    ...(data.isAllDay !== undefined && {
+      start_date: isAllDay ? toDay(data.startDatetime!) : null,
+      end_date: isAllDay ? toDay(data.endDatetime!) : null,
+    }),
+    location_data: data.locationData,
+    schedule_type: data.scheduleType,
+    attendee: data.attendee,
+    recurrence_rule: data.recurrenceRule,
+    time_zone: data.timeZone,
+    recurring_schedule_id: data.recurringScheduleId,
+    original_date: data.originalDate,
+    is_cancelled: data.isCancelled,
+  }
 }
 
 export class SupabaseScheduleRepository implements IScheduleRepository {
@@ -26,11 +73,17 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
       creatorId: row.creator_id,
       title: row.title,
       description: row.description || '',
-      startDatetime: row.start_datetime,
-      endDatetime: row.end_datetime,
+      startDatetime: dayOrInstant(row.start_date, row.start_datetime),
+      endDatetime: dayOrInstant(row.end_date, row.end_datetime),
       isAllDay: row.is_all_day,
       locationData: row.location_data ?? null,
       scheduleType: row.schedule_type as ScheduleType,
+      attendee: row.attendee,
+      recurrenceRule: row.recurrence_rule,
+      timeZone: row.time_zone,
+      recurringScheduleId: row.recurring_schedule_id,
+      originalDate: row.original_date,
+      isCancelled: row.is_cancelled,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }
@@ -50,13 +103,24 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
     }
   }
 
+  async findById(id: UUID): Promise<Result<Schedule>> {
+    const { data, error } = await supabaseBrowser.from('schedules').select('*').eq('id', id).single()
+
+    if (error) return { data: null, error: error.message }
+    return { data: this.mapToEntity(data as ScheduleRow), error: null }
+  }
+
   async findByRange(coupleId: UUID, { start, end }: DateRange): Promise<Result<Schedule[]>> {
     const { data, error } = await supabaseBrowser
       .from('schedules')
       .select('*')
       .eq('couple_id', coupleId)
-      .lt('start_datetime', end.toISOString())
-      .gte('end_datetime', start.toISOString())
+      // All-day schedules are stored with the midnight of another time zone at worst, so the
+      // window is a day wider here. All exceptions are needed: one moved out of the range still
+      // replaces an occurrence inside it.
+      .or(
+        `recurring_schedule_id.not.is.null,and(start_datetime.lt.${addDays(end, 1).toISOString()},or(recurrence_rule.not.is.null,end_datetime.gte.${addDays(start, -1).toISOString()}))`
+      )
       .order('start_datetime', { ascending: true })
 
     if (error) return { data: null, error: error.message }
@@ -71,17 +135,7 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
   ): Promise<Result<Schedule>> {
     const { data, error } = await supabaseBrowser
       .from('schedules')
-      .insert({
-        couple_id: schedule.coupleId,
-        creator_id: schedule.creatorId,
-        title: schedule.title,
-        description: schedule.description,
-        start_datetime: schedule.startDatetime,
-        end_datetime: schedule.endDatetime,
-        is_all_day: schedule.isAllDay,
-        location_data: schedule.locationData ?? null,
-        schedule_type: schedule.scheduleType,
-      })
+      .insert(toRow(schedule))
       .select()
       .single()
 
@@ -90,20 +144,9 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
   }
 
   async update(id: UUID, data: Partial<Schedule>): Promise<Result<Schedule>> {
-    const updatePayload: Record<string, unknown> = {}
-    if (data.title !== undefined) updatePayload.title = data.title
-    if (data.description !== undefined) updatePayload.description = data.description
-    if (data.startDatetime !== undefined) updatePayload.start_datetime = data.startDatetime
-    if (data.endDatetime !== undefined) updatePayload.end_datetime = data.endDatetime
-    if (data.isAllDay !== undefined) updatePayload.is_all_day = data.isAllDay
-    if (data.locationData !== undefined) updatePayload.location_data = data.locationData
-    if (data.scheduleType !== undefined) updatePayload.schedule_type = data.scheduleType
-
-    updatePayload.updated_at = new Date().toISOString()
-
     const { data: updated, error } = await supabaseBrowser
       .from('schedules')
-      .update(updatePayload)
+      .update({ ...toRow(data), updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()

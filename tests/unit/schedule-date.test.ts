@@ -58,7 +58,7 @@ describe('editing a schedule range', () => {
     const trip = withEndDate(dinner, at(31))
     expect(toStoredRange(trip, true)).toEqual({
       start: at(29),
-      end: new Date(2026, 11, 31, 23, 59, 59, 999),
+      end: new Date(2027, 0, 1),
     })
     expect(toStoredRange(withEndDate(dinner, at(28)), true)).toBeNull()
     expect(toStoredRange(withEndDate(dinner, at(28)), false)).toBeNull()
