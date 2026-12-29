@@ -68,6 +68,11 @@ describe('expandSchedules', () => {
     expect(expandSchedules([series({ startDatetime: 'infinity' })], january)).toEqual([])
   })
 
+  it('does not unfold a series whose single occurrence is absurdly long', () => {
+    const endless = series({ recurrenceRule: 'FREQ=DAILY', endDatetime: '9999-12-31T00:00:00.000Z' })
+    expect(expandSchedules([endless], january)).toEqual([endless])
+  })
+
   it('skips months without the day', () => {
     const monthly = series({
       startDatetime: '2027-01-31T03:00:00.000Z',

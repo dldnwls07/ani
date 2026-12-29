@@ -58,9 +58,21 @@ function getFirstStep(first: Date, from: Date, { frequency, interval }: Recurren
   return Math.max(0, Math.floor((from.getTime() - first.getTime()) / (longestDays * DAY_MS)) - 1)
 }
 
+const MAX_REPEATING_DAYS = 366
+
+/** Whether a range is short enough to repeat. Its length bounds how many occurrences overlap a day. */
+export function canRepeat({ start, end }: DateRange): boolean {
+  const length = end.getTime() - start.getTime()
+  return length >= 0 && length <= MAX_REPEATING_DAYS * 24 * 60 * 60 * 1000
+}
+
 function expandSeries(series: Schedule, rule: RecurrenceRule, range: DateRange): Schedule[] {
   if (Number.isNaN(Date.parse(series.startDatetime)) || Number.isNaN(Date.parse(series.endDatetime))) {
     return []
+  }
+  // The partner's client can store any length. Shown once, such a series can still be deleted.
+  if (!canRepeat({ start: new Date(series.startDatetime), end: new Date(series.endDatetime) })) {
+    return [series]
   }
   // All-day schedules are plain calendar days, so they follow the viewer's own calendar.
   const timeZone = series.isAllDay ? getDeviceTimeZone() : (series.timeZone ?? getDeviceTimeZone())

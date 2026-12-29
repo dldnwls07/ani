@@ -7,6 +7,7 @@ import {
   toStoredAttendee,
 } from '@/domain/schedule/utils/attendee'
 import {
+  canRepeat,
   formatRecurrenceRule,
   isOccurrence,
   parseRecurrenceRule,
@@ -161,6 +162,10 @@ export function useScheduleForm(selectedDate: Date) {
     const stored = toStoredRange(range, isAllDay)
     if (!stored) {
       setError('종료가 시작보다 빠릅니다. 날짜와 시간을 확인해 주세요.')
+      return
+    }
+    if (recurrence && !canRepeat(stored)) {
+      setError('1년이 넘는 일정은 반복할 수 없습니다.')
       return
     }
     if (recurrence?.until && recurrence.until < format(range.start, 'yyyy-MM-dd')) {
