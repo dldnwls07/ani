@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
 import { useCoupleStore } from './useCoupleStore'
+import { useCoupleTableSync } from './useCoupleTableSync'
 import { useScheduleRevision } from './useScheduleRevision'
 
 /** Loads one month of the couple's schedules and keeps it in sync through Realtime. */
@@ -12,8 +12,7 @@ export function useMonthlySchedules(month: Date) {
   const [schedules, setSchedules] = useState<Schedule[]>([])
   const [error, setError] = useState<string | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
-  // Realtime rejects a second subscription on the same topic, so each mounted list needs its own.
-  const listId = useId()
+  const [loadCount, setLoadCount] = useState(0)
 
   const year = month.getFullYear()
   const monthNumber = month.getMonth() + 1
@@ -38,26 +37,17 @@ export function useMonthlySchedules(month: Date) {
     }
 
     void load()
-
-    const channel = supabaseBrowser
-      .channel(`calendar-sync-${coupleId}-${listId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'schedules',
-          filter: `couple_id=eq.${coupleId}`,
-        },
-        () => void load()
-      )
-      .subscribe()
-
     return () => {
       active = false
-      void supabaseBrowser.removeChannel(channel)
     }
-  }, [coupleId, year, monthNumber, revision, listId])
+  }, [coupleId, year, monthNumber, revision, loadCount])
+
+  useCoupleTableSync({
+    table: 'schedules',
+    coupleId,
+    hasRow: (id) => schedules.some((schedule) => schedule.id === id),
+    onChange: () => setLoadCount((count) => count + 1),
+  })
 
   const deleteSchedule = useCallback(async (id: string) => {
     setError(null)
