@@ -33,6 +33,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
   private unsavedFullName?: string
 
   async signIn(email: string, password: string): Promise<Result<User>> {
+    this.unsavedFullName = undefined
     const { data, error } = await supabaseBrowser.auth.signInWithPassword({
       email,
       password,
@@ -122,6 +123,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
   }
 
   async exchangeCodeForSession(code: string): Promise<Result<void>> {
+    this.unsavedFullName = undefined
     const { error } = await supabaseBrowser.auth.exchangeCodeForSession(code)
     if (error) return { data: null, error: error.message }
     return { data: null, error: null }

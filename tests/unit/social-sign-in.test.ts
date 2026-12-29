@@ -76,6 +76,10 @@ describe('SupabaseAuthRepository social sign-in', () => {
     expect(bodies[0]).toMatchObject({ provider: 'apple', id_token: 'id-token', nonce: 'raw-nonce' })
     expect(await Promise.all(namesOnSignIn)).toEqual(['김지훈'])
     expect((await repository.getSession()).data?.user.userMetadata?.full_name).toBe('김지훈')
+
+    // Another account signing in during the same run must not inherit that name.
+    await repository.signIn('other@example.com', 'secret123')
+    expect((await repository.getSession()).data?.user.userMetadata?.full_name).toBeUndefined()
   })
 
   it('explains a provider that is not switched on yet', async () => {
