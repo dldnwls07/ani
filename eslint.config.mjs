@@ -65,25 +65,6 @@ const eslintConfig = [
       ],
     },
   },
-  {
-    files: [
-      'application/chat/usecases/ChatUseCase.ts',
-      'application/schedule/usecases/DatePlannerUseCase.ts',
-    ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@/app/*', '@/components/*', '@/hooks/*', '@supabase/*', 'next/*'],
-              message: 'Application layer must not depend on UI or framework layers.',
-            },
-          ],
-        },
-      ],
-    },
-  },
 ]
 
 export default eslintConfig

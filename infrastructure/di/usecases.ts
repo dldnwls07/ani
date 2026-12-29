@@ -5,7 +5,10 @@ import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
 import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBootstrapUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
+import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
+import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
+import { ApiClient } from '@/infrastructure/http/ApiClient'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
 import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
@@ -15,6 +18,9 @@ import { SupabaseWishlistRepository } from '@/infrastructure/supabase/repositori
 const authRepository = new SupabaseAuthRepository()
 const userRepository = new SupabaseUserRepository()
 const coupleRepository = new SupabaseCoupleRepository()
+const scheduleRepository = new SupabaseScheduleRepository()
+const wishlistRepository = new SupabaseWishlistRepository()
+const apiClient = new ApiClient(authRepository)
 
 export const authUseCase = new AuthUseCase(authRepository)
 export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
@@ -23,5 +29,11 @@ export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
   coupleRepository
 )
 export const coupleUseCase = new CoupleUseCase(coupleRepository)
-export const scheduleUseCase = new ScheduleUseCase(new SupabaseScheduleRepository())
-export const wishlistUseCase = new WishlistUseCase(new SupabaseWishlistRepository())
+export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
+export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
+export const chatUseCase = new ChatUseCase(apiClient)
+export const datePlannerUseCase = new DatePlannerUseCase(
+  scheduleRepository,
+  wishlistRepository,
+  apiClient
+)

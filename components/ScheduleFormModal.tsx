@@ -4,13 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { MapPin, Clock, X, CalendarDays, Sun, AlertCircle } from 'lucide-react'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-
-const TIME_OPTIONS: string[] = []
-for (let h = 0; h < 24; h++) {
-  for (let m = 0; m < 60; m += 30) {
-    TIME_OPTIONS.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-  }
-}
+import { HALF_HOUR_OPTIONS } from '@/domain/shared/localDate'
 
 interface ScheduleFormModalProps {
   isOpen: boolean
@@ -143,7 +137,7 @@ export function ScheduleFormModal({
                           onChange={(e) => onStartTimeChange(e.target.value)}
                           className="w-full pl-9 pr-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 appearance-none outline-none"
                         >
-                          {TIME_OPTIONS.map((t) => (
+                          {HALF_HOUR_OPTIONS.map((t) => (
                             <option key={`start-${t}`} value={t}>
                               {t}
                             </option>
@@ -163,7 +157,7 @@ export function ScheduleFormModal({
                           onChange={(e) => onEndTimeChange(e.target.value)}
                           className="w-full pl-9 pr-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 appearance-none outline-none"
                         >
-                          {TIME_OPTIONS.map((t) => (
+                          {HALF_HOUR_OPTIONS.map((t) => (
                             <option key={`end-${t}`} value={t}>
                               {t}
                             </option>

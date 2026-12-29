@@ -1,4 +1,5 @@
 import { supabaseBrowser } from '../client'
+import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { User } from '@/domain/user/entities/User'
 import {
   AuthSession,
@@ -62,7 +63,8 @@ export class SupabaseAuthRepository implements IAuthRepository {
 
   async signInWithGoogle(): Promise<Result<OAuthRedirectResult>> {
     const redirectTo =
-      typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined
+      getRuntimeConfig().oauthRedirectUrl ??
+      (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined)
     const { data, error } = await supabaseBrowser.auth.signInWithOAuth({
       provider: 'google',
       options: redirectTo ? { redirectTo } : undefined,

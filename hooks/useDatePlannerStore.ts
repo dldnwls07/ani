@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { datePlannerUseCase, DateCourse } from '@/application/schedule/usecases/DatePlannerUseCase'
+import type { DateCourse } from '@/application/schedule/usecases/DatePlannerUseCase'
+import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
 
 interface DatePlannerState {
