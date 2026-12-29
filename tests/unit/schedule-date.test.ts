@@ -3,6 +3,7 @@ import {
   doesScheduleOverlapDay,
   getDefaultRange,
   getScheduleDaySpan,
+  toEditableRange,
   toStoredRange,
   withEndDate,
   withEndTime,
@@ -71,5 +72,11 @@ describe('editing a schedule range', () => {
       end: at(29, 15, 30),
     })
     expect(getDefaultRange(at(31), at(29, 14, 10)).start).toEqual(at(31, 14, 30))
+  })
+
+  it('edits an all-day schedule on its last day with daytime hours and stores it unchanged', () => {
+    const editable = toEditableRange({ ...times(at(29), at(31)), isAllDay: true })
+    expect(editable).toEqual({ start: at(29, 9), end: at(30, 10) })
+    expect(toStoredRange(editable, true)).toEqual({ start: at(29), end: at(31) })
   })
 })

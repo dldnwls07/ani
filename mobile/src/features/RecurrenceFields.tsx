@@ -44,7 +44,7 @@ export function RecurrenceFields({ form }: { form: ReturnType<typeof useSchedule
       )}
       {recurrence?.until && (
         <DateField
-          label="종료일"
+          label="까지"
           value={parseISO(recurrence.until)}
           onChange={(day) => setRecurrence({ ...recurrence, until: toDay(day) })}
         />

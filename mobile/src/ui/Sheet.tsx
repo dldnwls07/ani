@@ -47,7 +47,8 @@ export function Sheet({
       toValue: 0,
       duration: 220,
       easing: Easing.bezier(0.2, 0, 0, 1),
-      useNativeDriver: Platform.OS !== 'web',
+      // The native driver can start before the modal mounts its view and leave the sheet 48pt low.
+      useNativeDriver: false,
     }).start()
   }, [offset, visible])
 

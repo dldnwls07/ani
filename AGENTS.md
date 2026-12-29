@@ -14,7 +14,7 @@
 | `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{chat,date-planner}`), zustand 스토어 |
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
 | `assets/social/` | 웹·모바일 공용 로그인 제공사 로고(공식 파일). 다시 그리거나 색을 바꾸지 않음 |
-| `supabase/` | `schema.sql`(테이블·RLS·`match_couple`), Deno Edge Function (`tsc` 검사 제외) |
+| `supabase/` | `schema.sql`(전체 스키마: 테이블·RLS·`match_couple`), `migrations/`(기존 DB에 적용할 변경. `schema.sql`에도 똑같이 넣고 테스트가 확인), Deno Edge Function (`tsc` 검사 제외) |
 | `tests/` | Vitest 기반 자동 테스트 |
 
 지켜야 할 방향: `app·components·mobile·hooks → application → domain ← infrastructure`.
@@ -50,6 +50,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - 데이터는 커플(`couple_id`) 단위로 격리합니다. 새 테이블에는 RLS를 켜고 정책을 같이 만듭니다.
 - 커플은 `partner_1`, `partner_2` 두 명입니다. 초대 코드는 `[A-Z0-9]{6}`이고, 본인 코드나 이미 연결된 코드로는 매칭할 수 없습니다.
 - 일정·위시리스트는 커플이 함께 보고 추가합니다. 일정 삭제는 만든 사람만 가능합니다.
+- 반복 일정에서 바꾸거나 뺀 날은 `schedules`에 원래 반복을 가리키는 행으로 저장합니다. 커플과 공개 범위는 트리거가 원래 반복에 맞춥니다. 뺄 수 있는 사람은 반복을 만든 사람뿐입니다.
 - `messages.sender_id`가 NULL이면 AI 메시지입니다.
 - 유스케이스는 실패를 예외 대신 `Result`의 `error`로 돌려줍니다. 호출부는 `error`를 확인하고 사용자에게 알립니다.
 - 추천 장소는 네이버·카카오 검색으로 확인된 것만 "검증됨"으로 표시합니다. 다른 장소로 바꿔 놓고 검증됨으로 표시하지 않습니다.
