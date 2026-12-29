@@ -3,6 +3,8 @@ import {
   AuthSession,
   IAuthRepository,
   OAuthRedirectResult,
+  ProviderIdToken,
+  SocialProvider,
 } from '@/domain/user/repositories/IAuthRepository'
 import { Result, UUID } from '@/domain/shared/types'
 
@@ -44,8 +46,12 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: null, error: null }
   }
 
-  async signInWithGoogle(): Promise<Result<OAuthRedirectResult>> {
+  async signInWithProvider(_provider: SocialProvider): Promise<Result<OAuthRedirectResult>> {
     return { data: { url: '/auth/callback' }, error: null }
+  }
+
+  async signInWithIdToken(_credential: ProviderIdToken): Promise<Result<void>> {
+    return { data: null, error: null }
   }
 
   async exchangeCodeForSession(_code: string): Promise<Result<void>> {

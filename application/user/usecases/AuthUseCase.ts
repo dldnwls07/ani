@@ -5,6 +5,8 @@ import {
   AuthSession,
   IAuthRepository,
   OAuthRedirectResult,
+  ProviderIdToken,
+  SocialProvider,
 } from '@/domain/user/repositories/IAuthRepository'
 import { User } from '@/domain/user/entities/User'
 import { Result } from '@/domain/shared/types'
@@ -24,8 +26,12 @@ export class AuthUseCase {
     return this.authRepository.signOut()
   }
 
-  async signInWithGoogle(): Promise<Result<OAuthRedirectResult>> {
-    return this.authRepository.signInWithGoogle()
+  async signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>> {
+    return this.authRepository.signInWithProvider(provider)
+  }
+
+  async signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>> {
+    return this.authRepository.signInWithIdToken(credential)
   }
 
   async exchangeCodeForSession(code: string): Promise<Result<void>> {

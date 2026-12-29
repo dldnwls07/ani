@@ -79,7 +79,8 @@
 - [x] 결함 수정: 자정을 넘긴 일정이 둘째 날에서 수정하면 옮겨지던 문제, 기념일 D-day가 시각에 따라 하루 어긋나던 문제, 로그인 오류가 영어로 표시되던 문제, 추천 코스를 담을 때 종료 시간이 무시되고 재시도하면 중복 등록되던 문제, 오전 9시 전 추천 기본 날짜가 전날로 잡히던 문제, 로그아웃이 실패해도 로그아웃된 것처럼 보이던 문제
 - [x] 앱 로그인 세션 암호화 저장 (키는 Keychain/Keystore)
 - [ ] 앱 식별자(`com.dldnwls07.couplecalendar`)·앱 아이콘 확정
-- [ ] Supabase Auth Redirect URL에 `couplecalendar://auth/callback` 등록 후 실제 기기에서 Google 로그인 확인
+- [x] 앱 로그인에 카카오·Google·Apple 추가 (제공사 버튼 지침 적용, iPhone은 Apple 시스템 창, 첫 로그인 이름을 닉네임으로 사용), 웹 로그인의 깨진 Google 로고 수정
+- [ ] 소유자: `docs/social-login-setup.md`의 콘솔 설정 후 실제 기기에서 세 로그인 확인
 - [ ] 실제 Supabase 프로젝트와 연결해 모바일 앱 확인 (지금까지는 로컬 대역 서버로 확인)
 
 ---

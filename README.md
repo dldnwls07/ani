@@ -5,7 +5,7 @@
 ## 현재 구현 범위
 
 ### 구현 완료
-- **인증 및 커플 연결 (`/login`, `/auth/callback`, `/onboarding`)**: 이메일/비밀번호 및 Google OAuth 로그인, 최초 로그인 시 프로필 자동 생성, 6자리 초대 코드 생성(CSPRNG, 7일 만료) 및 `match_couple` RPC 매칭, 비로그인 및 미연결 사용자 접근 차단.
+- **인증 및 커플 연결 (`/login`, `/auth/callback`, `/onboarding`)**: 이메일/비밀번호 및 소셜 로그인(웹은 Google, 앱은 카카오·Google·Apple), 최초 로그인 시 프로필 자동 생성, 6자리 초대 코드 생성(CSPRNG, 7일 만료) 및 `match_couple` RPC 매칭, 비로그인 및 미연결 사용자 접근 차단.
 - **대시보드 (`/dashboard`)**: 사귄 날(`connection_date`) 기반 D-Day 및 기념일(100일 단위, 연 단위) 계산, 내 상태 변경 및 Supabase Realtime 기반 파트너 상태 동기화.
 - **공유 캘린더 (`/calendar`)**: 월별 일정 조회, 다일 일정 표시, 일정 등록/수정/삭제(본인 생성 일정만 삭제 가능), 장소 비우기, 오늘 이동, Supabase Realtime 자동 갱신.
 - **위시리스트 (`/wishlist`)**: 카테고리별 가고 싶은 곳 등록, 좋아요(동의) 토글, 안전한 외부 링크(`http://`, `https://`) 검증.
@@ -85,7 +85,7 @@ Supabase Edge Function (`supabase/functions/zapier-webhook`)을 사용하는 경
 
 Supabase Dashboard > **SQL Editor**에서 [`supabase/schema.sql`](./supabase/schema.sql) 전체를 실행합니다. 멱등하게 작성되어 기존 데이터가 있는 환경에서도 안전하게 재실행할 수 있습니다.
 
-Google 로그인을 사용하는 경우 Supabase Auth 설정의 Redirect URL에 `http://localhost:3000/auth/callback` 및 배포 도메인의 `/auth/callback`을 등록하세요.
+소셜 로그인(앱: 카카오·Google·Apple, 웹: Google) 콘솔 설정은 [`docs/social-login-setup.md`](./docs/social-login-setup.md)를 따르세요.
 
 ### 4. 로컬 개발 서버 실행
 
@@ -110,7 +110,7 @@ npm --prefix mobile run ios    # 또는 android, web
 | `EXPO_PUBLIC_API_BASE_URL` | Next.js 서버 주소. 실제 기기에서는 LAN IP나 배포 주소 |
 
 - `EXPO_PUBLIC_` 값은 앱에 그대로 포함됩니다. Gemini·네이버·카카오 키는 서버에만 둡니다.
-- 앱에서 Google 로그인을 쓰려면 Supabase Auth Redirect URL에 `couplecalendar://auth/callback`을 등록하세요. Expo Go는 앱 스킴이 달라 개발 빌드가 필요합니다.
+- 소셜 로그인 확인에는 개발 빌드가 필요합니다. Expo Go는 앱 스킴과 Apple 권한이 다릅니다.
 - Expo 웹은 화면 확인용입니다. Next.js API에 CORS 설정이 없어 브라우저에서는 채팅과 코스 추천이 막히며, iOS·Android에서는 해당하지 않습니다.
 
 ## 품질 검사 및 Git 훅

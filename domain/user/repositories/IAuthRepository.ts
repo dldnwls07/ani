@@ -13,6 +13,18 @@ export interface AuthSession {
   }
 }
 
+export type SocialProvider = 'kakao' | 'google' | 'apple'
+
+/** What a native provider dialog returns, as opposed to the browser redirect. */
+export interface ProviderIdToken {
+  provider: SocialProvider
+  token: string
+  /** Unhashed value; the token carries its SHA-256. */
+  nonce: string
+  /** Apple sends the name on the first authorization only, and never inside the token. */
+  fullName?: string
+}
+
 export interface OAuthRedirectResult {
   url?: string
 }
@@ -21,7 +33,8 @@ export interface IAuthRepository {
   signIn(email: string, password: string): Promise<Result<User>>
   signUp(email: string, password: string, nickname: string): Promise<Result<User>>
   signOut(): Promise<Result<void>>
-  signInWithGoogle(): Promise<Result<OAuthRedirectResult>>
+  signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>>
+  signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>>
   exchangeCodeForSession(code: string): Promise<Result<void>>
   getSession(): Promise<Result<AuthSession>>
 }
