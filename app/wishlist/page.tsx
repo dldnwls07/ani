@@ -32,11 +32,12 @@ export default function WishlistPage() {
   return (
     <div className="flex flex-col min-h-screen bg-gray-50/50">
       <header className="p-6 pt-10 flex justify-between items-center bg-white sticky top-0 z-50 shadow-sm border-b border-gray-100">
-        <Link href="/dashboard" className="p-2 -ml-2 text-gray-400">
+        <Link aria-label="뒤로" href="/dashboard" className="p-2 -ml-2 text-gray-400">
           <ChevronLeft className="w-6 h-6" />
         </Link>
         <h1 className="text-xl font-black text-gray-800 tracking-tight">위시리스트</h1>
         <button
+          aria-label="위시 추가"
           onClick={form.open}
           className="w-10 h-10 bg-rose-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-rose-200"
         >
@@ -50,7 +51,7 @@ export default function WishlistPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{pageError}</span>
           </div>
-          <button onClick={() => clearError()} className="text-red-400 hover:text-red-600">
+          <button aria-label="알림 닫기" onClick={() => clearError()} className="text-red-400 hover:text-red-600">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -82,6 +83,7 @@ export default function WishlistPage() {
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label="링크 열기"
                       className="p-2 bg-gray-50 rounded-xl text-gray-400 group hover:text-rose-400 transition-colors"
                     >
                       <ExternalLink className="w-4 h-4" />

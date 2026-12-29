@@ -58,6 +58,7 @@ export function DatePlannerModal() {
                   </p>
                 </div>
                 <button
+                  aria-label="닫기"
                   onClick={close}
                   className="p-3 bg-gray-50 rounded-2xl text-gray-400 hover:text-gray-600 transition-colors"
                 >

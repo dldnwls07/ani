@@ -53,7 +53,7 @@ export function GlobalPlannerOverlay() {
                   >
                     확인하기 <ArrowRight className="w-3 h-3" />
                   </button>
-                  <button onClick={clear} className="p-2 text-gray-300 hover:text-gray-500">
+                  <button aria-label="닫기" onClick={clear} className="p-2 text-gray-300 hover:text-gray-500">
                     <X className="w-4 h-4" />
                   </button>
                 </div>

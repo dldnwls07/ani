@@ -52,6 +52,7 @@ export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                 </div>
               </div>
               <button
+                aria-label="닫기"
                 onClick={onClose}
                 className="p-2 bg-gray-50 rounded-full text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -127,6 +128,7 @@ export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                   className="flex-1 bg-transparent border-none text-sm font-medium focus:outline-none placeholder:text-gray-300"
                 />
                 <button
+                  aria-label="보내기"
                   onClick={() => void send()}
                   disabled={!inputValue.trim() || isTyping}
                   className="w-10 h-10 bg-rose-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-rose-200 disabled:opacity-50 active:scale-95 transition-all"
