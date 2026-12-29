@@ -34,9 +34,29 @@ export async function refreshSessionStores(
   return { status: 'authenticated', hasCouple: Boolean(data.couple) }
 }
 
-export async function signOutAndClear(): Promise<void> {
-  await authUseCase.signOut()
-  clearSessionStores()
+/** Stays signed in when signing out fails: the saved session would come back on the next start. */
+export function useSignOut() {
+  const [signingOut, setSigningOut] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const signOut = useCallback(async () => {
+    setSigningOut(true)
+    setError(null)
+    try {
+      const { error: signOutError } = await authUseCase.signOut()
+      if (signOutError) {
+        setError('로그아웃하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.')
+        return
+      }
+      clearSessionStores()
+    } catch {
+      setError('로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      setSigningOut(false)
+    }
+  }, [])
+
+  return { signingOut, error, signOut }
 }
 
 export function useMyStatus() {

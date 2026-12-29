@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto'
 import * as Linking from 'expo-linking'
 import { Alert, Platform } from 'react-native'
 import { configureRuntime } from '@/infrastructure/config/runtime'
+import { secureSessionStorage } from './secureSessionStorage'
 
 if (Platform.OS !== 'web') {
   // Hermes has no Web Crypto. Invite codes need getRandomValues, and Supabase falls back to
@@ -25,7 +26,8 @@ configureRuntime({
   apiBaseUrl: (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, ''),
   oauthRedirectUrl: Linking.createURL('auth/callback'),
   authOptions: {
-    storage: AsyncStorage,
+    // The browser preview has no Keychain.
+    storage: Platform.OS === 'web' ? AsyncStorage : secureSessionStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

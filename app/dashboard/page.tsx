@@ -3,30 +3,25 @@
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
 import { Calendar, Sparkles, LogOut, Bot, AlertCircle } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
-import { signOutAndClear, useMyStatus } from '@/hooks/useSessionActions'
+import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { BottomNav } from '@/components/BottomNav'
 
 export default function DashboardPage() {
-  const router = useRouter()
   const user = useAuthStore((s) => s.user)
   const { couple, partner } = useCoupleStore()
   const openModal = useDatePlannerStore((s) => s.openModal)
   const { updating: updateStatusLoading, error: statusError, updateStatus } = useMyStatus()
 
-  useRealtimeSync()
+  const { error: signOutError, signOut } = useSignOut()
 
-  const handleLogout = async () => {
-    await signOutAndClear()
-    router.replace('/login')
-  }
+  useRealtimeSync()
 
   if (!user || !couple) {
     return (
@@ -52,7 +47,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center space-x-4">
           <button
-            onClick={handleLogout}
+            onClick={() => void signOut()}
             aria-label="로그아웃"
             className="text-gray-400 hover:text-gray-600"
           >
@@ -137,10 +132,10 @@ export default function DashboardPage() {
 
       <section className="space-y-3">
         <p className="text-xs font-bold text-gray-400 px-1">지금 나의 상태</p>
-        {statusError && (
+        {(statusError || signOutError) && (
           <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-xs font-bold px-4 py-2.5 rounded-2xl">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{statusError}</span>
+            <span>{statusError || signOutError}</span>
           </div>
         )}
         <div className="flex overflow-x-auto space-x-2 pb-2 no-scrollbar">

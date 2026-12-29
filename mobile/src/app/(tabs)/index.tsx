@@ -10,7 +10,7 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { useMonthlySchedules } from '@/hooks/useMonthlySchedules'
-import { signOutAndClear, useMyStatus } from '@/hooks/useSessionActions'
+import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { Icon, IconName } from '../../ui/Icon'
 import { Badge, Button, Card, Chip, IconButton, Notice, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
@@ -243,18 +243,16 @@ function PlannerCard() {
 
 function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const paddingBottom = useSheetBottomPadding()
-  const [signingOut, setSigningOut] = useState(false)
+  const { signingOut, error, signOut } = useSignOut()
   return (
     <Sheet visible={visible} onClose={onClose} title="설정">
       <View style={[styles.settingsContent, { paddingBottom }]}>
+        <Notice message={error} />
         <Button
           kind="outline"
           label="로그아웃"
           loading={signingOut}
-          onPress={() => {
-            setSigningOut(true)
-            void signOutAndClear()
-          }}
+          onPress={() => void signOut()}
         />
       </View>
     </Sheet>
@@ -281,7 +279,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   settings: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline },
-  settingsContent: { padding: space.xl },
+  settingsContent: { gap: space.lg, padding: space.xl },
   daysCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   daysText: { flexShrink: 1, gap: space.xs },
   milestone: { alignSelf: 'center' },

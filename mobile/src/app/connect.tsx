@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import { useCoupleConnect } from '@/hooks/useCoupleConnect'
-import { signOutAndClear } from '@/hooks/useSessionActions'
+import { useSignOut } from '@/hooks/useSessionActions'
 import { EntryScreen } from '../features/EntryScreen'
 import { Button, Card, Field, Notice, Segmented, Txt } from '../ui/primitives'
 import { colors, radius, space, typography } from '../ui/theme'
@@ -16,6 +16,7 @@ const STEPS: { value: Step; label: string }[] = [
 ]
 
 export default function ConnectScreen() {
+  const { signingOut, error: signOutError, signOut } = useSignOut()
   const [step, setStep] = useState<Step>('create')
   const connect = useCoupleConnect({
     copyText: Clipboard.setStringAsync,
@@ -34,7 +35,7 @@ export default function ConnectScreen() {
           setStep(next)
         }}
       />
-      <Notice message={connect.error} />
+      <Notice message={connect.error ?? signOutError} />
       {step === 'join' ? (
         <JoinWithCode connect={connect} />
       ) : connect.generatedCode ? (
@@ -42,7 +43,7 @@ export default function ConnectScreen() {
       ) : (
         <CreateCode connect={connect} />
       )}
-      <Button kind="outline" label="로그아웃" onPress={() => void signOutAndClear()} />
+      <Button kind="outline" label="로그아웃" loading={signingOut} onPress={() => void signOut()} />
     </EntryScreen>
   )
 }

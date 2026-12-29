@@ -28,6 +28,7 @@
       "expo-router",
       "expo-web-browser",
       "expo-font",
+      "expo-secure-store",
       ["expo-splash-screen", { "backgroundColor": "#FAF8F5" }]
     ],
     "experiments": {
