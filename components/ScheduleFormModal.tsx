@@ -74,6 +74,7 @@ export function ScheduleFormModal({
                 </p>
               </div>
               <button
+                aria-label="닫기"
                 onClick={onClose}
                 className="p-2 text-gray-300 hover:text-gray-500 transition-colors"
               >
@@ -104,6 +105,9 @@ export function ScheduleFormModal({
               </div>
               <button
                 type="button"
+                role="switch"
+                aria-label="종일"
+                aria-checked={isAllDay}
                 onClick={onToggleAllDay}
                 className={`relative w-11 h-6 rounded-full transition-colors duration-200 ease-in-out ${
                   isAllDay ? 'bg-rose-400' : 'bg-gray-200'

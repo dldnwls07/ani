@@ -62,7 +62,7 @@ export default function CalendarPage() {
   return (
     <div className="flex flex-col h-screen bg-white overflow-hidden pb-24">
       <header className="p-6 pt-10 flex justify-between items-center bg-white shrink-0 shadow-sm border-b border-gray-50/50">
-        <Link href="/dashboard" className="p-2 -ml-2 text-gray-400 hover:text-rose-400 transition-colors">
+        <Link aria-label="뒤로" href="/dashboard" className="p-2 -ml-2 text-gray-400 hover:text-rose-400 transition-colors">
           <ChevronLeft className="w-6 h-6" />
         </Link>
         <div className="flex items-center space-x-1">
@@ -70,6 +70,7 @@ export default function CalendarPage() {
         </div>
         <div className="flex space-x-1">
           <button
+            aria-label="이전 달"
             onClick={prevMonth}
             className="p-2 bg-gray-50 rounded-full text-gray-400 hover:bg-rose-50 hover:text-rose-400 transition-colors"
           >
@@ -82,6 +83,7 @@ export default function CalendarPage() {
             오늘
           </button>
           <button
+            aria-label="다음 달"
             onClick={nextMonth}
             className="p-2 bg-gray-50 rounded-full text-gray-400 hover:bg-rose-50 hover:text-rose-400 transition-colors"
           >
@@ -96,7 +98,7 @@ export default function CalendarPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{pageError}</span>
           </div>
-          <button onClick={() => clearError()} className="text-red-400 hover:text-red-600">
+          <button aria-label="알림 닫기" onClick={() => clearError()} className="text-red-400 hover:text-red-600">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -177,6 +179,7 @@ export default function CalendarPage() {
               )}
             </div>
             <button
+              aria-label="일정 추가"
               onClick={form.openAdd}
               className="w-10 h-10 bg-rose-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-rose-200 active:scale-90 transition-transform"
             >
@@ -229,6 +232,7 @@ export default function CalendarPage() {
                     </div>
                     <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-all">
                       <button
+                        aria-label="일정 수정"
                         onClick={(e) => {
                           e.stopPropagation()
                           form.openEdit(s)
@@ -239,6 +243,7 @@ export default function CalendarPage() {
                       </button>
                       {canDelete && (
                         <button
+                          aria-label="일정 삭제"
                           onClick={(e) => handleDeleteSchedule(s.id, e)}
                           className="p-2 text-gray-300 hover:text-rose-400"
                         >
