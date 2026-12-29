@@ -4,6 +4,7 @@ import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { wishlistUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
+import { useCoupleTableSync } from './useCoupleTableSync'
 
 /** Shared wishlist data plus the state of the add-wish form. */
 export function useWishlist() {
@@ -41,6 +42,13 @@ export function useWishlist() {
 
   const reload = useCallback(() => setLoadCount((count) => count + 1), [])
 
+  useCoupleTableSync({
+    table: 'wishlists',
+    coupleId,
+    hasRow: (id) => wishlist.some((wish) => wish.id === id),
+    onChange: reload,
+  })
+
   const openForm = () => {
     setFormError(null)
     setIsFormOpen(true)
@@ -69,7 +77,8 @@ export function useWishlist() {
         setFormError(`위시 등록에 실패했습니다: ${saveError ?? '알 수 없는 오류'}`)
         return
       }
-      setWishlist((prev) => [data, ...prev])
+      // The live update may have added it already.
+      setWishlist((prev) => [data, ...prev.filter((wish) => wish.id !== data.id)])
       setTitle('')
       setUrl('')
       setIsFormOpen(false)

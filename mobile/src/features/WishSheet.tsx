@@ -3,7 +3,7 @@ import { useWishlist } from '@/hooks/useWishlist'
 import { Button, Chip, Field, Notice, Txt } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { space } from '../ui/theme'
-import { WISH_CATEGORIES, WISH_CATEGORY_LABELS } from './wishCategories'
+import { WISH_CATEGORIES, WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 
 export function WishSheet({ form }: { form: ReturnType<typeof useWishlist>['form'] }) {
   const paddingBottom = useSheetBottomPadding()

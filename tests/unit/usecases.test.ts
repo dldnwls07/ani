@@ -38,6 +38,11 @@ describe('WishlistUseCase', () => {
     expect(unagreed.error).toBeNull()
     expect(unagreed.data).toEqual([])
 
+    // The partner agreed after this screen loaded: a stale list must not erase that.
+    await useCase.toggleAgree(created.data!.id, 'partner', [])
+    const both = await useCase.toggleAgree(created.data!.id, userId, [])
+    expect(both.data).toEqual(['partner', userId])
+
     const deleted = await useCase.deleteWish(created.data!.id)
     expect(deleted.error).toBeNull()
 
@@ -49,7 +54,7 @@ describe('WishlistUseCase', () => {
     const failingRepo: IWishlistRepository = {
       findByCoupleId: vi.fn(),
       create: vi.fn(),
-      updateAgreedBy: vi.fn().mockResolvedValue({ data: null, error: 'DB update failed' }),
+      setAgreement: vi.fn().mockResolvedValue({ data: null, error: 'DB update failed' }),
       delete: vi.fn(),
     }
     const useCase = new WishlistUseCase(failingRepo)

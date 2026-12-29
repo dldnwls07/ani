@@ -23,13 +23,7 @@ export class WishlistUseCase {
     userId: UUID,
     currentAgreed: UUID[]
   ): Promise<Result<UUID[]>> {
-    const newAgreed = currentAgreed.includes(userId)
-      ? currentAgreed.filter((id) => id !== userId)
-      : [...currentAgreed, userId]
-
-    const { error } = await this.wishlistRepository.updateAgreedBy(wishId, newAgreed)
-    if (error) return { data: null, error }
-    return { data: newAgreed, error: null }
+    return this.wishlistRepository.setAgreement(wishId, userId, !currentAgreed.includes(userId))
   }
 
   async deleteWish(id: UUID): Promise<Result<void>> {

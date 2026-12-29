@@ -48,6 +48,8 @@ export default function ConnectScreen() {
   )
 }
 
+const DATE_LENGTH = 'yyyy-MM-dd'.length
+
 type Connect = ReturnType<typeof useCoupleConnect>
 
 function CreateCode({ connect }: { connect: Connect }) {
@@ -60,10 +62,13 @@ function CreateCode({ connect }: { connect: Connect }) {
         icon="calendar_today"
         placeholder="2025-01-01"
         keyboardType="numbers-and-punctuation"
-        maxLength={10}
+        maxLength={DATE_LENGTH}
         value={connectionDate}
         onChangeText={connect.setConnectionDate}
       />
+      {!isValidDate && connectionDate.length === DATE_LENGTH && (
+        <Notice message="날짜를 2025-01-01처럼 올바르게 입력해 주세요." />
+      )}
       <Button
         label="초대 코드 만들기"
         loading={connect.loading}

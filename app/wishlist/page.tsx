@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, Plus, Heart, X, ExternalLink, Utensils, Coffee, Camera, Plane, AlertCircle } from 'lucide-react'
 import { useWishlist } from '@/hooks/useWishlist'
+import { WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { WishCategory } from '@/domain/wishlist/entities/WishItem'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
@@ -73,7 +74,7 @@ export default function WishlistPage() {
                     </div>
                     <div>
                       <h3 className="font-extrabold text-gray-800 tracking-tight">{wish.title}</h3>
-                      <p className="text-[10px] font-bold text-gray-400 tracking-widest">{wish.category}</p>
+                      <p className="text-[10px] font-bold text-gray-400 tracking-widest">{WISH_CATEGORY_LABELS[wish.category]}</p>
                     </div>
                   </div>
                   {safeUrl && (
@@ -175,7 +176,7 @@ export default function WishlistPage() {
                             : 'bg-gray-50 text-gray-400'
                         }`}
                       >
-                        {cat}
+                        {WISH_CATEGORY_LABELS[cat]}
                       </button>
                     ))}
                   </div>
