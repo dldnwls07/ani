@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { format } from 'date-fns'
 import type { DateCourse } from '@/application/schedule/usecases/DatePlannerUseCase'
 import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
@@ -26,7 +27,7 @@ export const useDatePlannerStore = create<DatePlannerState>((set) => ({
 
   openModal: (date) => set((state) => ({ 
     isModalOpen: true, 
-    targetDate: date || state.targetDate || new Date().toISOString().split('T')[0] 
+    targetDate: date || state.targetDate || format(new Date(), 'yyyy-MM-dd') 
   })),
   
   closeModal: () => set({ isModalOpen: false }),

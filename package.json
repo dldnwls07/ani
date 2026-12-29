@@ -6,8 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app application components domain hooks infrastructure tests",
-    "typecheck": "tsc --noEmit",
+    "lint": "eslint app application components domain hooks infrastructure mobile tests",
+    "typecheck": "tsc --noEmit && npm run typecheck:mobile",
+    "typecheck:mobile": "npm --prefix mobile run typecheck",
     "test": "vitest run",
     "check:no-ci": "node -e \"const fs=require('fs'); if(fs.existsSync('.github/workflows')){console.error('.github/workflows is forbidden'); process.exit(1)}\"",
     "check": "npm run check:no-ci && npm run typecheck && npm run lint && npm test && npm run build"

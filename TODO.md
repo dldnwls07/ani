@@ -72,5 +72,14 @@
 - [x] 추천 API 보호 및 정직한 실패 처리 (Bearer 인증, 입력 길이·호출 제한, 실제 타임아웃, 장소 바꿔치기 제거, Critic 장소 불변성, Zapier 웹훅 fail-closed, API 테스트)
 - [x] 의존성/SDK 교체, 죽은 코드 정리, README 작성 (`@google/genai` + `gemini-3.8-flash`, Next.js 16 / ESLint 9 / Vitest 5 보안 패치, 미사용 라우트·함수·의존성 제거, 전역 `no-explicit-any: error`, `README.md` 작성)
 
+### Phase 11: 모바일 앱(Expo) 전환 (진행 중)
+- [x] 웹 화면 로직을 공용 훅으로 분리, 채팅·플래너 유스케이스를 `IApiClient`·저장소 인터페이스 주입으로 전환
+- [x] `mobile/` Expo 앱 추가, 승인된 Stitch 디자인 8개 화면 적용
+- [x] 서버 전용 코드 import 차단(ESLint), `npm run check`에 모바일 타입 검사 포함
+- [x] 결함 수정: 자정을 넘긴 일정이 둘째 날에서 수정하면 옮겨지던 문제, 기념일 D-day가 시각에 따라 하루 어긋나던 문제, 로그인 오류가 영어로 표시되던 문제, 추천 코스를 담을 때 종료 시간이 무시되고 재시도하면 중복 등록되던 문제, 오전 9시 전 추천 기본 날짜가 전날로 잡히던 문제
+- [ ] 앱 식별자(`com.dldnwls07.couplecalendar`)·앱 아이콘 확정
+- [ ] Supabase Auth Redirect URL에 `couplecalendar://auth/callback` 등록 후 실제 기기에서 Google 로그인 확인
+- [ ] 실제 Supabase 프로젝트와 연결해 모바일 앱 확인 (지금까지는 로컬 대역 서버로 확인)
+
 ---
-*마지막 업데이트: 2026-12-27*
+*마지막 업데이트: 2026-12-29*

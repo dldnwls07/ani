@@ -44,3 +44,25 @@ export function addOneHour(time: string): string {
 export const HALF_HOUR_OPTIONS: string[] = Array.from({ length: 48 }, (_, i) =>
   formatClock(Math.floor(i / 2), (i % 2) * 30)
 )
+
+/** Start and end on `day`. Without a usable end time it lasts an hour; an earlier end is the next day. */
+export function getTimeRange(
+  day: Date,
+  startTime: string,
+  endTime?: string
+): { start: Date; end: Date } | null {
+  const startParts = parseTimeParts(startTime)
+  if (!startParts) return null
+  const start = new Date(day)
+  start.setHours(startParts.hours, startParts.minutes, 0, 0)
+
+  const endParts = endTime ? parseTimeParts(endTime) : null
+  const end = new Date(start)
+  if (endParts) {
+    end.setHours(endParts.hours, endParts.minutes, 0, 0)
+    if (end <= start) end.setDate(end.getDate() + 1)
+  } else {
+    end.setHours(end.getHours() + 1)
+  }
+  return { start, end }
+}

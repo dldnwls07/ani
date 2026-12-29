@@ -8,6 +8,21 @@ import {
 } from '@/domain/user/repositories/IAuthRepository'
 import { Result } from '@/domain/shared/types'
 
+/** Supabase answers in English; these are the failures a person can act on. */
+const AUTH_MESSAGES: Record<string, string> = {
+  invalid_credentials: '이메일 또는 비밀번호가 올바르지 않습니다.',
+  email_not_confirmed: '메일함에서 이메일 인증을 먼저 완료해 주세요.',
+  user_already_exists: '이미 가입된 이메일입니다.',
+  email_exists: '이미 가입된 이메일입니다.',
+  email_address_invalid: '이메일 주소를 다시 확인해 주세요.',
+  weak_password: '더 안전한 비밀번호를 입력해 주세요.',
+  over_email_send_rate_limit: '요청이 많습니다. 잠시 후 다시 시도해 주세요.',
+  over_request_rate_limit: '요청이 많습니다. 잠시 후 다시 시도해 주세요.',
+}
+
+const toAuthMessage = (error: { code?: string } | null, fallback: string): string =>
+  AUTH_MESSAGES[error?.code ?? ''] ?? fallback
+
 export class SupabaseAuthRepository implements IAuthRepository {
   async signIn(email: string, password: string): Promise<Result<User>> {
     const { data, error } = await supabaseBrowser.auth.signInWithPassword({
@@ -15,7 +30,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
       password,
     })
     if (error || !data.user) {
-      return { data: null, error: error?.message ?? '로그인에 실패했습니다.' }
+      return { data: null, error: toAuthMessage(error, '로그인에 실패했습니다.') }
     }
     return {
       data: {
@@ -40,7 +55,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
       options: { data: { nickname } },
     })
     if (error || !data.user) {
-      return { data: null, error: error?.message ?? '회원가입에 실패했습니다.' }
+      return { data: null, error: toAuthMessage(error, '회원가입에 실패했습니다.') }
     }
     return {
       data: {

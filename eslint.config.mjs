@@ -3,7 +3,16 @@ import nextTypescript from 'eslint-config-next/typescript'
 
 const eslintConfig = [
   {
-    ignores: ['.next/**', 'node_modules/**', '.worktrees/**', 'supabase/**', 'graphify-out/**'],
+    ignores: [
+      '.next/**',
+      '**/node_modules/**',
+      '.worktrees/**',
+      'supabase/**',
+      'graphify-out/**',
+      'mobile/.expo/**',
+      'mobile/dist/**',
+      'mobile/metro.config.js',
+    ],
   },
   ...nextCoreWebVitals,
   ...nextTypescript,
@@ -59,6 +68,49 @@ const eslintConfig = [
                 'next/*',
               ],
               message: 'Application layer must depend only on domain layer.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['hooks/**/*.ts', 'hooks/**/*.tsx'],
+    // Web only: redirects with the Next.js router. The mobile app guards its routes itself.
+    ignores: ['hooks/useSessionSync.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/app/*', '@/components/*', 'next', 'next/*', 'react-native', 'expo*'],
+              message: 'Hooks are shared by the web and mobile apps and must stay platform-neutral.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['mobile/**/*.ts', 'mobile/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@/infrastructure/ai/*',
+                '@/infrastructure/api/*',
+                '@/infrastructure/places/*',
+                '@/app/*',
+                '@/components/*',
+                'next',
+                'next/*',
+                '@google/genai',
+              ],
+              message: 'The mobile app calls server-only code over HTTP and never bundles it.',
             },
           ],
         },

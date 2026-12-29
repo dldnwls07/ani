@@ -16,6 +16,7 @@
 
 ## 4. 기술 스택 (Tech Stack)
 - **Frontend**: Next.js 16 (App Router), Tailwind CSS, Framer Motion, Lucide-react.
+- **Mobile**: Expo SDK 58 (React Native, Expo Router). iOS·Android 앱이 주 화면이며, 도메인·유스케이스·훅을 웹과 공유하고 AI·장소 검색은 Next.js API를 호출.
 - **Backend/DB**: Supabase (PostgreSQL, Realtime Sync, Storage).
 - **AI Model**: **Google Gemini 3.8 Flash (`@google/genai`)** (Chat, Planning, Analysis).
 - **AI Harness**: **[Planner-Generator-Evaluator]** 다중 에이전트 루프 기반 고신뢰성 응답 엔진. (Harness Engineering 적용 - 생성자와 검증자가 목표 성능에 도달할 때까지 무한 루프를 도는 구조)

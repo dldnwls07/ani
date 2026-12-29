@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { parseLocalDateString, parseTimeParts } from '@/domain/shared/localDate'
+import { getTimeRange, parseLocalDateString } from '@/domain/shared/localDate'
+import type { DateCourseItem } from '@/application/schedule/usecases/DatePlannerUseCase'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
@@ -14,6 +15,8 @@ export function useDateCourse({ onSaved }: { onSaved: () => void }) {
   const planner = useDatePlannerStore()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // Retrying after a partial failure must not register the saved places twice.
+  const savedItemsRef = useRef(new WeakSet<DateCourseItem>())
   const [editedDate, setEditedDate] = useState<string | null>(null)
 
   const localDate = editedDate ?? planner.targetDate ?? format(new Date(), 'yyyy-MM-dd')
@@ -60,31 +63,34 @@ export function useDateCourse({ onSaved }: { onSaved: () => void }) {
       let savedCount = 0
 
       for (const item of aiItems) {
-        const time = parseTimeParts(item.time)
-        if (!time) {
+        if (savedItemsRef.current.has(item)) {
+          savedCount += 1
+          continue
+        }
+        const range = getTimeRange(parsedDate, item.time, item.endTime)
+        if (!range) {
           failedPlaces.push(`${item.place}: 올바르지 않은 시간 형식(${item.time})`)
           continue
         }
-
-        const start = new Date(parsedDate)
-        start.setHours(time.hours, time.minutes, 0, 0)
-        const end = new Date(start)
-        end.setHours(end.getHours() + 1)
 
         const { error } = await scheduleUseCase.createSchedule({
           coupleId: couple.id,
           creatorId: user.id,
           title: `${item.place} (AI 추천)`,
           description: item.recommendation,
-          startDatetime: start.toISOString(),
-          endDatetime: end.toISOString(),
+          startDatetime: range.start.toISOString(),
+          endDatetime: range.end.toISOString(),
           isAllDay: false,
           scheduleType: 'SHARED',
           locationData: { name: item.place },
         })
 
-        if (error) failedPlaces.push(`${item.place}: ${error}`)
-        else savedCount += 1
+        if (error) {
+          failedPlaces.push(`${item.place}: ${error}`)
+          continue
+        }
+        savedItemsRef.current.add(item)
+        savedCount += 1
       }
 
       if (savedCount > 0) useScheduleRevision.getState().bump()

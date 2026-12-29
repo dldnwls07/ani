@@ -1,26 +1,18 @@
 import { useState } from 'react'
-import { format } from 'date-fns'
+import { endOfDay, format, startOfDay } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
-import { addOneHour, getNextHalfHour } from '@/domain/shared/localDate'
+import { addOneHour, getNextHalfHour, getTimeRange } from '@/domain/shared/localDate'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useScheduleRevision } from './useScheduleRevision'
 
 function toDateRange(day: Date, isAllDay: boolean, startTime: string, endTime: string) {
-  const start = new Date(day)
-  const end = new Date(day)
-  if (isAllDay) {
-    start.setHours(0, 0, 0, 0)
-    end.setHours(23, 59, 59, 999)
-  } else {
-    const [startHours, startMinutes] = startTime.split(':').map(Number)
-    const [endHours, endMinutes] = endTime.split(':').map(Number)
-    start.setHours(startHours, startMinutes, 0, 0)
-    end.setHours(endHours, endMinutes, 0, 0)
-    if (end <= start) end.setDate(end.getDate() + 1)
-  }
-  return { startDatetime: start.toISOString(), endDatetime: end.toISOString() }
+  const range = isAllDay
+    ? { start: startOfDay(day), end: endOfDay(day) }
+    : getTimeRange(day, startTime, endTime)
+  if (!range) throw new Error('올바른 시간을 선택해 주세요.')
+  return { startDatetime: range.start.toISOString(), endDatetime: range.end.toISOString() }
 }
 
 /** State and save logic of the add/edit schedule sheet. */
@@ -75,14 +67,14 @@ export function useScheduleForm(selectedDate: Date) {
     setSaving(true)
     setError(null)
 
-    const fields = {
-      title: title.trim(),
-      ...toDateRange(date, isAllDay, startTime, endTime),
-      isAllDay,
-      locationData: location.trim() ? { name: location.trim() } : null,
-    }
-
     try {
+      const fields = {
+        title: title.trim(),
+        ...toDateRange(date, isAllDay, startTime, endTime),
+        isAllDay,
+        locationData: location.trim() ? { name: location.trim() } : null,
+      }
+
       const { data, error: saveError } = editing
         ? await scheduleUseCase.updateSchedule(editing.id, fields)
         : await scheduleUseCase.createSchedule({

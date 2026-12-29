@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { WishCategory, WishItem } from '@/domain/wishlist/entities/WishItem'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { wishlistUseCase } from '@/infrastructure/di/usecases'
@@ -11,6 +11,7 @@ export function useWishlist() {
   const coupleId = useCoupleStore((s) => s.couple?.id)
   const [wishlist, setWishlist] = useState<WishItem[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
+  const [loadCount, setLoadCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const [isFormOpen, setIsFormOpen] = useState(false)
@@ -36,7 +37,9 @@ export function useWishlist() {
     return () => {
       active = false
     }
-  }, [coupleId])
+  }, [coupleId, loadCount])
+
+  const reload = useCallback(() => setLoadCount((count) => count + 1), [])
 
   const openForm = () => {
     setFormError(null)
@@ -95,6 +98,7 @@ export function useWishlist() {
   return {
     wishlist,
     isLoaded,
+    reload,
     error,
     clearError: () => setError(null),
     toggleAgree,
