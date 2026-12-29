@@ -23,6 +23,9 @@ export const colors = {
   scrim: 'rgba(28, 25, 23, 0.35)',
 } as const
 
+/** Who added a schedule: the signed-in person or their partner. */
+export const ownerColors = { me: colors.primary, partner: colors.onSuccessTint } as const
+
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, full: 9999 } as const
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, section: 24 } as const

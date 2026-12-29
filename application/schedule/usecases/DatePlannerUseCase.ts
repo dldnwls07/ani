@@ -1,6 +1,7 @@
 // ============================================================
 // DatePlannerUseCase - AI date course recommendation (Pure Application layer)
 // ============================================================
+import { addDays, startOfDay } from 'date-fns'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
@@ -45,7 +46,7 @@ export class DatePlannerUseCase {
     }
 
     const [schedules, wishlist] = await Promise.all([
-      this.scheduleRepository.findByMonth(coupleId, day.getFullYear(), day.getMonth() + 1),
+      this.scheduleRepository.findByRange(coupleId, { start: startOfDay(day), end: addDays(day, 1) }),
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
     if (schedules.error) {

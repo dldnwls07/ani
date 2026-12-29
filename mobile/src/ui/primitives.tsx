@@ -306,7 +306,62 @@ export function Segmented<T extends string>({
   )
 }
 
+export function SwitchRow({
+  label,
+  value,
+  onToggle,
+}: {
+  label: string
+  value: boolean
+  onToggle: () => void
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      onPress={onToggle}
+      style={styles.switchRow}
+    >
+      <Txt variant="labelMd">{label}</Txt>
+      <View style={[styles.track, value && styles.trackOn]}>
+        <View style={[styles.thumb, value && styles.thumbOn]} />
+      </View>
+    </Pressable>
+  )
+}
+
 const styles = StyleSheet.create({
+  switchRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+  },
+  track: {
+    width: 44,
+    height: 24,
+    padding: 1,
+    backgroundColor: colors.track,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.full,
+  },
+  trackOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  thumb: {
+    width: 20,
+    height: 20,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.full,
+  },
+  thumbOn: { transform: [{ translateX: 20 }] },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.7 },

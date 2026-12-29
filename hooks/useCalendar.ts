@@ -1,37 +1,68 @@
 import { useState, useMemo } from 'react'
-import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths } from 'date-fns'
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  startOfMonth,
+  startOfWeek,
+} from 'date-fns'
 import { ko } from 'date-fns/locale'
+import { DateRange } from '@/domain/shared/types'
 
-export function useCalendar() {
-  // Only the visible month's schedules are loaded, so the selected day always belongs to it.
-  const [selectedDate, setSelectedDate] = useState(() => new Date())
-  const currentMonth = useMemo(() => startOfMonth(selectedDate), [selectedDate])
+/** `agenda` lists the days of a month that have something on them. */
+export type CalendarView = 'month' | 'week' | 'agenda'
 
-  const calendarDays = useMemo(() => {
-    const start = startOfWeek(startOfMonth(currentMonth))
-    const end = endOfWeek(endOfMonth(currentMonth))
-    return eachDayOfInterval({ start, end })
-  }, [currentMonth])
+function getVisibleDays(view: CalendarView, selectedDate: Date): Date[] {
+  if (view === 'week') {
+    return eachDayOfInterval({ start: startOfWeek(selectedDate), end: endOfWeek(selectedDate) })
+  }
+  const start = startOfMonth(selectedDate)
+  const end = endOfMonth(selectedDate)
+  return view === 'agenda'
+    ? eachDayOfInterval({ start, end })
+    : eachDayOfInterval({ start: startOfWeek(start), end: endOfWeek(end) })
+}
 
-  const showMonth = (month: Date) => {
+export function useCalendar(initialDate?: Date) {
+  const [view, setView] = useState<CalendarView>('month')
+  // Only the visible days' schedules are loaded, so the selected day is always one of them.
+  const [selectedDate, setSelectedDate] = useState(() => initialDate ?? new Date())
+  const calendarDays = useMemo(() => getVisibleDays(view, selectedDate), [view, selectedDate])
+  const visibleRange: DateRange = {
+    start: calendarDays[0],
+    end: addDays(calendarDays[calendarDays.length - 1], 1),
+  }
+
+  const showPeriod = (step: 1 | -1) => {
     const today = new Date()
+    if (view === 'week') {
+      setSelectedDate(addWeeks(selectedDate, step))
+      return
+    }
+    const month = addMonths(startOfMonth(selectedDate), step)
     setSelectedDate(isSameMonth(month, today) ? today : month)
   }
-  const nextMonth = () => showMonth(addMonths(currentMonth, 1))
-  const prevMonth = () => showMonth(subMonths(currentMonth, 1))
-  const goToToday = () => setSelectedDate(new Date())
 
   return {
-    currentMonth,
+    view,
+    setView,
     selectedDate,
     calendarDays,
-    setSelectedDate,
-    nextMonth,
-    prevMonth,
-    goToToday,
-    formatTitle: () => format(currentMonth, 'yyyy년 M월', { locale: ko }),
+    visibleRange,
+    setSelectedDate: (day: Date) => setSelectedDate(day),
+    showNext: () => showPeriod(1),
+    showPrevious: () => showPeriod(-1),
+    goToToday: () => setSelectedDate(new Date()),
+    formatTitle: () => format(selectedDate, 'yyyy년 M월', { locale: ko }),
     isToday: (date: Date) => isSameDay(date, new Date()),
-    isSameMonth: (date: Date) => isSameMonth(date, currentMonth),
-    isSelected: (date: Date) => isSameDay(date, selectedDate)
+    /** False for the days of neighbouring months that fill up the month grid. */
+    isInPeriod: (date: Date) => view === 'week' || isSameMonth(date, selectedDate),
+    isSelected: (date: Date) => isSameDay(date, selectedDate),
   }
 }

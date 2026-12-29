@@ -11,6 +11,12 @@ export interface BaseEntity {
   updatedAt?: string
 }
 
+/** A half-open interval: `end` is not part of it. */
+export interface DateRange {
+  start: Date
+  end: Date
+}
+
 export interface Result<T> {
   data: T | null
   error: string | null

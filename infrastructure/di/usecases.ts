@@ -4,6 +4,7 @@
 import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
 import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBootstrapUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
+import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
 import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
@@ -12,6 +13,7 @@ import { ApiClient } from '@/infrastructure/http/ApiClient'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
 import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
+import { SupabaseAnniversaryRepository } from '@/infrastructure/supabase/repositories/SupabaseAnniversaryRepository'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 import { SupabaseWishlistRepository } from '@/infrastructure/supabase/repositories/SupabaseWishlistRepository'
 
@@ -29,6 +31,7 @@ export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
   coupleRepository
 )
 export const coupleUseCase = new CoupleUseCase(coupleRepository)
+export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
 export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
 export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
 export const chatUseCase = new ChatUseCase(apiClient)

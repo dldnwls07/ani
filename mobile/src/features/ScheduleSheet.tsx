@@ -1,157 +1,117 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { format } from 'date-fns'
-import { ko } from 'date-fns/locale'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
-import { Badge, Button, Field, Notice, Txt } from '../ui/primitives'
+import { Button, Field, Notice, Segmented, SwitchRow } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
-import { colors, radius, space } from '../ui/theme'
-import { TimeFields } from './TimeFields'
+import { space } from '../ui/theme'
+import { AnniversaryFields } from './AnniversaryFields'
+import { DeleteButton } from './DeleteButton'
+import { ScheduleRangeFields } from './ScheduleRangeFields'
+
+type EntryKind = 'schedule' | 'anniversary'
+const ENTRY_KINDS: { value: EntryKind; label: string }[] = [
+  { value: 'schedule', label: '일정' },
+  { value: 'anniversary', label: '기념일' },
+]
 
 interface ScheduleSheetProps {
   form: ReturnType<typeof useScheduleForm>
+  anniversaryForm: ReturnType<typeof useAnniversaries>['form']
+  /** The day a new entry starts on. */
+  day: Date
   /** Present only when the signed-in user may delete the schedule being edited. */
   onDelete?: () => Promise<boolean>
 }
 
-export function ScheduleSheet({ form, onDelete }: ScheduleSheetProps) {
+export function ScheduleSheet({ form, anniversaryForm, day, onDelete }: ScheduleSheetProps) {
   const paddingBottom = useSheetBottomPadding()
+  const [kind, setKind] = useState<EntryKind>('schedule')
   const isEdit = form.editing !== null
 
+  const close = () => {
+    form.close()
+    anniversaryForm.reset()
+    setKind('schedule')
+  }
+
   return (
-    <Sheet visible={form.isOpen} onClose={form.close} title={isEdit ? '일정 수정' : '일정 추가'}>
+    <Sheet visible={form.isOpen} onClose={close} title={isEdit ? '일정 수정' : '새로 추가'}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.content, { paddingBottom }]}
       >
-        <Badge
-          icon="calendar_today"
-          label={format(form.date, 'M월 d일 EEEE', { locale: ko })}
-          background={colors.primaryTint}
-          color={colors.onPrimaryTint}
-          style={styles.date}
-        />
-        <Notice message={form.error} />
-        <Field
-          label="제목"
-          placeholder="예: 성수동 저녁 식사"
-          value={form.title}
-          onChangeText={form.setTitle}
-        />
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel="종일"
-          accessibilityState={{ checked: form.isAllDay }}
-          onPress={form.toggleAllDay}
-          style={styles.allDay}
-        >
-          <Txt variant="labelMd">종일</Txt>
-          <View style={[styles.track, form.isAllDay && styles.trackOn]}>
-            <View style={[styles.thumb, form.isAllDay && styles.thumbOn]} />
-          </View>
-        </Pressable>
-        {!form.isAllDay && (
-          <TimeFields
-            startTime={form.startTime}
-            endTime={form.endTime}
-            onStartChange={form.setStartTime}
-            onEndChange={form.setEndTime}
-          />
+        {!isEdit && (
+          <Segmented label="추가할 항목" options={ENTRY_KINDS} value={kind} onChange={setKind} />
         )}
-        <Field
-          label="장소"
-          icon="location_on"
-          placeholder="장소 이름 또는 주소"
-          value={form.location}
-          onChangeText={form.setLocation}
-        />
-        <View style={styles.actions}>
-          <Button
-            label="일정 저장"
-            loading={form.saving}
-            disabled={!form.title.trim()}
-            onPress={() => void form.save()}
-          />
-          {isEdit && onDelete && (
-            <DeleteButton
-              key={form.editing?.id}
-              onDelete={async () => {
-                await onDelete()
-                form.close()
-              }}
-            />
-          )}
-        </View>
+        {kind === 'schedule' || isEdit ? (
+          <ScheduleFields form={form} onDelete={onDelete} />
+        ) : (
+          <AnniversaryFields form={anniversaryForm} initialDay={day} onSaved={close} />
+        )}
       </ScrollView>
     </Sheet>
   )
 }
 
-/** Asks for a second tap instead of a system dialog. */
-function DeleteButton({ onDelete }: { onDelete: () => Promise<void> }) {
-  const [confirming, setConfirming] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-
-  if (!confirming) {
-    return <Button kind="outline" label="일정 삭제" onPress={() => setConfirming(true)} />
-  }
+function ScheduleFields({ form, onDelete }: Pick<ScheduleSheetProps, 'form' | 'onDelete'>) {
   return (
-    <View style={styles.confirm}>
-      <Button
-        kind="outline"
-        label="취소"
-        style={styles.confirmButton}
-        onPress={() => setConfirming(false)}
+    <>
+      <Notice message={form.error} />
+      <Field
+        label="제목"
+        placeholder="예: 성수동 저녁 식사"
+        maxLength={100}
+        value={form.title}
+        onChangeText={form.setTitle}
       />
-      <Button
-        kind="charcoal"
-        label="삭제할게요"
-        loading={deleting}
-        style={styles.confirmButton}
-        onPress={() => {
-          setDeleting(true)
-          void onDelete()
-        }}
+      <SwitchRow label="종일" value={form.isAllDay} onToggle={form.toggleAllDay} />
+      <ScheduleRangeFields form={form} />
+      <Field
+        label="장소"
+        icon="location_on"
+        placeholder="장소 이름 또는 주소"
+        value={form.location}
+        onChangeText={form.setLocation}
       />
-    </View>
+      <Field
+        label="메모"
+        placeholder="준비물이나 예약 정보"
+        multiline
+        value={form.notes}
+        onChangeText={form.setNotes}
+      />
+      {form.canChangePrivacy && (
+        <SwitchRow
+          label="나만 보기 (상대에게 숨김)"
+          value={form.isPrivate}
+          onToggle={form.togglePrivate}
+        />
+      )}
+      <View style={styles.actions}>
+        <Button
+          label="일정 저장"
+          loading={form.saving}
+          disabled={!form.title.trim()}
+          onPress={() => void form.save()}
+        />
+        {form.editing && onDelete && (
+          <DeleteButton
+            key={form.editing.id}
+            label="일정 삭제"
+            onDelete={async () => {
+              await onDelete()
+              form.close()
+            }}
+          />
+        )}
+      </View>
+    </>
   )
 }
 
 const styles = StyleSheet.create({
   content: { gap: space.lg, padding: space.xl },
-  date: { borderWidth: 1, borderColor: colors.primary },
-  allDay: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
-  },
-  track: {
-    width: 44,
-    height: 24,
-    padding: 1,
-    backgroundColor: colors.track,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.full,
-  },
-  trackOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  thumb: {
-    width: 20,
-    height: 20,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.full,
-  },
-  thumbOn: { transform: [{ translateX: 20 }] },
-  actions: { gap: space.sm, paddingTop: space.sm },
-  confirm: { flexDirection: 'row', gap: space.sm },
-  confirmButton: { flex: 1 },
+  actions: { gap: space.sm },
 })

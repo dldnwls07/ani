@@ -1,0 +1,78 @@
+# 캘린더 용어와 기능 비교
+
+2026-12-29에 공개 문서를 읽고 정리했습니다. 개념과 동작만 참고했고 문구와 디자인은 가져오지 않았습니다.
+
+## 용어
+
+| 용어 | 뜻 | 우리 코드 |
+|---|---|---|
+| Event (`VEVENT`) | 달력에 놓이는 일정 하나 | `Schedule` (테이블 이름이 `schedules`라 유지) |
+| Start / End (`DTSTART` / `DTEND`) | 시작은 포함하고 종료는 포함하지 않음. 자정에 끝나면 다음 날 일정이 아님 | `DateRange`, `doesScheduleOverlapDay` |
+| Duration | 시작부터 종료까지의 길이. 시작을 옮기면 종료도 같이 움직임 | `withStartDate`, `withStartTime` |
+| All-day event | 시각 없이 날짜만 가진 일정. 시간대의 영향을 받지 않음 | `isAllDay` (저장 방식은 아래 "확인이 필요한 것" 1번) |
+| Multi-day event | 이틀 이상 이어지는 일정 | `getScheduleDaySpan` |
+| Recurrence rule (`RRULE`) | 반복 규칙 (매주, 매년 등) | 기념일의 `isRecurring`이 매년 반복(`FREQ=YEARLY`)에 해당 |
+| Occurrence / instance | 반복 일정에서 실제로 돌아오는 한 번 | `doesAnniversaryOccurOn` |
+| Exception (`EXDATE`, detached) | 반복 중 한 번만 빼거나 바꾼 것 | 없음 |
+| Reminder / alarm (`VALARM`) | 일정 전에 울리는 알림. Google은 사람마다 따로 저장함 | 없음 |
+| Time zone (`TZID`) | 시각을 해석하는 기준 지역 | 시각이 있는 일정은 UTC로 저장하고 기기 시간대로 표시 |
+| Classification / visibility | 공개 범위 | `scheduleType` (`SHARED`, `PRIVATE`) |
+| Organizer / creator | 일정을 만든 사람 | `creatorId` |
+| Description | 메모 | `description` |
+| Agenda / list view | 일정이 있는 날만 모은 목록 | `CalendarView`의 `agenda` |
+
+## 세 앱의 동작
+
+| 항목 | Apple | Google | Samsung | 우리 앱 (이번 PR 이후) |
+|---|---|---|---|---|
+| 보기 | 일, 여러 날, 주, 월, 목록. 월은 표시 밀도를 고름 | 일정 목록, 일, 3일, 주, 월 | 읽은 문서에 없음 | 월, 주, 목록 |
+| 종일·여러 날 | 지원 (`isAllDay`) | 지원. 시작과 종료가 모두 날짜이거나 모두 시각이어야 함 | 읽은 문서에 없음 | 지원 |
+| 반복 | 지원. 한 번만 따로 바꿀 수 있음 | 지원. 반복 종료를 정할 수 있고 최대 730회 | 매일, 매주, 매월, 매년 | 기념일만 매년 반복 |
+| 알림 | 지원 (`alarms`) | 지원. 기본값과 일정별 설정, 사람마다 따로 | 10분, 1시간, 1일 전 등 | 없음 |
+| 시간대 | 일정마다 지정 | 일정마다 지정. 종일 일정에는 의미 없음 | 읽은 문서에 없음 | 기기 시간대로 표시 |
+| 색 | 읽은 문서에서 확인하지 않음 | 일정별 색 | 읽은 문서에 없음 | 추가한 사람별 색 |
+| 기념일 | 연락처 생일 | 생일 전용 일정 종류 | 읽은 문서에 없음 | 만난 날부터 100일 단위와 주년, 직접 추가한 기념일 |
+
+Samsung은 공식 도움말 한 쪽만 확인할 수 있었고 내용이 짧아 빈칸이 많습니다.
+
+## 차이와 처리
+
+### 이번에 넣은 것 (DB 변경 없음)
+
+1. 여러 날 일정: 시작 날짜와 종료 날짜를 따로 고르고, 목록에 "2/3일"처럼 몇째 날인지 표시
+2. 시작을 옮기면 길이를 유지하고, 종료가 시작보다 빠르면 저장하지 않음
+3. 자정에 끝난 일정이 다음 날에도 보이던 문제 수정
+4. 주 보기와 목록 보기
+5. 추가한 사람별 색 점과 "내가 추가 / 상대가 추가" 표시 (색만으로 구분하지 않음)
+6. 나만 보기 일정. 이미 공유한 일정은 상대가 봤을 수 있어 다시 숨길 수 없음
+7. 메모
+8. 생일 같은 기념일 직접 추가와 매년 반복. 2월 29일은 평년에 2월 28일로 표시 (RFC 5545는 없는 날짜를 건너뛰지만 생일이 사라지지 않게 함)
+9. 100일 단위와 주년이 1000일, 10주년에서 끊기던 제한 제거
+10. 밤 11시 30분이 지나 일정을 추가하면 이미 지난 오늘 0시가 기본값이던 문제 수정
+
+### 확인이 필요한 것
+
+| 번호 | 기능 | 필요한 것 |
+|---|---|---|
+| 1 | 종일 일정을 시간대와 무관하게 저장. 지금은 만든 기기의 0시를 UTC로 저장해, 해외에서 보면 하루 어긋날 수 있음 | DB 변경: `start_date`, `end_date` 열과 기존 일정 변환 |
+| 2 | 반복 일정 (매주 데이트 등), 한 번만 바꾸기 | DB 변경: 반복 규칙 열과 예외 테이블 |
+| 3 | 누구의 일정인지 지정 (나, 상대, 함께). 지금은 추가한 사람만 알 수 있음 | DB 변경: 소유자 열 |
+| 4 | 일정별 색 | DB 변경: 색 열 |
+| 5 | 기념일 실시간 반영. 지금은 달력을 열 때 새로 불러옴 | DB 변경: Realtime 발행 목록에 `anniversaries` 추가 |
+| 6 | 알림 | 네이티브 전용: 기기 알림 권한과 `expo-notifications`. 상대가 추가한 일정까지 알리려면 푸시 서버도 필요 |
+| 7 | 기기 달력(Apple, Samsung)과 연동 | 네이티브 전용: 달력 권한과 `expo-calendar` |
+| 8 | 공휴일 표시 | 외부 데이터 선택 (공공데이터포털 API 키 등) |
+
+### 넣지 않은 것
+
+- 시간표 형태의 일 보기: 날짜를 누르면 그날 목록이 나와 두 사람 일정에는 충분하다고 봤습니다.
+- 웹의 주 보기, 목록 보기, 기념일 추가: 웹에서는 여러 날 일정, 메모, 나만 보기와 기념일 표시까지만 됩니다.
+
+## 출처
+
+- [RFC 5545 iCalendar](https://www.rfc-editor.org/rfc/rfc5545)
+- [Google Calendar API: 일정과 달력](https://developers.google.com/workspace/calendar/api/concepts/events-calendars), [알림](https://developers.google.com/workspace/calendar/api/concepts/reminders), [Events 참조](https://developers.google.com/workspace/calendar/api/v3/reference/events)
+- [Google Calendar 도움말: 반복 일정](https://support.google.com/calendar/answer/37115), [화면 읽기 프로그램 안내(보기 종류)](https://support.google.com/calendar/answer/6101541)
+- [Apple EventKit: EKEvent](https://developer.apple.com/documentation/eventkit/ekevent), [EKCalendarItem](https://developer.apple.com/documentation/eventkit/ekcalendaritem)
+- [iPhone 사용 설명서: 달력 보기 바꾸기](https://support.apple.com/guide/iphone/change-how-you-view-events-iphfd1054569/ios)
+- [Samsung Calendar 사용법](https://www.samsung.com/ae/support/mobile-devices/how-to-use-the-samsung-calendar-app/)

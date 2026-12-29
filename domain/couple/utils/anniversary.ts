@@ -1,12 +1,8 @@
 // ============================================================
 // Anniversary rules (Domain layer). The first day together counts as day 1.
 // ============================================================
-import { addDays, addYears, differenceInCalendarDays, parseISO } from 'date-fns'
-
-export interface Anniversary {
-  date: Date
-  title: string
-}
+import { addDays, addYears, differenceInCalendarDays, isSameDay, parseISO } from 'date-fns'
+import { Anniversary } from '@/domain/couple/entities/Anniversary'
 
 export interface UpcomingMilestone {
   label: string
@@ -18,27 +14,45 @@ export function getDaysTogether(connectionDate: string, today: Date = new Date()
   return differenceInCalendarDays(today, parseISO(connectionDate)) + 1
 }
 
-export function listAnniversaries(connectionDate: string): Anniversary[] {
+/** Titles of the couple milestones on `day`: the first day, every 100 days and every year. */
+export function getMilestones(connectionDate: string, day: Date): string[] {
   const start = parseISO(connectionDate)
-  const steps = Array.from({ length: 10 }, (_, i) => i + 1)
+  const days = getDaysTogether(connectionDate, day)
+  if (days < 1) return []
+  if (days === 1) return ['만난 날']
+  const years = day.getFullYear() - start.getFullYear()
   return [
-    { date: start, title: '만난 날' },
-    ...steps.map((n) => ({ date: addDays(start, n * 100 - 1), title: `${n * 100}일` })),
-    ...steps.map((n) => ({ date: addYears(start, n), title: `${n}주년` })),
+    ...(days % 100 === 0 ? [`${days}일`] : []),
+    ...(years > 0 && isSameDay(addYears(start, years), day) ? [`${years}주년`] : []),
   ]
+}
+
+/** A yearly February 29 falls on February 28 in other years, as people celebrate it. */
+export function doesAnniversaryOccurOn(anniversary: Anniversary, day: Date): boolean {
+  const first = parseISO(anniversary.date)
+  if (isSameDay(first, day)) return true
+  const years = day.getFullYear() - first.getFullYear()
+  return anniversary.isRecurring && years > 0 && isSameDay(addYears(first, years), day)
 }
 
 export function getUpcomingMilestone(
   connectionDate: string,
   today: Date = new Date()
-): UpcomingMilestone | null {
-  const [next] = listAnniversaries(connectionDate)
-    .slice(1)
-    .map(({ date, title }) => ({
-      label: title,
-      remainingDays: differenceInCalendarDays(date, today),
-    }))
-    .filter(({ remainingDays }) => remainingDays >= 0)
+): UpcomingMilestone {
+  const start = parseISO(connectionDate)
+  const days = Math.max(getDaysTogether(connectionDate, today), 1)
+  const hundreds = Math.ceil(days / 100) * 100
+  const passedYears = Math.max(today.getFullYear() - start.getFullYear(), 1)
+  const years =
+    differenceInCalendarDays(addYears(start, passedYears), today) < 0
+      ? passedYears + 1
+      : passedYears
+
+  const [next] = [
+    { label: `${hundreds}일`, date: addDays(start, hundreds - 1) },
+    { label: `${years}주년`, date: addYears(start, years) },
+  ]
+    .map(({ label, date }) => ({ label, remainingDays: differenceInCalendarDays(date, today) }))
     .sort((a, b) => a.remainingDays - b.remainingDays)
-  return next ?? null
+  return next
 }

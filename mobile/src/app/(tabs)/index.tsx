@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Link } from 'expo-router'
-import { format, formatDistanceToNowStrict, parseISO } from 'date-fns'
+import { addDays, format, formatDistanceToNowStrict, parseISO, startOfDay } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
@@ -9,7 +9,8 @@ import type { User } from '@/domain/user/entities/User'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
-import { useMonthlySchedules } from '@/hooks/useMonthlySchedules'
+import { getScheduleShortTime } from '@/hooks/scheduleLabels'
+import { useSchedules } from '@/hooks/useSchedules'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { Icon, IconName } from '../../ui/Icon'
 import { Badge, Button, Card, Chip, IconButton, Notice, Txt } from '../../ui/primitives'
@@ -166,7 +167,10 @@ function StatusCard({ partner }: { partner: User | null }) {
 
 function TodayCard() {
   const today = new Date()
-  const { schedules, error, isLoaded } = useMonthlySchedules(today)
+  const { schedules, error, isLoaded } = useSchedules({
+    start: startOfDay(today),
+    end: addDays(startOfDay(today), 1),
+  })
   const todays = schedules.filter((schedule) => doesScheduleOverlapDay(schedule, today))
 
   return (
@@ -201,7 +205,7 @@ function TodayCard() {
               ]}
             >
               <Txt variant="labelMd" color={colors.inkSoft} tabular style={styles.time}>
-                {schedule.isAllDay ? '종일' : format(new Date(schedule.startDatetime), 'HH:mm')}
+                {getScheduleShortTime(schedule, today)}
               </Txt>
               <View style={styles.todayText}>
                 <Txt variant="titleMd">{schedule.title}</Txt>

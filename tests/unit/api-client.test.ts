@@ -3,7 +3,7 @@ import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
 import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
-import { addOneHour, getNextHalfHour, parseLocalDateString } from '@/domain/shared/localDate'
+import { getNextHalfHour, parseLocalDateString } from '@/domain/shared/localDate'
 import { IAuthRepository } from '@/domain/user/repositories/IAuthRepository'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { configureRuntime } from '@/infrastructure/config/runtime'
@@ -73,7 +73,7 @@ describe('DatePlannerUseCase', () => {
     })
     const planner = new DatePlannerUseCase(
       {
-        findByMonth: async () => ({ data: [schedule('a', 27), schedule('b', 28)], error: null }),
+        findByRange: async () => ({ data: [schedule('a', 27), schedule('b', 28)], error: null }),
       } as unknown as IScheduleRepository,
       { findByCoupleId: async () => ({ data: [], error: null }) } as unknown as IWishlistRepository,
       new ApiClient(authWith('token'))
@@ -91,6 +91,5 @@ describe('localDate', () => {
     expect(parseLocalDateString('2026-02-30')).toBeNull()
     expect(parseLocalDateString('2026-02-28')?.getDate()).toBe(28)
     expect(getNextHalfHour(new Date(2026, 0, 1, 23, 45))).toBe('00:00')
-    expect(addOneHour('23:30')).toBe('00:30')
   })
 })

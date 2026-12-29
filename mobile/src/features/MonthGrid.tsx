@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native'
-import { format, isSameDay } from 'date-fns'
+import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
 import { Button, IconButton, Txt } from '../ui/primitives'
@@ -14,14 +14,14 @@ export function MonthNavigation({ calendar }: { calendar: Calendar }) {
       <Button small kind="outline" label="오늘" onPress={calendar.goToToday} />
       <IconButton
         icon="chevron_left"
-        label="이전 달"
-        onPress={calendar.prevMonth}
+        label={calendar.view === 'week' ? '이전 주' : '이전 달'}
+        onPress={calendar.showPrevious}
         style={styles.arrow}
       />
       <IconButton
         icon="chevron_right"
-        label="다음 달"
-        onPress={calendar.nextMonth}
+        label={calendar.view === 'week' ? '다음 주' : '다음 달'}
+        onPress={calendar.showNext}
         style={styles.arrow}
       />
     </View>
@@ -30,11 +30,18 @@ export function MonthNavigation({ calendar }: { calendar: Calendar }) {
 
 interface MonthGridProps {
   calendar: Calendar
-  anniversaries?: { date: Date; title: string }[]
-  hasSchedule?: (day: Date) => boolean
+  anniversariesOn?: (day: Date) => string[]
+  /** Dot colours of the day's schedules, one per person. */
+  scheduleColorsOn?: (day: Date) => string[]
 }
 
-export function MonthGrid({ calendar, anniversaries = [], hasSchedule }: MonthGridProps) {
+/** A grid of the visible days: whole weeks of a month, or one week. */
+export function MonthGrid({ calendar, anniversariesOn, scheduleColorsOn }: MonthGridProps) {
+  const { calendarDays } = calendar
+  const weeks = Array.from({ length: calendarDays.length / 7 }, (_, i) =>
+    calendarDays.slice(i * 7, i * 7 + 7)
+  )
+
   return (
     <View style={styles.month}>
       <View style={styles.weekdays}>
@@ -49,36 +56,46 @@ export function MonthGrid({ calendar, anniversaries = [], hasSchedule }: MonthGr
           </Txt>
         ))}
       </View>
-      <View style={styles.days}>
-        {calendar.calendarDays.map((day) => (
-          <DayCell
-            key={day.toISOString()}
-            day={day}
-            inMonth={calendar.isSameMonth(day)}
-            selected={calendar.isSelected(day)}
-            today={calendar.isToday(day)}
-            anniversary={anniversaries.find(({ date }) => isSameDay(date, day))?.title}
-            scheduled={hasSchedule?.(day) ?? false}
-            onPress={() => calendar.setSelectedDate(day)}
-          />
-        ))}
-      </View>
+      {weeks.map((week) => (
+        <View key={week[0].toISOString()} style={styles.week}>
+          {week.map((day) => (
+            <DayCell
+              key={day.toISOString()}
+              day={day}
+              inPeriod={calendar.isInPeriod(day)}
+              selected={calendar.isSelected(day)}
+              today={calendar.isToday(day)}
+              anniversary={anniversariesOn?.(day).join(', ') ?? ''}
+              scheduleColors={scheduleColorsOn?.(day) ?? []}
+              onPress={() => calendar.setSelectedDate(day)}
+            />
+          ))}
+        </View>
+      ))}
     </View>
   )
 }
 
 interface DayCellProps {
   day: Date
-  inMonth: boolean
+  inPeriod: boolean
   selected: boolean
   today: boolean
-  anniversary?: string
-  scheduled: boolean
+  anniversary: string
+  scheduleColors: string[]
   onPress: () => void
 }
 
-function DayCell({ day, inMonth, selected, today, anniversary, scheduled, onPress }: DayCellProps) {
-  if (!inMonth) {
+function DayCell({
+  day,
+  inPeriod,
+  selected,
+  today,
+  anniversary,
+  scheduleColors,
+  onPress,
+}: DayCellProps) {
+  if (!inPeriod) {
     return (
       <View style={styles.cell}>
         <Txt variant="bodySm" color={colors.outline} tabular>
@@ -99,7 +116,7 @@ function DayCell({ day, inMonth, selected, today, anniversary, scheduled, onPres
     format(day, 'M월 d일 EEEE', { locale: ko }),
     today && '오늘',
     anniversary,
-    scheduled && '일정 있음',
+    scheduleColors.length > 0 && '일정 있음',
   ]
 
   return (
@@ -112,7 +129,7 @@ function DayCell({ day, inMonth, selected, today, anniversary, scheduled, onPres
         style={({ pressed }) => [
           styles.day,
           today && styles.today,
-          anniversary !== undefined && styles.anniversary,
+          anniversary !== '' && styles.anniversary,
           selected && styles.selected,
           pressed && styles.pressed,
         ]}
@@ -120,15 +137,17 @@ function DayCell({ day, inMonth, selected, today, anniversary, scheduled, onPres
         <Txt variant={selected || anniversary ? 'labelMd' : 'bodySm'} color={color} tabular>
           {format(day, 'd')}
         </Txt>
-        {(anniversary || scheduled) && (
-          <View
-            style={[
-              styles.dot,
-              anniversary !== undefined && styles.anniversaryDot,
-              selected && styles.selectedDot,
-            ]}
-          />
-        )}
+        <View style={styles.dots}>
+          {anniversary !== '' && (
+            <View style={[styles.dot, styles.anniversaryDot, selected && styles.selectedDot]} />
+          )}
+          {scheduleColors.map((dotColor) => (
+            <View
+              key={dotColor}
+              style={[styles.dot, { backgroundColor: dotColor }, selected && styles.selectedDot]}
+            />
+          ))}
+        </View>
       </Pressable>
     </View>
   )
@@ -137,11 +156,12 @@ function DayCell({ day, inMonth, selected, today, anniversary, scheduled, onPres
 const styles = StyleSheet.create({
   navigation: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   arrow: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline },
-  month: { gap: space.sm },
-  weekdays: { flexDirection: 'row', paddingBottom: space.xs },
+  month: { gap: space.xs },
+  weekdays: { flexDirection: 'row', paddingBottom: space.sm },
   weekday: { flex: 1, textAlign: 'center' },
-  days: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
-  cell: { width: `${100 / 7}%`, height: 40, alignItems: 'center', justifyContent: 'center' },
+  // Rows of equal columns: percentage widths can round up and push Saturday to the next line.
+  week: { flexDirection: 'row' },
+  cell: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
   day: {
     width: 40,
     height: 40,
@@ -153,13 +173,8 @@ const styles = StyleSheet.create({
   anniversary: { backgroundColor: colors.warningTint },
   selected: { backgroundColor: colors.primary, borderWidth: 0 },
   pressed: { opacity: 0.7 },
-  dot: {
-    width: 4,
-    height: 4,
-    marginTop: 2,
-    borderRadius: radius.full,
-    backgroundColor: colors.inkSoft,
-  },
-  anniversaryDot: { width: 6, height: 6, backgroundColor: colors.warning },
+  dots: { position: 'absolute', bottom: 4, flexDirection: 'row', gap: 2 },
+  dot: { width: 5, height: 5, borderRadius: radius.full },
+  anniversaryDot: { backgroundColor: colors.warning },
   selectedDot: { backgroundColor: colors.onPrimary },
 })
