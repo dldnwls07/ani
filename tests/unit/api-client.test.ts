@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
 import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
-import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { getNextHalfHour, parseLocalDateString } from '@/domain/shared/localDate'
 import { IAuthRepository } from '@/domain/user/repositories/IAuthRepository'
@@ -63,17 +63,27 @@ describe('ApiClient', () => {
 
 describe('DatePlannerUseCase', () => {
   const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString()
-  const schedule = (id: string, day: number) =>
-    ({ id, title: id, startDatetime: at(day, 14), endDatetime: at(day, 16) }) as Schedule
+  const schedule = (id: string, day: number, scheduleType: ScheduleType = 'SHARED') =>
+    ({
+      id,
+      title: id,
+      description: 'notes',
+      locationData: { name: 'place' },
+      startDatetime: at(day, 14),
+      endDatetime: at(day, 16),
+      scheduleType,
+    }) as Schedule
 
-  it('sends only schedules of the target day and reports verification from the server', async () => {
+  it('sends only what the target day needs, no private details, and reports verification from the server', async () => {
     const fetchMock = stubFetch(200, {
       data: { title: '코스', items: [] },
       meta: { verified: true },
     })
     const planner = new DatePlannerUseCase(
       {
-        findByRange: async () => ({ data: [schedule('a', 27), schedule('b', 28)], error: null }),
+        findByRange: async () => ({ data: [schedule('a', 27), schedule('b', 28), schedule('secret', 27, 'PRIVATE')],
+          error: null,
+        }),
       } as unknown as IScheduleRepository,
       { findByCoupleId: async () => ({ data: [], error: null }) } as unknown as IWishlistRepository,
       new ApiClient(authWith('token'))
@@ -81,7 +91,11 @@ describe('DatePlannerUseCase', () => {
 
     const { data } = await planner.getAIRecommendation('c1', '2026-12-27')
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body))
-    expect(body.schedules.map((s: Schedule) => s.id)).toEqual(['a'])
+    const time = { startDatetime: at(27, 14), endDatetime: at(27, 16) }
+    expect(body.schedules).toEqual([
+      { ...time, title: 'a', locationData: { name: 'place' } },
+      time,
+    ])
     expect(data?.verified).toBe(true)
   })
 })
