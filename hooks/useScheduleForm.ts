@@ -1,19 +1,18 @@
 import { useState } from 'react'
-import { endOfDay, format, startOfDay } from 'date-fns'
+import { format } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
-import { addOneHour, getNextHalfHour, getTimeRange } from '@/domain/shared/localDate'
+import {
+  getDefaultRange,
+  toStoredRange,
+  withEndDate,
+  withEndTime,
+  withStartDate,
+  withStartTime,
+} from '@/domain/schedule/utils/scheduleDate'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useScheduleRevision } from './useScheduleRevision'
-
-function toDateRange(day: Date, isAllDay: boolean, startTime: string, endTime: string) {
-  const range = isAllDay
-    ? { start: startOfDay(day), end: endOfDay(day) }
-    : getTimeRange(day, startTime, endTime)
-  if (!range) throw new Error('올바른 시간을 선택해 주세요.')
-  return { startDatetime: range.start.toISOString(), endDatetime: range.end.toISOString() }
-}
 
 /** State and save logic of the add/edit schedule sheet. */
 export function useScheduleForm(selectedDate: Date) {
@@ -25,22 +24,24 @@ export function useScheduleForm(selectedDate: Date) {
   const [title, setTitle] = useState('')
   const [location, setLocation] = useState('')
   const [isAllDay, setIsAllDay] = useState(false)
-  const [startTime, setStartTime] = useState(() => getNextHalfHour())
-  const [endTime, setEndTime] = useState(() => addOneHour(getNextHalfHour()))
+  const [range, setRange] = useState(() => getDefaultRange(selectedDate))
+  const [notes, setNotes] = useState('')
+  const [isPrivate, setIsPrivate] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // An overnight schedule can be opened from its second day; it must stay on the day it starts.
-  const date = editing ? new Date(editing.startDatetime) : selectedDate
+  // The partner may have seen a shared schedule already, so it cannot become a secret afterwards.
+  const canChangePrivacy =
+    !editing || (editing.scheduleType !== 'SHARED' && editing.creatorId === user?.id)
 
   const openAdd = () => {
-    const next = getNextHalfHour()
     setEditing(null)
     setTitle('')
     setLocation('')
     setIsAllDay(false)
-    setStartTime(next)
-    setEndTime(addOneHour(next))
+    setRange(getDefaultRange(selectedDate))
+    setNotes('')
+    setIsPrivate(false)
     setError(null)
     setIsOpen(true)
   }
@@ -50,8 +51,9 @@ export function useScheduleForm(selectedDate: Date) {
     setTitle(schedule.title)
     setLocation(schedule.locationData?.name || '')
     setIsAllDay(schedule.isAllDay)
-    setStartTime(format(new Date(schedule.startDatetime), 'HH:mm'))
-    setEndTime(format(new Date(schedule.endDatetime), 'HH:mm'))
+    setRange({ start: new Date(schedule.startDatetime), end: new Date(schedule.endDatetime) })
+    setNotes(schedule.description ?? '')
+    setIsPrivate(schedule.scheduleType !== 'SHARED')
     setError(null)
     setIsOpen(true)
   }
@@ -64,25 +66,32 @@ export function useScheduleForm(selectedDate: Date) {
 
   const save = async () => {
     if (!title.trim() || !user || !couple || saving) return
+    const stored = toStoredRange(range, isAllDay)
+    if (!stored) {
+      setError('종료가 시작보다 빠릅니다. 날짜와 시간을 확인해 주세요.')
+      return
+    }
     setSaving(true)
     setError(null)
 
     try {
       const fields = {
         title: title.trim(),
-        ...toDateRange(date, isAllDay, startTime, endTime),
+        description: notes.trim(),
+        startDatetime: stored.start.toISOString(),
+        endDatetime: stored.end.toISOString(),
         isAllDay,
         locationData: location.trim() ? { name: location.trim() } : null,
+        ...(canChangePrivacy && { scheduleType: isPrivate ? 'PRIVATE' : 'SHARED' } as const),
       }
 
       const { data, error: saveError } = editing
         ? await scheduleUseCase.updateSchedule(editing.id, fields)
         : await scheduleUseCase.createSchedule({
+            scheduleType: 'SHARED',
             ...fields,
             coupleId: couple.id,
             creatorId: user.id,
-            description: '',
-            scheduleType: 'SHARED',
           })
       if (saveError || !data) {
         setError(
@@ -102,19 +111,27 @@ export function useScheduleForm(selectedDate: Date) {
   return {
     isOpen,
     editing,
-    date,
     title,
     location,
+    notes,
     isAllDay,
-    startTime,
-    endTime,
+    isPrivate,
+    canChangePrivacy,
+    startDate: range.start,
+    endDate: range.end,
+    startTime: format(range.start, 'HH:mm'),
+    endTime: format(range.end, 'HH:mm'),
     saving,
     error,
     setTitle,
     setLocation,
-    setStartTime,
-    setEndTime,
+    setNotes,
+    setStartDate: (day: Date) => setRange((prev) => withStartDate(prev, day)),
+    setEndDate: (day: Date) => setRange((prev) => withEndDate(prev, day)),
+    setStartTime: (time: string) => setRange((prev) => withStartTime(prev, time)),
+    setEndTime: (time: string) => setRange((prev) => withEndTime(prev, time)),
     toggleAllDay: () => setIsAllDay((prev) => !prev),
+    togglePrivate: () => setIsPrivate((prev) => !prev),
     openAdd,
     openEdit,
     close,

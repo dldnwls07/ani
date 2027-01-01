@@ -1,6 +1,6 @@
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
-import { UUID, Result } from '@/domain/shared/types'
+import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 export class MockScheduleRepository implements IScheduleRepository {
   private schedules: Schedule[] = []
@@ -10,15 +10,12 @@ export class MockScheduleRepository implements IScheduleRepository {
     return { data: filtered, error: null }
   }
 
-  async findByMonth(coupleId: UUID, year: number, month: number): Promise<Result<Schedule[]>> {
-    const startDate = new Date(year, month - 1, 1, 0, 0, 0)
-    const endDate = new Date(year, month, 0, 23, 59, 59, 999)
-
+  async findByRange(coupleId: UUID, { start, end }: DateRange): Promise<Result<Schedule[]>> {
     const filtered = this.schedules.filter(s => {
       if (s.coupleId !== coupleId) return false
       const sStart = new Date(s.startDatetime)
       const sEnd = new Date(s.endDatetime)
-      return sStart <= endDate && sEnd >= startDate
+      return sStart < end && sEnd >= start
     })
 
     return { data: filtered, error: null }

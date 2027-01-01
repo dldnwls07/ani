@@ -1,39 +1,61 @@
-import { useMemo } from 'react'
+import { useCallback } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { format, isSameDay } from 'date-fns'
+import { useFocusEffect } from 'expo-router'
+import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { listAnniversaries } from '@/domain/couple/utils/anniversary'
-import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
+import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCalendar } from '@/hooks/useCalendar'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
-import { useMonthlySchedules } from '@/hooks/useMonthlySchedules'
+import { type CalendarView, useCalendar } from '@/hooks/useCalendar'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { useSchedules } from '@/hooks/useSchedules'
+import { AgendaDay } from '../../features/AgendaDay'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
-import { Icon } from '../../ui/Icon'
-import { Badge, Button, Card, IconButton, Notice, Txt } from '../../ui/primitives'
+import { Badge, Button, Card, Notice, Segmented, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
-import { colors, space } from '../../ui/theme'
+import { colors, ownerColors, space } from '../../ui/theme'
+
+const VIEWS: { value: CalendarView; label: string }[] = [
+  { value: 'month', label: '월' },
+  { value: 'week', label: '주' },
+  { value: 'agenda', label: '목록' },
+]
 
 export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
-  const connectionDate = useCoupleStore((s) => s.couple?.connectionDate)
   const calendar = useCalendar()
-  const { selectedDate } = calendar
-  const { schedules, error, isLoaded, clearError, deleteSchedule } = useMonthlySchedules(
-    calendar.currentMonth
+  const { selectedDate, view } = calendar
+  const { schedules, error, isLoaded, clearError, deleteSchedule } = useSchedules(
+    calendar.visibleRange
   )
+  const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
-  const anniversaries = useMemo(
-    () => (connectionDate ? listAnniversaries(connectionDate) : []),
-    [connectionDate]
-  )
-
-  const agenda = schedules.filter((schedule) => doesScheduleOverlapDay(schedule, selectedDate))
-  const anniversary = anniversaries.find(({ date }) => isSameDay(date, selectedDate))
   const { editing } = form
+
+  // The partner's anniversaries are not delivered live, so they load when the screen opens.
+  const { reload } = anniversaries
+  useFocusEffect(useCallback(() => reload(), [reload]))
+
+  const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
+  const scheduleColorsOn = (day: Date) => {
+    const creators = schedulesOn(day).map((s) => s.creatorId === userId)
+    return [
+      ...(creators.includes(true) ? [ownerColors.me] : []),
+      ...(creators.includes(false) ? [ownerColors.partner] : []),
+    ]
+  }
+
+  const agendaDays =
+    view === 'agenda'
+      ? calendar.calendarDays.filter(
+          (day) => schedulesOn(day).length > 0 || anniversaries.titlesOn(day).length > 0
+        )
+      : [selectedDate]
+  const isEmpty =
+    view === 'agenda'
+      ? agendaDays.length === 0
+      : schedulesOn(selectedDate).length + anniversaries.savedOn(selectedDate).length === 0
 
   return (
     <>
@@ -48,47 +70,62 @@ export default function CalendarScreen() {
         }
       >
         <Notice message={error} onDismiss={clearError} />
-        <Card style={styles.month}>
-          <MonthGrid
-            calendar={calendar}
-            anniversaries={anniversaries}
-            hasSchedule={(day) => schedules.some((s) => doesScheduleOverlapDay(s, day))}
-          />
-        </Card>
-        <View style={styles.agenda}>
-          <View style={styles.agendaHeader}>
-            <View style={styles.agendaTitle}>
-              <Txt variant="titleMd" accessibilityRole="header" tabular>
-                {format(selectedDate, 'M월 d일 EEEE', { locale: ko })}
-              </Txt>
-              {anniversary && (
-                <Badge
-                  label={anniversary.title}
-                  background={colors.warningTint}
-                  color={colors.onWarningTint}
-                />
+        <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
+        <Segmented label="달력 보기" options={VIEWS} value={view} onChange={calendar.setView} />
+        {view !== 'agenda' && (
+          <Card style={styles.grid}>
+            <MonthGrid
+              calendar={calendar}
+              anniversariesOn={anniversaries.titlesOn}
+              scheduleColorsOn={scheduleColorsOn}
+            />
+          </Card>
+        )}
+        {view === 'agenda' && (
+          <Button kind="outline" icon="add" label="일정 추가" onPress={form.openAdd} />
+        )}
+        {agendaDays.map((day) => (
+          <View key={day.toISOString()} style={styles.agenda}>
+            <View style={styles.agendaHeader}>
+              <View style={styles.agendaTitle}>
+                <Txt variant="titleMd" accessibilityRole="header" tabular>
+                  {format(day, 'M월 d일 EEEE', { locale: ko })}
+                </Txt>
+                {anniversaries.milestonesOn(day).map((title) => (
+                  <Badge
+                    key={title}
+                    label={title}
+                    background={colors.warningTint}
+                    color={colors.onWarningTint}
+                  />
+                ))}
+              </View>
+              {view !== 'agenda' && (
+                <Button small kind="outline" icon="add" label="일정 추가" onPress={form.openAdd} />
               )}
             </View>
-            <Button small kind="outline" icon="add" label="일정 추가" onPress={form.openAdd} />
-          </View>
-          {agenda.map((schedule) => (
-            <AgendaRow
-              key={schedule.id}
-              schedule={schedule}
-              onEdit={() => form.openEdit(schedule)}
+            <AgendaDay
+              day={day}
+              schedules={schedulesOn(day)}
+              anniversaries={anniversaries.savedOn(day)}
+              userId={userId}
+              onEdit={form.openEdit}
+              onDeleteAnniversary={anniversaries.remove}
             />
-          ))}
-          {isLoaded && !error && agenda.length === 0 && (
-            <Card>
-              <Txt variant="bodySm" color={colors.inkSoft}>
-                등록된 일정이 없어요
-              </Txt>
-            </Card>
-          )}
-        </View>
+          </View>
+        ))}
+        {isLoaded && !error && isEmpty && (
+          <Card>
+            <Txt variant="bodySm" color={colors.inkSoft}>
+              등록된 일정이 없어요
+            </Txt>
+          </Card>
+        )}
       </Screen>
       <ScheduleSheet
         form={form}
+        anniversaryForm={anniversaries.form}
+        day={selectedDate}
         onDelete={
           editing && editing.creatorId === userId ? () => deleteSchedule(editing.id) : undefined
         }
@@ -97,37 +134,8 @@ export default function CalendarScreen() {
   )
 }
 
-function AgendaRow({ schedule, onEdit }: { schedule: Schedule; onEdit: () => void }) {
-  return (
-    <Card style={styles.row}>
-      <Txt variant="labelMd" color={colors.inkSoft} tabular style={styles.time}>
-        {schedule.isAllDay ? '종일' : format(new Date(schedule.startDatetime), 'HH:mm')}
-      </Txt>
-      <View style={styles.rowText}>
-        <Txt variant="titleMd">{schedule.title}</Txt>
-        {schedule.locationData?.name && (
-          <View style={styles.location}>
-            <Icon name="location_on" size={13} color={colors.inkSoft} />
-            <Txt variant="bodySm" color={colors.inkSoft} style={styles.rowText}>
-              {schedule.locationData.name}
-            </Txt>
-          </View>
-        )}
-      </View>
-      <IconButton
-        icon="more_horiz"
-        label={`${schedule.title} 수정 및 더보기`}
-        iconSize={17}
-        color={colors.inkSoft}
-        onPress={onEdit}
-        style={styles.more}
-      />
-    </Card>
-  )
-}
-
 const styles = StyleSheet.create({
-  month: { padding: space.lg },
+  grid: { padding: space.lg },
   agenda: { gap: space.sm, paddingTop: space.xs },
   agendaHeader: {
     flexDirection: 'row',
@@ -137,9 +145,4 @@ const styles = StyleSheet.create({
     marginBottom: space.xs,
   },
   agendaTitle: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  row: { flexDirection: 'row', padding: space.lg },
-  time: { width: 48, lineHeight: 22 },
-  rowText: { flex: 1, gap: space.xs },
-  location: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  more: { alignSelf: 'center' },
 })

@@ -55,7 +55,9 @@ Deno.serve(async (req) => {
     const payload = await req.json()
     const { type, table, record } = payload ?? {}
 
-    if (table === 'schedules' && type === 'INSERT' && record?.title) {
+    // This webhook sees every row regardless of RLS, so only shared schedules may leave the database.
+    const isSharedSchedule = table === 'schedules' && record?.schedule_type === 'SHARED'
+    if (isSharedSchedule && type === 'INSERT' && record.title) {
       const { title, start_datetime, couple_id } = record
 
       const zapierPayload = {

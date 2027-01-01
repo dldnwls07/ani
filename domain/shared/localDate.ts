@@ -35,11 +35,6 @@ export function getNextHalfHour(now: Date = new Date()): string {
     : formatClock((now.getHours() + 1) % 24, 0)
 }
 
-export function addOneHour(time: string): string {
-  const [hours, minutes] = time.split(':').map(Number)
-  return formatClock((hours + 1) % 24, minutes)
-}
-
 /** Every half hour of the day, 00:00 to 23:30. */
 export const HALF_HOUR_OPTIONS: string[] = Array.from({ length: 48 }, (_, i) =>
   formatClock(Math.floor(i / 2), (i % 2) * 30)

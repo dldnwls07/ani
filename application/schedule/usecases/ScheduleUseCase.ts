@@ -3,17 +3,13 @@
 // ============================================================
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
-import { UUID, Result } from '@/domain/shared/types'
+import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 export class ScheduleUseCase {
   constructor(private readonly scheduleRepository: IScheduleRepository) {}
 
-  async getMonthlySchedules(
-    coupleId: UUID,
-    year: number,
-    month: number
-  ): Promise<Result<Schedule[]>> {
-    return this.scheduleRepository.findByMonth(coupleId, year, month)
+  async getSchedules(coupleId: UUID, range: DateRange): Promise<Result<Schedule[]>> {
+    return this.scheduleRepository.findByRange(coupleId, range)
   }
 
   async createSchedule(

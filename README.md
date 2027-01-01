@@ -7,7 +7,7 @@
 ### 구현 완료
 - **인증 및 커플 연결 (`/login`, `/auth/callback`, `/onboarding`)**: 이메일/비밀번호 및 소셜 로그인(웹은 Google, 앱은 카카오·Google·Apple), 최초 로그인 시 프로필 자동 생성, 6자리 초대 코드 생성(CSPRNG, 7일 만료) 및 `match_couple` RPC 매칭, 비로그인 및 미연결 사용자 접근 차단.
 - **대시보드 (`/dashboard`)**: 사귄 날(`connection_date`) 기반 D-Day 및 기념일(100일 단위, 연 단위) 계산, 내 상태 변경 및 Supabase Realtime 기반 파트너 상태 동기화.
-- **공유 캘린더 (`/calendar`)**: 월별 일정 조회, 다일 일정 표시, 일정 등록/수정/삭제(본인 생성 일정만 삭제 가능), 장소 비우기, 오늘 이동, Supabase Realtime 자동 갱신.
+- **공유 캘린더 (`/calendar`)**: 월별 일정 조회(앱은 주·목록 보기 포함), 여러 날 일정, 메모, 나만 보기, 추가한 사람 표시, 일정 등록/수정/삭제(본인 생성 일정만 삭제 가능), 생일 등 기념일 직접 추가(앱). 용어와 남은 차이는 [docs/calendar-domain.md](docs/calendar-domain.md), 장소 비우기, 오늘 이동, Supabase Realtime 자동 갱신.
 - **위시리스트 (`/wishlist`)**: 카테고리별 가고 싶은 곳 등록, 좋아요(동의) 토글, 안전한 외부 링크(`http://`, `https://`) 검증.
 - **AI 데이트 코스 추천 (`/api/date-planner`)**: Supabase 세션 Bearer 인증, 사용자별 호출 제한(5회/분), 입력 검증, `@google/genai`(`gemini-3.8-flash`) 기반 PGVEC 파이프라인, 네이버·카카오 공식 검색 API 실존 장소 검증(미일치 장소 제외·바꿔치기 금지), 최종 문구 다듬기 단계의 검증 장소 불변성 보장, 캘린더 일괄 등록 및 실패 알림.
 - **AI 채팅 API (`/api/chat`)**: Bearer 인증, 호출 제한(20회/분), 입력 길이 제한, `@google/genai` 연동.

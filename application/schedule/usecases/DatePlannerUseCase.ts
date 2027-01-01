@@ -1,6 +1,8 @@
 // ============================================================
 // DatePlannerUseCase - AI date course recommendation (Pure Application layer)
 // ============================================================
+import { addDays, startOfDay } from 'date-fns'
+import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
@@ -31,6 +33,13 @@ export interface DateCourse {
 
 const MAX_WISHLIST_HINTS = 10
 
+/** The course is saved for both partners, so a private schedule only contributes its times. */
+function toBusyTime({ startDatetime, endDatetime, scheduleType, title, locationData }: Schedule) {
+  return scheduleType === 'SHARED'
+    ? { startDatetime, endDatetime, title, locationData }
+    : { startDatetime, endDatetime }
+}
+
 export class DatePlannerUseCase {
   constructor(
     private readonly scheduleRepository: IScheduleRepository,
@@ -45,7 +54,7 @@ export class DatePlannerUseCase {
     }
 
     const [schedules, wishlist] = await Promise.all([
-      this.scheduleRepository.findByMonth(coupleId, day.getFullYear(), day.getMonth() + 1),
+      this.scheduleRepository.findByRange(coupleId, { start: startOfDay(day), end: addDays(day, 1) }),
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
     if (schedules.error) {
@@ -59,7 +68,9 @@ export class DatePlannerUseCase {
       data?: DateCourse
       meta?: { verified?: boolean }
     }>('/api/date-planner', {
-      schedules: (schedules.data ?? []).filter((s) => doesScheduleOverlapDay(s, day)),
+      schedules: (schedules.data ?? [])
+        .filter((s) => doesScheduleOverlapDay(s, day))
+        .map(toBusyTime),
       wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),

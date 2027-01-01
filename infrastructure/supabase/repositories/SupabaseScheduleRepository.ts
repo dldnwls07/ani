@@ -1,7 +1,7 @@
 import { supabaseBrowser } from '../client'
 import { LocationData, Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
-import { UUID, Result } from '@/domain/shared/types'
+import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 interface ScheduleRow {
   id: string
@@ -50,16 +50,13 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
     }
   }
 
-  async findByMonth(coupleId: UUID, year: number, month: number): Promise<Result<Schedule[]>> {
-    const startDate = new Date(year, month - 1, 1, 0, 0, 0).toISOString()
-    const endDate = new Date(year, month, 0, 23, 59, 59, 999).toISOString()
-
+  async findByRange(coupleId: UUID, { start, end }: DateRange): Promise<Result<Schedule[]>> {
     const { data, error } = await supabaseBrowser
       .from('schedules')
       .select('*')
       .eq('couple_id', coupleId)
-      .lte('start_datetime', endDate)
-      .gte('end_datetime', startDate)
+      .lt('start_datetime', end.toISOString())
+      .gte('end_datetime', start.toISOString())
       .order('start_datetime', { ascending: true })
 
     if (error) return { data: null, error: error.message }

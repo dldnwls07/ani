@@ -1,34 +1,35 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { DateRange } from '@/domain/shared/types'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useCoupleStore } from './useCoupleStore'
 import { useCoupleTableSync } from './useCoupleTableSync'
 import { useScheduleRevision } from './useScheduleRevision'
 
-/** Loads one month of the couple's schedules and keeps it in sync through Realtime. */
-export function useMonthlySchedules(month: Date) {
+/** Loads the couple's schedules that overlap `range` and keeps them in sync through Realtime. */
+export function useSchedules({ start, end }: DateRange) {
   const coupleId = useCoupleStore((s) => s.couple?.id)
   const revision = useScheduleRevision((s) => s.revision)
   const [schedules, setSchedules] = useState<Schedule[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [loadedMonth, setLoadedMonth] = useState<string | null>(null)
+  const [loadedRange, setLoadedRange] = useState<string | null>(null)
   const [loadCount, setLoadCount] = useState(0)
 
-  const year = month.getFullYear()
-  const monthNumber = month.getMonth() + 1
-  const monthKey = `${year}-${monthNumber}`
+  // Callers may build a new range on every render; only a different one reloads.
+  const startMs = start.getTime()
+  const endMs = end.getTime()
+  const rangeKey = `${startMs}-${endMs}`
 
   useEffect(() => {
     if (!coupleId) return
     let active = true
     const load = async () => {
-      const { data, error: loadError } = await scheduleUseCase.getMonthlySchedules(
-        coupleId,
-        year,
-        monthNumber
-      )
+      const { data, error: loadError } = await scheduleUseCase.getSchedules(coupleId, {
+        start: new Date(startMs),
+        end: new Date(endMs),
+      })
       if (!active) return
-      setLoadedMonth(monthKey)
+      setLoadedRange(rangeKey)
       if (loadError) {
         setError(`일정을 불러오지 못했습니다: ${loadError}`)
         return
@@ -41,7 +42,7 @@ export function useMonthlySchedules(month: Date) {
     return () => {
       active = false
     }
-  }, [coupleId, year, monthNumber, monthKey, revision, loadCount])
+  }, [coupleId, startMs, endMs, rangeKey, revision, loadCount])
 
   useCoupleTableSync({
     table: 'schedules',
@@ -64,7 +65,7 @@ export function useMonthlySchedules(month: Date) {
   return {
     schedules,
     error,
-    isLoaded: loadedMonth === monthKey,
+    isLoaded: loadedRange === rangeKey,
     clearError: () => setError(null),
     deleteSchedule,
   }
