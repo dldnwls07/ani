@@ -464,6 +464,22 @@ describe('Date Planner & AI API protection and honest failure handling', () => {
     expect(placeholderRes.status).toBe(503)
   })
 
+  it.each([429, 503])('reports a Gemini %i as temporarily unavailable on chat and date-planner', async (status) => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({ error: { code: status, message: 'upstream detail' } }, status))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const responses = await Promise.all([
+      chatPOST(authedRequest('http://localhost/api/chat', { message: '안녕' })),
+      datePlannerPOST(authedRequest('http://localhost/api/date-planner', { targetDate: '2026-12-27' })),
+    ])
+    for (const res of responses) {
+      expect(res.status).toBe(503)
+      const body = (await res.json()) as { error: string }
+      expect(body.error).toContain('잠시 후 다시 시도')
+      expect(body.error).not.toContain('upstream detail')
+    }
+  })
+
   it('aborts with 429 on quota failure even when Gemini emits a malformed item alongside a valid one', async () => {
     let generatorCalls = 0
     globalThis.fetch = vi.fn(async (url, init) => {

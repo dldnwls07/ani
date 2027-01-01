@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai'
+import { ApiError, GoogleGenAI } from '@google/genai'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
 
@@ -65,6 +65,12 @@ export async function generateGeminiText(
       throw new GeminiClientError('AI 응답 시간이 초과되었습니다.', 504)
     }
     console.error('[GeminiClient] API call failed:', err)
+    if (err instanceof ApiError && (err.status === 429 || err.status === 503)) {
+      throw new GeminiClientError(
+        'AI 서비스가 지금 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        503
+      )
+    }
     throw new GeminiClientError('AI 응답 생성 중 오류가 발생했습니다.', 502)
   } finally {
     clearTimeout(timer)
