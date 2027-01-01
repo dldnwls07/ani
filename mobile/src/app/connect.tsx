@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { parseLocalDateString } from '@/domain/shared/localDate'
 import { useCoupleConnect } from '@/hooks/useCoupleConnect'
 import { useSignOut } from '@/hooks/useSessionActions'
 import { EntryScreen } from '../features/EntryScreen'
+import { DatePickerField } from '../ui/DatePickerField'
 import { Button, Card, Field, Notice, Segmented, Txt } from '../ui/primitives'
 import { colors, radius, space, typography } from '../ui/theme'
 
@@ -48,31 +48,23 @@ export default function ConnectScreen() {
   )
 }
 
-const DATE_LENGTH = 'yyyy-MM-dd'.length
-
 type Connect = ReturnType<typeof useCoupleConnect>
 
 function CreateCode({ connect }: { connect: Connect }) {
   const { connectionDate } = connect
-  const isValidDate = !connectionDate || parseLocalDateString(connectionDate) !== null
   return (
     <View style={styles.form}>
-      <Field
+      <DatePickerField
         label="처음 만난 날 (선택)"
-        icon="calendar_today"
-        placeholder="2025-01-01"
-        keyboardType="numbers-and-punctuation"
-        maxLength={DATE_LENGTH}
+        placeholder="날짜를 선택해 주세요"
+        optional
+        maximumDate={new Date()}
         value={connectionDate}
-        onChangeText={connect.setConnectionDate}
+        onChange={connect.setConnectionDate}
       />
-      {!isValidDate && connectionDate.length === DATE_LENGTH && (
-        <Notice message="날짜를 2025-01-01처럼 올바르게 입력해 주세요." />
-      )}
       <Button
         label="초대 코드 만들기"
         loading={connect.loading}
-        disabled={!isValidDate}
         onPress={() => void connect.createCode()}
       />
     </View>
