@@ -1,12 +1,10 @@
 'use client'
 
-import { useEffect, useCallback, useRef } from 'react'
+import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
-import { useDatePlannerStore } from './useDatePlannerStore'
+import { useSessionHydration } from './useSessionHydration'
 
 const PUBLIC_PATHS = new Set(['/login', '/auth/callback'])
 const COUPLE_REQUIRED_PREFIXES = ['/dashboard', '/calendar', '/wishlist']
@@ -54,78 +52,9 @@ export function isPublicPath(pathname: string): boolean {
 export function useSessionSync(): { isChecking: boolean; isAuthorized: boolean } {
   const pathname = usePathname() || '/'
   const router = useRouter()
-  const { isAuthenticated, isInitialized, setUser, setInitialized, reset: resetAuth } =
-    useAuthStore()
-  const { couple, setCouple, setPartner, reset: resetCouple } = useCoupleStore()
-  const syncSeqRef = useRef(0)
-  const pathnameRef = useRef(pathname)
-
-  useEffect(() => {
-    pathnameRef.current = pathname
-  }, [pathname])
-
-  const clearAllSessionStores = useCallback(() => {
-    resetAuth()
-    resetCouple()
-    useDatePlannerStore.getState().clear()
-  }, [resetAuth, resetCouple])
-
-  const syncSession = useCallback(async () => {
-    const seq = ++syncSeqRef.current
-    try {
-      const { data, error } = await sessionBootstrapUseCase.hydrateSession()
-      if (seq !== syncSeqRef.current) return
-
-      if (error || !data || data.status === 'unauthenticated') {
-        clearAllSessionStores()
-      } else {
-        setUser(data.user)
-        setCouple(data.couple)
-        setPartner(data.partner)
-      }
-    } catch {
-      if (seq !== syncSeqRef.current) return
-      clearAllSessionStores()
-    } finally {
-      if (seq === syncSeqRef.current) {
-        setInitialized(true)
-      }
-    }
-  }, [clearAllSessionStores, setCouple, setInitialized, setPartner, setUser])
-
-  useEffect(() => {
-    if (pathname !== '/auth/callback' && !isInitialized) {
-      void syncSession()
-    }
-  }, [isInitialized, pathname, syncSession])
-
-  useEffect(() => {
-    let subscription: { unsubscribe: () => void } | null = null
-    try {
-      const { data } = supabaseBrowser.auth.onAuthStateChange((event) => {
-        if (event === 'SIGNED_OUT') {
-          syncSeqRef.current += 1
-          clearAllSessionStores()
-          setInitialized(true)
-          return
-        }
-        if (pathnameRef.current === '/auth/callback') {
-          return
-        }
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          void syncSession()
-        }
-      })
-      subscription = data.subscription
-    } catch {
-      // Allow graceful rendering when env vars are absent during build/test
-    }
-
-    return () => {
-      syncSeqRef.current += 1
-      subscription?.unsubscribe()
-    }
-  }, [clearAllSessionStores, setInitialized, syncSession])
+  const { isAuthenticated, isInitialized } = useAuthStore()
+  const couple = useCoupleStore((s) => s.couple)
+  useSessionHydration({ isPaused: pathname === '/auth/callback' })
 
   const redirectTarget = isInitialized
     ? resolveRouteRedirect(pathname, {

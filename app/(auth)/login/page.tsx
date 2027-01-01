@@ -1,94 +1,33 @@
 'use client'
 
-import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
-import { authUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
-import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
-
-type Mode = 'login' | 'signup'
+import { AuthMode, useAuthForm } from '@/hooks/useAuthForm'
 
 export default function AuthPage() {
   const router = useRouter()
-  const { setUser, setInitialized } = useAuthStore()
-  const { setCouple, setPartner } = useCoupleStore()
-  const [mode, setMode] = useState<Mode>('login')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [nickname, setNickname] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const {
+    mode,
+    switchMode,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    nickname,
+    setNickname,
+    loading,
+    error,
+    notice,
+    submit,
+    signInWithGoogle,
+  } = useAuthForm({
+    onAuthenticated: (hasCouple) => router.replace(hasCouple ? '/dashboard' : '/onboarding'),
+  })
 
-  const syncAndRedirect = async () => {
-    const hydrated = await sessionBootstrapUseCase.hydrateSession()
-    if (hydrated.error || !hydrated.data || hydrated.data.status === 'unauthenticated') {
-      setError(hydrated.error ?? '프로필을 불러오지 못했습니다. 다시 시도해 주세요.')
-      return false
-    }
-
-    setUser(hydrated.data.user)
-    setCouple(hydrated.data.couple)
-    setPartner(hydrated.data.partner)
-    setInitialized(true)
-
-    if (hydrated.data.couple) {
-      router.replace('/dashboard')
-    } else {
-      router.replace('/onboarding')
-    }
-    return true
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
-    setError(null)
-    setNotice(null)
-
-    try {
-      if (mode === 'login') {
-        const { error: signInError } = await authUseCase.signIn(email, password)
-        if (signInError) {
-          setError(signInError)
-          return
-        }
-
-        await syncAndRedirect()
-      } else {
-        const { data, error: signUpError } = await authUseCase.signUp(email, password, nickname)
-        if (signUpError) {
-          setError(signUpError)
-          return
-        }
-
-        if (!data) {
-          setError('회원가입에 실패했습니다.')
-          return
-        }
-
-        const { data: session, error: sessionError } = await authUseCase.getSession()
-        if (sessionError) {
-          setError(sessionError)
-          return
-        }
-
-        if (!session) {
-          // Email confirmation enabled: profile will be created automatically on first verified login
-          setNotice('인증 이메일을 보냈습니다! 이메일 확인 후 로그인해 주세요.')
-          setMode('login')
-          return
-        }
-
-        await syncAndRedirect()
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '요청 처리 중 오류가 발생했습니다.')
-    } finally {
-      setLoading(false)
-    }
+    void submit()
   }
 
   return (
@@ -115,15 +54,11 @@ export default function AuthPage() {
         </div>
 
         <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
-          {(['login', 'signup'] as Mode[]).map((m) => (
+          {(['login', 'signup'] as AuthMode[]).map((m) => (
             <button
               key={m}
               type="button"
-              onClick={() => {
-                setMode(m)
-                setError(null)
-                setNotice(null)
-              }}
+              onClick={() => switchMode(m)}
               className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
                 mode === m
                   ? 'bg-white text-gray-800 shadow-sm'
@@ -234,15 +169,7 @@ export default function AuthPage() {
             id="google-login-btn"
             type="button"
             disabled={loading}
-            onClick={async () => {
-              setLoading(true)
-              setError(null)
-              const { error: oauthError } = await authUseCase.signInWithGoogle()
-              if (oauthError) {
-                setError(oauthError)
-                setLoading(false)
-              }
-            }}
+            onClick={() => void signInWithGoogle()}
             className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
           >
             <img

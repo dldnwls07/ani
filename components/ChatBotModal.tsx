@@ -1,31 +1,18 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Heart, X, User, Bot, Loader2 } from 'lucide-react'
-import { chatUseCase } from '@/application/chat/usecases/ChatUseCase'
 import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { MAX_CHAT_MESSAGE_LENGTH, useAssistantChat } from '@/hooks/useAssistantChat'
 
-interface ChatBubble {
-  id: string
-  senderId: string | null
-  content: string
-  isError?: boolean
-}
+const WELCOME_MESSAGE =
+  '안녕하세요! 두 분의 일상을 돕는 우리사이 AI 비서입니다. 무엇이든 물어보세요! 💞'
 
 export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { user } = useAuthStore()
-  const { couple } = useCoupleStore()
-  const [messages, setMessages] = useState<ChatBubble[]>([
-    {
-      id: 'welcome',
-      senderId: null,
-      content: '안녕하세요! 두 분의 일상을 돕는 우리사이 AI 비서입니다. 무엇이든 물어보세요! 💞',
-    },
-  ])
-  const [inputValue, setInputValue] = useState('')
-  const [isTyping, setIsTyping] = useState(false)
+  const { messages, input: inputValue, setInput: setInputValue, isTyping, send } =
+    useAssistantChat(WELCOME_MESSAGE)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -33,41 +20,6 @@ export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
   }, [messages, isTyping])
-
-  const handleSend = async () => {
-    if (!inputValue.trim() || !user || !couple || isTyping) return
-
-    const userMsg = inputValue.trim()
-    setInputValue('')
-
-    setMessages((prev) => [
-      ...prev,
-      { id: `${Date.now()}-u`, senderId: user.id, content: userMsg },
-    ])
-
-    setIsTyping(true)
-    try {
-      const { data: aiResponse, error } = await chatUseCase.getAIResponse(couple.id, userMsg)
-      if (!error && aiResponse) {
-        setMessages((prev) => [
-          ...prev,
-          { id: `${Date.now()}-ai`, senderId: null, content: aiResponse },
-        ])
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `${Date.now()}-err`,
-            senderId: null,
-            content: error || 'AI 응답을 불러오지 못했습니다.',
-            isError: true,
-          },
-        ])
-      }
-    } finally {
-      setIsTyping(false)
-    }
-  }
 
   return (
     <AnimatePresence>
@@ -100,6 +52,7 @@ export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                 </div>
               </div>
               <button
+                aria-label="닫기"
                 onClick={onClose}
                 className="p-2 bg-gray-50 rounded-full text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -167,15 +120,16 @@ export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                      void handleSend()
+                      void send()
                     }
                   }}
                   placeholder="무엇이든 물어보세요..."
-                  maxLength={1000}
+                  maxLength={MAX_CHAT_MESSAGE_LENGTH}
                   className="flex-1 bg-transparent border-none text-sm font-medium focus:outline-none placeholder:text-gray-300"
                 />
                 <button
-                  onClick={() => void handleSend()}
+                  aria-label="보내기"
+                  onClick={() => void send()}
                   disabled={!inputValue.trim() || isTyping}
                   className="w-10 h-10 bg-rose-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-rose-200 disabled:opacity-50 active:scale-95 transition-all"
                 >

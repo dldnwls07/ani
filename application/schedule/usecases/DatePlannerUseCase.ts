@@ -1,8 +1,12 @@
 // ============================================================
-// DatePlannerUseCase - AI Date Planner UseCase
+// DatePlannerUseCase - AI date course recommendation (Pure Application layer)
 // ============================================================
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
+import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
+import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
+import { IApiClient } from '@/domain/shared/ports/IApiClient'
+import { parseLocalDateString } from '@/domain/shared/localDate'
 import { UUID, Result } from '@/domain/shared/types'
+import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 
 export interface DateCourseItem {
   time: string
@@ -25,83 +29,45 @@ export interface DateCourse {
   verified?: boolean
 }
 
+const MAX_WISHLIST_HINTS = 10
+
 export class DatePlannerUseCase {
+  constructor(
+    private readonly scheduleRepository: IScheduleRepository,
+    private readonly wishlistRepository: IWishlistRepository,
+    private readonly apiClient: IApiClient
+  ) {}
+
   async getAIRecommendation(coupleId: UUID, targetDate: string): Promise<Result<DateCourse>> {
-    try {
-      const { data: sessionData, error: sessionError } = await supabaseBrowser.auth.getSession()
-      const accessToken = sessionData?.session?.access_token
-      if (sessionError || !accessToken) {
-        return { data: null, error: '로그인이 필요합니다.' }
-      }
-
-      const [year, month, day] = targetDate.split('-').map(Number)
-      const dayStart = new Date(year, month - 1, day, 0, 0, 0, 0)
-      const dayEnd = new Date(year, month - 1, day, 23, 59, 59, 999)
-
-      const { data: schedules, error: scheduleError } = await supabaseBrowser
-        .from('schedules')
-        .select('*')
-        .eq('couple_id', coupleId)
-        .lte('start_datetime', dayEnd.toISOString())
-        .gte('end_datetime', dayStart.toISOString())
-
-      if (scheduleError) {
-        return { data: null, error: `일정 조회 실패: ${scheduleError.message}` }
-      }
-
-      const { data: wishlists, error: wishlistError } = await supabaseBrowser
-        .from('wishlists')
-        .select('*')
-        .eq('couple_id', coupleId)
-        .limit(10)
-
-      if (wishlistError) {
-        return { data: null, error: `위시리스트 조회 실패: ${wishlistError.message}` }
-      }
-
-      const timezoneOffset = new Date().getTimezoneOffset()
-
-      const response = await fetch('/api/date-planner', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
-          schedules: schedules || [],
-          wishlists: wishlists || [],
-          targetDate,
-          timezoneOffset,
-        }),
-      })
-
-      const result = (await response.json().catch(() => ({}))) as {
-        data?: DateCourse
-        meta?: { verified?: boolean }
-        error?: string
-        details?: string
-      }
-
-      if (!response.ok || result.error || !result.data) {
-        const msg = result.error
-          ? result.details
-            ? `${result.error} (${result.details})`
-            : result.error
-          : '데이트 코스 추천에 실패했습니다.'
-        return { data: null, error: msg }
-      }
-
-      return {
-        data: {
-          ...result.data,
-          verified: result.meta?.verified === true,
-        },
-        error: null,
-      }
-    } catch (e: unknown) {
-      return { data: null, error: e instanceof Error ? e.message : 'Unknown error' }
+    const day = parseLocalDateString(targetDate)
+    if (!day) {
+      return { data: null, error: '올바른 날짜를 선택해 주세요.' }
     }
+
+    const [schedules, wishlist] = await Promise.all([
+      this.scheduleRepository.findByMonth(coupleId, day.getFullYear(), day.getMonth() + 1),
+      this.wishlistRepository.findByCoupleId(coupleId),
+    ])
+    if (schedules.error) {
+      return { data: null, error: `일정 조회 실패: ${schedules.error}` }
+    }
+    if (wishlist.error) {
+      return { data: null, error: `위시리스트 조회 실패: ${wishlist.error}` }
+    }
+
+    const { data, error } = await this.apiClient.post<{
+      data?: DateCourse
+      meta?: { verified?: boolean }
+    }>('/api/date-planner', {
+      schedules: (schedules.data ?? []).filter((s) => doesScheduleOverlapDay(s, day)),
+      wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),
+      targetDate,
+      timezoneOffset: day.getTimezoneOffset(),
+    })
+    if (error || !data?.data) {
+      return { data: null, error: error ?? '데이트 코스 추천에 실패했습니다.' }
+    }
+
+    return { data: { ...data.data, verified: data.meta?.verified === true }, error: null }
   }
 }
-
-export const datePlannerUseCase = new DatePlannerUseCase()

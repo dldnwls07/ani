@@ -1,3 +1,4 @@
+import { withAgreement } from '@/domain/wishlist/utils/agreement'
 import { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { UUID, Result } from '@/domain/shared/types'
@@ -32,12 +33,11 @@ export class MockWishlistRepository implements IWishlistRepository {
     return { data: newItem, error: null }
   }
 
-  async updateAgreedBy(id: UUID, agreedBy: UUID[]): Promise<Result<void>> {
-    const index = this.mockWishlist.findIndex(w => w.id === id)
-    if (index !== -1) {
-      this.mockWishlist[index].agreedBy = agreedBy
-    }
-    return { data: null, error: null }
+  async setAgreement(id: UUID, userId: UUID, agrees: boolean): Promise<Result<UUID[]>> {
+    const wish = this.mockWishlist.find((w) => w.id === id)
+    if (!wish) return { data: null, error: '위시를 찾을 수 없습니다.' }
+    wish.agreedBy = withAgreement(wish.agreedBy, userId, agrees)
+    return { data: wish.agreedBy, error: null }
   }
 
   async delete(id: UUID): Promise<Result<void>> {

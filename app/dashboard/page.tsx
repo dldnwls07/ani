@@ -1,56 +1,27 @@
 'use client'
 
-import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { differenceInDays, parseISO, addDays, format } from 'date-fns'
+import { format } from 'date-fns'
 import { Calendar, Sparkles, LogOut, Bot, AlertCircle } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
-import { authUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
+import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { BottomNav } from '@/components/BottomNav'
 
 export default function DashboardPage() {
-  const router = useRouter()
-  const { user, setUser, reset: resetAuth } = useAuthStore()
-  const { couple, partner, reset: resetCouple } = useCoupleStore()
-  const { openModal, clear: clearPlanner } = useDatePlannerStore()
-  const [updateStatusLoading, setUpdateStatusLoading] = useState(false)
-  const [statusError, setStatusError] = useState<string | null>(null)
+  const user = useAuthStore((s) => s.user)
+  const { couple, partner } = useCoupleStore()
+  const openModal = useDatePlannerStore((s) => s.openModal)
+  const { updating: updateStatusLoading, error: statusError, updateStatus } = useMyStatus()
+
+  const { error: signOutError, signOut } = useSignOut()
 
   useRealtimeSync()
-
-  const updateMyStatus = async (message: string) => {
-    if (!user) return
-    setUpdateStatusLoading(true)
-    setStatusError(null)
-
-    try {
-      const { error } = await sessionBootstrapUseCase.updateStatus(user.id, message)
-
-      if (!error) {
-        setUser({ ...user, statusMessage: message, statusUpdatedAt: new Date().toISOString() })
-      } else {
-        setStatusError(`상태 변경에 실패했습니다: ${error}`)
-      }
-    } catch (err) {
-      setStatusError(err instanceof Error ? err.message : '상태 변경 중 오류가 발생했습니다.')
-    } finally {
-      setUpdateStatusLoading(false)
-    }
-  }
-
-  const handleLogout = async () => {
-    await authUseCase.signOut()
-    resetAuth()
-    resetCouple()
-    clearPlanner()
-    router.replace('/login')
-  }
 
   if (!user || !couple) {
     return (
@@ -76,7 +47,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center space-x-4">
           <button
-            onClick={handleLogout}
+            onClick={() => void signOut()}
             aria-label="로그아웃"
             className="text-gray-400 hover:text-gray-600"
           >
@@ -103,20 +74,8 @@ export default function DashboardPage() {
           )
         }
 
-        const startDate = parseISO(couple.connectionDate)
-        const daysCount = differenceInDays(new Date(), startDate) + 1
-
-        const milestones = [100, 200, 300, 365, 400, 500, 600, 700, 730, 800, 900, 1000, 1095]
-        let upcoming = null
-        for (const m of milestones) {
-          const targetDate = addDays(startDate, m - 1)
-          const remain = differenceInDays(targetDate, new Date())
-          if (remain >= 0) {
-            const label = m === 365 ? '1주년' : m === 730 ? '2주년' : m === 1095 ? '3주년' : `${m}일`
-            upcoming = { label, remain }
-            break
-          }
-        }
+        const daysCount = getDaysTogether(couple.connectionDate)
+        const upcoming = getUpcomingMilestone(couple.connectionDate)
 
         return (
           <motion.div
@@ -136,7 +95,7 @@ export default function DashboardPage() {
                   <div className="mt-4 flex items-center space-x-1.5 bg-rose-50/80 border border-rose-100 rounded-full px-3 py-1.5 shadow-sm">
                     <Sparkles className="w-3.5 h-3.5 text-rose-500" />
                     <p className="text-xs font-bold text-rose-500">
-                      다가오는 {upcoming.label} (D-{upcoming.remain === 0 ? 'DAY' : upcoming.remain})
+                      다가오는 {upcoming.label} (D-{upcoming.remainingDays === 0 ? 'DAY' : upcoming.remainingDays})
                     </p>
                   </div>
                 )}
@@ -173,17 +132,17 @@ export default function DashboardPage() {
 
       <section className="space-y-3">
         <p className="text-xs font-bold text-gray-400 px-1">지금 나의 상태</p>
-        {statusError && (
+        {(statusError || signOutError) && (
           <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-xs font-bold px-4 py-2.5 rounded-2xl">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{statusError}</span>
+            <span>{statusError || signOutError}</span>
           </div>
         )}
         <div className="flex overflow-x-auto space-x-2 pb-2 no-scrollbar">
           {['업무 중 💻', '공부 중 ✍️', '식사 중 🍱', '쉬는 중 🍰', '이동 중 🚌'].map((status) => (
             <button
               key={status}
-              onClick={() => updateMyStatus(status)}
+              onClick={() => void updateStatus(status)}
               disabled={updateStatusLoading}
               className={`whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-bold transition-all border ${
                 user.statusMessage === status

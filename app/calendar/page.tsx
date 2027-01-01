@@ -1,39 +1,20 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, Plus, MapPin, Clock, Sparkles, X, Trash2, CalendarDays, Sun, Edit2, AlertCircle } from 'lucide-react'
-import { format, addDays, isSameDay, parseISO } from 'date-fns'
+import { format, isSameDay } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
-import { scheduleUseCase } from '@/infrastructure/di/usecases'
+import { useMonthlySchedules } from '@/hooks/useMonthlySchedules'
+import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { listAnniversaries } from '@/domain/couple/utils/anniversary'
 import { BottomNav } from '@/components/BottomNav'
 import { ScheduleFormModal } from '@/components/ScheduleFormModal'
 import Link from 'next/link'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
-import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
-
-function getNextHalfHour(): string {
-  const now = new Date()
-  let h = now.getHours()
-  let m = now.getMinutes()
-  if (m < 30) {
-    m = 30
-  } else {
-    m = 0
-    h = (h + 1) % 24
-  }
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-function addOneHour(time: string): string {
-  const [h, m] = time.split(':').map(Number)
-  const newH = (h + 1) % 24
-  return `${String(newH).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
 
 export default function CalendarPage() {
   const {
@@ -52,222 +33,24 @@ export default function CalendarPage() {
   const { user } = useAuthStore()
   const { couple } = useCoupleStore()
 
-  const [isAddOpen, setIsAddOpen] = useState(false)
-  const [isEditOpen, setIsEditOpen] = useState(false)
-  const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null)
-  const [schedules, setSchedules] = useState<Schedule[]>([])
-  const [pageError, setPageError] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-
-  const [newTitle, setNewTitle] = useState('')
-  const [newLocation, setNewLocation] = useState('')
-  const [isAllDay, setIsAllDay] = useState(false)
-  const [startTime, setStartTime] = useState(() => getNextHalfHour())
-  const [endTime, setEndTime] = useState(() => addOneHour(getNextHalfHour()))
+  const {
+    schedules,
+    error: pageError,
+    clearError,
+    deleteSchedule,
+  } = useMonthlySchedules(currentMonth)
+  const form = useScheduleForm(selectedDate)
 
   const connectionDate = couple?.connectionDate
-  const anniversaries = useMemo(() => {
-    if (!connectionDate) return []
-    const start = parseISO(connectionDate)
-    const items = [{ date: start, title: '만난 날 💕' }]
-
-    for (let i = 1; i <= 10; i++) {
-      const days = i * 100
-      items.push({ date: addDays(start, days - 1), title: `${days}일` })
-    }
-
-    for (let i = 1; i <= 10; i++) {
-      const date = new Date(start)
-      date.setFullYear(start.getFullYear() + i)
-      items.push({ date, title: `${i}주년` })
-    }
-
-    return items
-  }, [connectionDate])
-
-  const fetchSchedules = useCallback(async () => {
-    if (!couple) return
-    const year = currentMonth.getFullYear()
-    const month = currentMonth.getMonth() + 1
-    const { data, error } = await scheduleUseCase.getMonthlySchedules(couple.id, year, month)
-    if (error) {
-      setPageError(`일정을 불러오지 못했습니다: ${error}`)
-      return
-    }
-    setPageError(null)
-    if (data) setSchedules(data)
-  }, [couple, currentMonth])
-
-  useEffect(() => {
-    if (!couple) return
-    let active = true
-    const year = currentMonth.getFullYear()
-    const month = currentMonth.getMonth() + 1
-
-    void scheduleUseCase.getMonthlySchedules(couple.id, year, month).then(({ data, error }) => {
-      if (!active) return
-      if (error) {
-        setPageError(`일정을 불러오지 못했습니다: ${error}`)
-        return
-      }
-      setPageError(null)
-      if (data) setSchedules(data)
-    })
-
-    return () => {
-      active = false
-    }
-  }, [couple, currentMonth])
-
-  useEffect(() => {
-    if (!couple) return
-
-    const handleUpdate = () => {
-      void fetchSchedules()
-    }
-    window.addEventListener('schedule-updated', handleUpdate)
-
-    const channel = supabaseBrowser
-      .channel(`calendar-sync-${couple.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'schedules',
-          filter: `couple_id=eq.${couple.id}`,
-        },
-        () => {
-          void fetchSchedules()
-        }
-      )
-      .subscribe()
-
-    return () => {
-      window.removeEventListener('schedule-updated', handleUpdate)
-      supabaseBrowser.removeChannel(channel)
-    }
-  }, [couple, fetchSchedules])
-
-  const openAddModal = useCallback(() => {
-    setNewTitle('')
-    setNewLocation('')
-    setIsAllDay(false)
-    setFormError(null)
-    const next = getNextHalfHour()
-    setStartTime(next)
-    setEndTime(addOneHour(next))
-    setEditingSchedule(null)
-    setIsEditOpen(false)
-    setIsAddOpen(true)
-  }, [])
-
-  const openEditModal = useCallback((schedule: Schedule) => {
-    setEditingSchedule(schedule)
-    setNewTitle(schedule.title)
-    setNewLocation(schedule.locationData?.name || '')
-    setIsAllDay(schedule.isAllDay)
-    setFormError(null)
-
-    const start = new Date(schedule.startDatetime)
-    const end = new Date(schedule.endDatetime)
-    setStartTime(format(start, 'HH:mm'))
-    setEndTime(format(end, 'HH:mm'))
-
-    setIsAddOpen(false)
-    setIsEditOpen(true)
-  }, [])
-
-  const closeFormModal = useCallback(() => {
-    setIsAddOpen(false)
-    setIsEditOpen(false)
-    setEditingSchedule(null)
-    setFormError(null)
-  }, [])
-
-  const handleSaveSchedule = async () => {
-    if (!newTitle.trim() || !user || !couple) return
-    setSaving(true)
-    setFormError(null)
-
-    let startDatetime: string
-    let endDatetime: string
-
-    if (isAllDay) {
-      const dayStart = new Date(selectedDate)
-      dayStart.setHours(0, 0, 0, 0)
-      const dayEnd = new Date(selectedDate)
-      dayEnd.setHours(23, 59, 59, 999)
-      startDatetime = dayStart.toISOString()
-      endDatetime = dayEnd.toISOString()
-    } else {
-      const [sh, sm] = startTime.split(':').map(Number)
-      const [eh, em] = endTime.split(':').map(Number)
-      const start = new Date(selectedDate)
-      start.setHours(sh, sm, 0, 0)
-      const end = new Date(selectedDate)
-      end.setHours(eh, em, 0, 0)
-      if (end <= start) {
-        end.setDate(end.getDate() + 1)
-      }
-      startDatetime = start.toISOString()
-      endDatetime = end.toISOString()
-    }
-
-    const locationPayload = newLocation.trim() ? { name: newLocation.trim() } : null
-
-    try {
-      if (isEditOpen && editingSchedule) {
-        const { data, error } = await scheduleUseCase.updateSchedule(editingSchedule.id, {
-          title: newTitle.trim(),
-          startDatetime,
-          endDatetime,
-          isAllDay,
-          locationData: locationPayload,
-        })
-        if (error || !data) {
-          setFormError(`일정 수정에 실패했습니다: ${error ?? '알 수 없는 오류'}`)
-          return
-        }
-        setSchedules((prev) => prev.map((s) => (s.id === data.id ? data : s)))
-        closeFormModal()
-      } else {
-        const { data, error } = await scheduleUseCase.createSchedule({
-          coupleId: couple.id,
-          creatorId: user.id,
-          title: newTitle.trim(),
-          description: '',
-          startDatetime,
-          endDatetime,
-          isAllDay,
-          scheduleType: 'SHARED',
-          locationData: locationPayload,
-        })
-        if (error || !data) {
-          setFormError(`일정 등록에 실패했습니다: ${error ?? '알 수 없는 오류'}`)
-          return
-        }
-        setSchedules((prev) => [...prev, data])
-        closeFormModal()
-      }
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : '일정 저장 중 오류가 발생했습니다.')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const anniversaries = useMemo(
+    () => (connectionDate ? listAnniversaries(connectionDate) : []),
+    [connectionDate]
+  )
 
   const handleDeleteSchedule = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!window.confirm('일정을 삭제하시겠습니까?')) return
-    setPageError(null)
-    const { error } = await scheduleUseCase.deleteSchedule(id)
-    if (error) {
-      setPageError(`일정 삭제에 실패했습니다: ${error}`)
-      return
-    }
-    setSchedules((prev) => prev.filter((s) => s.id !== id))
+    await deleteSchedule(id)
   }
 
   const selectedSchedules = selectedDate
@@ -279,7 +62,7 @@ export default function CalendarPage() {
   return (
     <div className="flex flex-col h-screen bg-white overflow-hidden pb-24">
       <header className="p-6 pt-10 flex justify-between items-center bg-white shrink-0 shadow-sm border-b border-gray-50/50">
-        <Link href="/dashboard" className="p-2 -ml-2 text-gray-400 hover:text-rose-400 transition-colors">
+        <Link aria-label="뒤로" href="/dashboard" className="p-2 -ml-2 text-gray-400 hover:text-rose-400 transition-colors">
           <ChevronLeft className="w-6 h-6" />
         </Link>
         <div className="flex items-center space-x-1">
@@ -287,6 +70,7 @@ export default function CalendarPage() {
         </div>
         <div className="flex space-x-1">
           <button
+            aria-label="이전 달"
             onClick={prevMonth}
             className="p-2 bg-gray-50 rounded-full text-gray-400 hover:bg-rose-50 hover:text-rose-400 transition-colors"
           >
@@ -299,6 +83,7 @@ export default function CalendarPage() {
             오늘
           </button>
           <button
+            aria-label="다음 달"
             onClick={nextMonth}
             className="p-2 bg-gray-50 rounded-full text-gray-400 hover:bg-rose-50 hover:text-rose-400 transition-colors"
           >
@@ -313,7 +98,7 @@ export default function CalendarPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{pageError}</span>
           </div>
-          <button onClick={() => setPageError(null)} className="text-red-400 hover:text-red-600">
+          <button aria-label="알림 닫기" onClick={() => clearError()} className="text-red-400 hover:text-red-600">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -394,7 +179,8 @@ export default function CalendarPage() {
               )}
             </div>
             <button
-              onClick={openAddModal}
+              aria-label="일정 추가"
+              onClick={form.openAdd}
               className="w-10 h-10 bg-rose-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-rose-200 active:scale-90 transition-transform"
             >
               <Plus className="w-6 h-6" />
@@ -412,7 +198,7 @@ export default function CalendarPage() {
                     key={s.id}
                     initial={{ opacity: 0, x: 10 }}
                     animate={{ opacity: 1, x: 0 }}
-                    onClick={() => openEditModal(s)}
+                    onClick={() => form.openEdit(s)}
                     className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm hover:border-rose-200 transition-colors flex items-center space-x-4 group cursor-pointer"
                   >
                     <div className="w-12 h-12 bg-rose-50 rounded-2xl flex items-center justify-center text-rose-500 font-black text-xs shrink-0">
@@ -446,9 +232,10 @@ export default function CalendarPage() {
                     </div>
                     <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-all">
                       <button
+                        aria-label="일정 수정"
                         onClick={(e) => {
                           e.stopPropagation()
-                          openEditModal(s)
+                          form.openEdit(s)
                         }}
                         className="p-2 text-gray-300 hover:text-rose-400"
                       >
@@ -456,6 +243,7 @@ export default function CalendarPage() {
                       </button>
                       {canDelete && (
                         <button
+                          aria-label="일정 삭제"
                           onClick={(e) => handleDeleteSchedule(s.id, e)}
                           className="p-2 text-gray-300 hover:text-rose-400"
                         >
@@ -473,7 +261,7 @@ export default function CalendarPage() {
                 </div>
                 <p className="text-xs font-bold text-gray-400">등록된 일정이 없어요!</p>
                 <button
-                  onClick={openAddModal}
+                  onClick={form.openAdd}
                   className="mt-4 px-6 py-2 bg-white rounded-full border border-gray-100 text-[10px] font-black text-gray-400 hover:text-rose-400 hover:border-rose-100 transition-all"
                 >
                   새 일정 추가하기
@@ -487,23 +275,23 @@ export default function CalendarPage() {
       </div>
 
       <ScheduleFormModal
-        isOpen={isAddOpen || isEditOpen}
-        isEdit={isEditOpen}
-        selectedDate={selectedDate}
-        title={newTitle}
-        location={newLocation}
-        isAllDay={isAllDay}
-        startTime={startTime}
-        endTime={endTime}
-        saving={saving}
-        error={formError}
-        onClose={closeFormModal}
-        onTitleChange={setNewTitle}
-        onLocationChange={setNewLocation}
-        onToggleAllDay={() => setIsAllDay((prev) => !prev)}
-        onStartTimeChange={setStartTime}
-        onEndTimeChange={setEndTime}
-        onSave={handleSaveSchedule}
+        isOpen={form.isOpen}
+        isEdit={form.editing !== null}
+        selectedDate={form.date}
+        title={form.title}
+        location={form.location}
+        isAllDay={form.isAllDay}
+        startTime={form.startTime}
+        endTime={form.endTime}
+        saving={form.saving}
+        error={form.error}
+        onClose={form.close}
+        onTitleChange={form.setTitle}
+        onLocationChange={form.setLocation}
+        onToggleAllDay={form.toggleAllDay}
+        onStartTimeChange={form.setStartTime}
+        onEndTimeChange={form.setEndTime}
+        onSave={() => void form.save()}
       />
 
       <BottomNav

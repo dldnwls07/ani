@@ -1,6 +1,6 @@
 # 우리사이 (couple_calendar)
 
-커플 전용 공유 캘린더, 위시리스트, AI 데이트 코스 추천 웹 애플리케이션입니다.
+커플 전용 공유 캘린더, 위시리스트, AI 데이트 코스 추천 서비스입니다. Next.js 웹앱(API 서버 포함)과 iOS·Android용 Expo 앱(`mobile/`)이 도메인·유스케이스·훅을 함께 씁니다.
 
 ## 현재 구현 범위
 
@@ -14,22 +14,27 @@
 - **데이터 격리 (`supabase/schema.sql`)**: 모든 주요 테이블 RLS 적용, `get_my_couple_id()` 비재귀 헬퍼, `couple_id` 및 소유권 임의 변경 차단, `PRIVATE` 일정 작성자 격리, 멱등 실행 지원.
 - **알림 Edge Function (`supabase/functions/zapier-webhook`)**: `SUPABASE_WEBHOOK_SECRET` 및 `ZAPIER_WEBHOOK_URL` 필수 검증 후 일정 등록 시 Zapier 웹훅 호출.
 
+- **모바일 앱 (`mobile/`)**: 홈, 달력, 위시리스트, 데이트 코스, 로그인·커플 연결, 일정 추가, 위시 추가, AI 채팅 화면. 채팅과 코스 추천은 Next.js API를 HTTP로 호출합니다.
+
 ### 아직 구현되지 않은 범위
+- **모바일 디자인에만 있는 기능**: 위시 메모·장소 설명(저장할 컬럼 없음), 일정·위시리스트를 읽고 답하는 AI 채팅과 결과 카드(API는 메시지 텍스트만 받음), 장소별 네이버·카카오 링크 동시 제공(검증된 쪽 하나만 제공), 설정 화면(로그아웃만 제공), 연결 이후 처음 만난 날 등록.
+- **모바일 푸시 알림, 스토어 배포 설정, 전용 앱 아이콘**: 미구현입니다. 아이콘은 Expo 기본 이미지입니다.
 - **커플 취향 설문**: `DatePlannerModal`의 4개 분위기 태그는 정적 표시이며, 설문 저장 테이블과 추천 연동은 미구현입니다.
 - **장소 크롤링 및 영업 여부 확인**: 네이버·카카오 공식 검색 API만 사용하며, 별도 크롤러나 실시간 영업시간/휴무 확인 기능은 없습니다.
 - **다이어리**: 방문 후기/사진 기록 기능은 미구현입니다.
-- **일부 UI 연결**: 하단 네비게이션에서 `/wishlist` 진입 버튼과 `ChatBotModal` 열기 버튼, 초대 코드 생성 측의 자동 대시보드 이동, 커플 연결 해제 기능은 아직 연결되지 않았습니다.
+- **일부 웹 UI 연결**: 웹 하단 네비게이션에서 `/wishlist` 진입 버튼과 `ChatBotModal` 열기 버튼, 초대 코드 생성 측의 자동 대시보드 이동, 커플 연결 해제 기능은 아직 연결되지 않았습니다.
 
 ## 기술 스택
 
 - **Frontend**: Next.js 16 (App Router), React 18, TypeScript (strict), Tailwind CSS 3, Framer Motion, Zustand, lucide-react
+- **Mobile**: Expo SDK 58, React Native 0.88, Expo Router, react-native-svg
 - **Backend / DB**: Supabase (Auth, PostgreSQL, RLS, Realtime, Deno Edge Function)
 - **AI & Search**: `@google/genai` (`gemini-3.8-flash`, `GEMINI_MODEL`로 변경 가능), 네이버 지역 검색 API, 카카오 로컬 키워드 검색 API
 - **Quality & Testing**: ESLint 9 (`eslint.config.mjs`), Vitest 5, PGlite (로컬 Postgres RLS 검증)
 
 ## 아키텍처
 
-클린 아키텍처 의존 방향을 따릅니다: `app · components · hooks → application → domain ← infrastructure`.
+클린 아키텍처 의존 방향을 따릅니다: `app · components · mobile · hooks → application → domain ← infrastructure`.
 
 ```text
 domain/          엔티티, 값 객체, 저장소 인터페이스, 순수 유틸리티 (외부 계층 의존 금지)
@@ -37,7 +42,8 @@ application/     유스케이스 (domain 인터페이스만 의존)
 infrastructure/  Supabase 저장소 구현, DI 조립 루트(di/usecases.ts), AI/장소/인증 어댑터
 app/             Next.js App Router 페이지 및 API Route Handlers (/api/date-planner, /api/chat)
 components/      재사용 UI 컴포넌트 및 모달
-hooks/           Zustand 스토어, 세션 동기화, 캘린더·실시간 훅
+hooks/           Zustand 스토어, 웹·모바일 공용 화면 로직 훅
+mobile/          Expo 앱 (화면과 네이티브 설정만. 서버 전용 코드는 import 금지)
 supabase/        schema.sql 및 Edge Function (zapier-webhook)
 tests/           단위 테스트, PGlite RLS 정책 테스트, API 보호·실패 경로 테스트
 ```
@@ -48,6 +54,7 @@ tests/           단위 테스트, PGlite RLS 정책 테스트, API 보호·실�
 
 ```bash
 npm ci
+npm ci --prefix mobile   # 모바일 앱. 타입 검사(npm run check)에도 필요
 ```
 
 ### 2. 환경 변수 설정
@@ -88,6 +95,24 @@ npm run dev
 
 브라우저에서 `http://localhost:3000`으로 접속합니다.
 
+### 5. 모바일 앱 실행
+
+```bash
+cp mobile/.env.local.example mobile/.env.local
+npm run dev                    # API 서버 (채팅, 코스 추천)
+npm --prefix mobile run ios    # 또는 android, web
+```
+
+| 변수 (`mobile/.env.local`) | 설명 |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | 웹의 `NEXT_PUBLIC_SUPABASE_URL`과 같은 값 |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | 웹의 `NEXT_PUBLIC_SUPABASE_ANON_KEY`와 같은 값 |
+| `EXPO_PUBLIC_API_BASE_URL` | Next.js 서버 주소. 실제 기기에서는 LAN IP나 배포 주소 |
+
+- `EXPO_PUBLIC_` 값은 앱에 그대로 포함됩니다. Gemini·네이버·카카오 키는 서버에만 둡니다.
+- 앱에서 Google 로그인을 쓰려면 Supabase Auth Redirect URL에 `couplecalendar://auth/callback`을 등록하세요. Expo Go는 앱 스킴이 달라 개발 빌드가 필요합니다.
+- Expo 웹은 화면 확인용입니다. Next.js API에 CORS 설정이 없어 브라우저에서는 채팅과 코스 추천이 막히며, iOS·Android에서는 해당하지 않습니다.
+
 ## 품질 검사 및 Git 훅
 
 로컬 전체 검사(GitHub Actions 부재 확인, 타입 검사, ESLint, 단위/RLS/API 테스트, 프로덕션 빌드):
@@ -99,7 +124,7 @@ npm run check
 개별 명령:
 
 ```bash
-npm run typecheck   # tsc --noEmit
+npm run typecheck   # tsc --noEmit (웹 + 모바일)
 npm run lint        # eslint (클린 아키텍처 import 경계, no-explicit-any, max-lines 600)
 npm test            # vitest run (단위 + PGlite RLS + API 테스트)
 npm run build       # next build

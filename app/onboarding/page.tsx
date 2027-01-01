@@ -4,87 +4,30 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Copy, Check, ArrowRight, Loader2, Sparkles } from 'lucide-react'
-import { coupleUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
-import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { useCoupleConnect } from '@/hooks/useCoupleConnect'
 
 type Step = 'choice' | 'create' | 'join'
 
 export default function OnboardingPage() {
   const router = useRouter()
-  const { user, setUser } = useAuthStore()
-  const { setCouple, setPartner } = useCoupleStore()
   const [step, setStep] = useState<Step>('choice')
-  const [inviteCode, setInviteCode] = useState('')
-  const [generatedCode, setGeneratedCode] = useState('')
-  const [copied, setCopied] = useState(false)
-  const [connectionDate, setConnectionDate] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const handleCreateCouple = async () => {
-    setLoading(true)
-    setError(null)
-
-    try {
-      if (!user) {
-        setError('로그인이 필요합니다.')
-        return
-      }
-
-      const { data, error: createError } = await coupleUseCase.createCouple(
-        user.id,
-        connectionDate || undefined
-      )
-      if (createError || !data) {
-        setError(createError ?? '초대 코드 생성에 실패했습니다.')
-        return
-      }
-
-      setGeneratedCode(data.inviteCode)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '초대 코드 생성 중 오류가 발생했습니다.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(generatedCode)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setError('클립보드 복사에 실패했습니다. 코드를 직접 선택해 복사해 주세요.')
-    }
-  }
-
-  const handleJoinCouple = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const { error: matchError } = await coupleUseCase.matchCouple(inviteCode.trim().toUpperCase())
-      if (matchError) {
-        setError(matchError)
-        return
-      }
-
-      const hydrated = await sessionBootstrapUseCase.hydrateSession()
-      if (hydrated.error || !hydrated.data || !hydrated.data.couple) {
-        setError(hydrated.error ?? '커플 정보를 동기화하지 못했습니다. 다시 시도해 주세요.')
-        return
-      }
-
-      setUser(hydrated.data.user)
-      setCouple(hydrated.data.couple)
-      setPartner(hydrated.data.partner)
-      router.replace('/dashboard')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '커플 연결 중 오류가 발생했습니다.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const {
+    inviteCode,
+    setInviteCode,
+    canJoin,
+    generatedCode,
+    connectionDate,
+    setConnectionDate,
+    copied,
+    loading,
+    error,
+    createCode,
+    copyCode,
+    joinWithCode,
+  } = useCoupleConnect({
+    copyText: (text) => navigator.clipboard.writeText(text),
+    onConnected: () => router.replace('/dashboard'),
+  })
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-white to-pink-50 flex items-center justify-center p-5">
@@ -151,7 +94,7 @@ export default function OnboardingPage() {
                 </div>
                 <button
                   id="generate-code-btn"
-                  onClick={handleCreateCouple}
+                  onClick={() => void createCode()}
                   disabled={loading}
                   className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 transition-all shadow-md"
                 >
@@ -173,7 +116,7 @@ export default function OnboardingPage() {
                 </div>
                 <button
                   id="copy-code-btn"
-                  onClick={handleCopy}
+                  onClick={() => void copyCode()}
                   className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-2 text-gray-600 hover:bg-gray-50 transition-all"
                 >
                   {copied ? (
@@ -207,15 +150,15 @@ export default function OnboardingPage() {
                 type="text"
                 placeholder="A7X9Q2"
                 value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                onChange={(e) => setInviteCode(e.target.value)}
                 maxLength={6}
                 className="w-full px-4 py-4 bg-white border-2 border-gray-200 rounded-xl text-2xl font-black tracking-[0.3em] text-center text-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent uppercase"
               />
             </div>
             <button
               id="join-btn"
-              onClick={handleJoinCouple}
-              disabled={loading || inviteCode.trim().length !== 6}
+              onClick={() => void joinWithCode()}
+              disabled={!canJoin}
               className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 disabled:opacity-40 hover:opacity-90 transition-all shadow-md"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>연결하기 💕</span>}

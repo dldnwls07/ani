@@ -3,8 +3,9 @@ import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInte
 import { ko } from 'date-fns/locale'
 
 export function useCalendar() {
-  const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [selectedDate, setSelectedDate] = useState(new Date())
+  // Only the visible month's schedules are loaded, so the selected day always belongs to it.
+  const [selectedDate, setSelectedDate] = useState(() => new Date())
+  const currentMonth = useMemo(() => startOfMonth(selectedDate), [selectedDate])
 
   const calendarDays = useMemo(() => {
     const start = startOfWeek(startOfMonth(currentMonth))
@@ -12,13 +13,13 @@ export function useCalendar() {
     return eachDayOfInterval({ start, end })
   }, [currentMonth])
 
-  const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1))
-  const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1))
-  const goToToday = () => {
+  const showMonth = (month: Date) => {
     const today = new Date()
-    setCurrentMonth(today)
-    setSelectedDate(today)
+    setSelectedDate(isSameMonth(month, today) ? today : month)
   }
+  const nextMonth = () => showMonth(addMonths(currentMonth, 1))
+  const prevMonth = () => showMonth(subMonths(currentMonth, 1))
+  const goToToday = () => setSelectedDate(new Date())
 
   return {
     currentMonth,

@@ -3,14 +3,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
-import { authUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
-import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { authUseCase } from '@/infrastructure/di/usecases'
+import { refreshSessionStores } from '@/hooks/useSessionActions'
 
 export default function AuthCallbackPage() {
   const router = useRouter()
-  const { setUser, setInitialized } = useAuthStore()
-  const { setCouple, setPartner } = useCoupleStore()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const startedRef = useRef(false)
   const isMountedRef = useRef(true)
@@ -51,20 +48,14 @@ export default function AuthCallbackPage() {
           }
         }
 
-        const hydrated = await sessionBootstrapUseCase.hydrateSession()
-        if (!isMountedRef.current) return
-
-        if (hydrated.error || !hydrated.data || hydrated.data.status === 'unauthenticated') {
-          setErrorMessage(hydrated.error ?? '로그인 세션을 확인하지 못했습니다.')
+        const session = await refreshSessionStores(() => !isMountedRef.current)
+        if (session.status === 'stale') return
+        if (session.status === 'unauthenticated') {
+          setErrorMessage(session.error ?? '로그인 세션을 확인하지 못했습니다.')
           return
         }
 
-        setUser(hydrated.data.user)
-        setCouple(hydrated.data.couple)
-        setPartner(hydrated.data.partner)
-        setInitialized(true)
-
-        router.replace(hydrated.data.couple ? '/dashboard' : '/onboarding')
+        router.replace(session.hasCouple ? '/dashboard' : '/onboarding')
       } catch (err) {
         if (isMountedRef.current) {
           setErrorMessage(err instanceof Error ? err.message : '로그인 처리 중 오류가 발생했습니다.')
@@ -73,7 +64,7 @@ export default function AuthCallbackPage() {
     }
 
     void completeOAuth()
-  }, [router, setCouple, setInitialized, setPartner, setUser])
+  }, [router])
 
   if (errorMessage) {
     return (

@@ -1,0 +1,78 @@
+import { useEffect } from 'react'
+import { AppState } from 'react-native'
+import { SplashScreen, Stack } from 'expo-router'
+import { useFonts } from 'expo-font'
+import { StatusBar } from 'expo-status-bar'
+import { NotoSansKR_400Regular } from '@expo-google-fonts/noto-sans-kr/400Regular'
+import { NotoSansKR_500Medium } from '@expo-google-fonts/noto-sans-kr/500Medium'
+import { NotoSansKR_600SemiBold } from '@expo-google-fonts/noto-sans-kr/600SemiBold'
+import { NotoSansKR_700Bold } from '@expo-google-fonts/noto-sans-kr/700Bold'
+import { SplineSansMono_700Bold } from '@expo-google-fonts/spline-sans-mono/700Bold'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { useAuthStore } from '@/hooks/useAuthStore'
+import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { useScheduleRevision } from '@/hooks/useScheduleRevision'
+import { useSessionHydration } from '@/hooks/useSessionHydration'
+import { supabaseBrowser } from '@/infrastructure/supabase/client'
+import { colors } from '../ui/theme'
+
+void SplashScreen.preventAutoHideAsync()
+
+/** Timers and sockets stop in the background, so refresh both when the app returns. */
+function useForegroundRefresh() {
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void supabaseBrowser.auth.startAutoRefresh()
+        useScheduleRevision.getState().bump()
+      } else {
+        void supabaseBrowser.auth.stopAutoRefresh()
+      }
+    })
+    return () => subscription.remove()
+  }, [])
+}
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    NotoSansKR_400Regular,
+    NotoSansKR_500Medium,
+    NotoSansKR_600SemiBold,
+    NotoSansKR_700Bold,
+    SplineSansMono_700Bold,
+  })
+  const { isInitialized, isAuthenticated } = useAuthStore()
+  const hasCouple = useCoupleStore((s) => s.couple !== null)
+  useSessionHydration()
+  useForegroundRefresh()
+
+  const isReady = isInitialized && (fontsLoaded || fontError !== null)
+  useEffect(() => {
+    if (isReady) void SplashScreen.hideAsync()
+  }, [isReady])
+
+  if (!isReady) return null
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'fade',
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      >
+        <Stack.Protected guard={isAuthenticated && hasCouple}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={isAuthenticated && !hasCouple}>
+          <Stack.Screen name="connect" />
+        </Stack.Protected>
+        <Stack.Protected guard={!isAuthenticated}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+      </Stack>
+    </SafeAreaProvider>
+  )
+}

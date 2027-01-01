@@ -1,8 +1,8 @@
-# couple_calendar (우리사이) — 커플 라이프 매니지먼트 웹앱
+# couple_calendar (우리사이) — 커플 라이프 매니지먼트 앱
 
-커플 연결(초대 코드), 공유 캘린더, 위시리스트, AI 채팅, AI 데이트 코스 추천을 목표로 하는 Next.js 앱입니다.
+커플 연결(초대 코드), 공유 캘린더, 위시리스트, AI 채팅, AI 데이트 코스 추천을 목표로 하는 앱입니다. Next.js 웹앱(API 서버)과 Expo 모바일 앱(`mobile/`)이 한 저장소에 있습니다.
 
-스택: Next.js 16 App Router, React 18, TypeScript(strict), Tailwind 3, zustand, Supabase(Auth·Postgres·RLS·Realtime·Edge Function), `@google/genai`(`gemini-3.8-flash`), 네이버·카카오 장소 검색.
+스택: Next.js 16 App Router, React 18, TypeScript(strict), Tailwind 3, zustand, Supabase(Auth·Postgres·RLS·Realtime·Edge Function), `@google/genai`(`gemini-3.8-flash`), 네이버·카카오 장소 검색. 모바일은 Expo SDK 58, React Native, Expo Router(의존성은 `mobile/package.json`에 따로 둠).
 
 ## 구조와 의존 방향
 
@@ -12,21 +12,27 @@
 | `application/` | 유스케이스. `domain`에만 의존해야 함 |
 | `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(조립 루트), `mock/`(단위 테스트용) |
 | `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{chat,date-planner}`), zustand 스토어 |
+| `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
 | `supabase/` | `schema.sql`(테이블·RLS·`match_couple`), Deno Edge Function (`tsc` 검사 제외) |
 | `tests/` | Vitest 기반 자동 테스트 |
 
-지켜야 할 방향: `app·components·hooks → application → domain ← infrastructure`.
+지켜야 할 방향: `app·components·mobile·hooks → application → domain ← infrastructure`.
 
 현재 어긋난 곳(따라 하지 말 것):
-- `application`의 `Chat/DatePlanner` 유스케이스는 `supabaseBrowser`를 직접 호출합니다.
 - `app/calendar`와 `hooks/useRealtimeSync.ts`, `hooks/useSessionSync.ts`가 Realtime/Auth 구독을 위해 `supabaseBrowser`를 직접 씁니다.
+
+모바일과 함께 쓰는 코드:
+- 화면 로직은 `hooks/`에 두고 웹과 모바일이 같이 씁니다. `hooks/`에서는 `next`, `react-native`를 import하지 않습니다(웹 전용 `useSessionSync.ts`만 예외).
+- `mobile/`에서는 `infrastructure/{ai,api,places}`를 import하지 않습니다. 서버 기능은 `IApiClient`로 HTTP 호출합니다. 두 규칙 모두 ESLint가 막습니다.
+- 환경별 값(Supabase 키, API 주소, OAuth 복귀 주소)은 `infrastructure/config/runtime.ts`의 `configureRuntime`으로 넣습니다.
 
 ## 명령
 
 | 명령 | 설명 |
 |---|---|
-| `npm ci` | 의존성 설치 |
-| `npm run typecheck` | TypeScript 타입 검사 (`tsc --noEmit`) |
+| `npm ci && npm ci --prefix mobile` | 의존성 설치 (웹, 모바일) |
+| `npm --prefix mobile run ios` | Expo 앱 실행 (`android`, `web`도 있음) |
+| `npm run typecheck` | TypeScript 타입 검사 (웹 + 모바일, `tsc --noEmit`) |
 | `npm run lint` | ESLint 검사 (`next/core-web-vitals`, 계층 import 규칙, `max-lines` 600) |
 | `npm test` | Vitest 테스트 실행 (`vitest run`) |
 | `npm run build` | Next.js 프로덕션 빌드 |
@@ -35,6 +41,7 @@
 | `graphify update .` | 지식 그래프 갱신 (`schema.sql`은 `tree_sitter_sql`이 없어 그래프에서 빠짐) |
 
 환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
+모바일(`mobile/.env.local`): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_BASE_URL`. 앱에 포함되는 값이므로 서버 키를 넣지 않습니다.
 Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 ## 도메인 규칙
@@ -52,7 +59,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 `.agents/GEMINI.md`, `.agents/rules/ai-team-standards.md`(Antigravity용)에서 이어받은 것입니다. 두 파일은 그대로 둡니다.
 
 - 사용자와의 대화와 `PLAN.md`, `TODO.md` 등 문서는 한국어. 코드 주석, 변수명, 커밋 메시지는 영어.
-- App Router만 사용, 스타일은 Tailwind 유틸리티 클래스만(인라인 스타일 금지), 아이콘은 lucide-react.
+- App Router만 사용, 스타일은 Tailwind 유틸리티 클래스만(인라인 스타일 금지), 아이콘은 lucide-react. 모바일은 `StyleSheet`와 `mobile/src/ui/theme.ts` 토큰, `mobile/src/ui/Icon.tsx`를 씁니다.
 - 컴포넌트는 `PascalCase`, 함수는 `camelCase`. `any` 금지(`eslint.config.mjs`에서 `error`로 강제).
 - 비밀키는 하드코딩하지 않습니다.
 - 인증, 권한(RLS·RPC), 입력 검증, 외부 호출 API를 바꿀 때는 보안 점검을 거칩니다.

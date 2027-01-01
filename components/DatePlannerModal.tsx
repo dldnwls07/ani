@@ -1,149 +1,41 @@
 'use client'
 
-import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Heart, Sparkles, Calendar, Check, X, Loader2, ArrowRight, ShieldCheck, Info, AlertCircle } from 'lucide-react'
-import { scheduleUseCase } from '@/infrastructure/di/usecases'
-import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
-import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
+import { useDateCourse } from '@/hooks/useDateCourse'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 
-function parseLocalDateString(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return null
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day, 0, 0, 0, 0)
-  if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
-    return null
-  }
-  return date
-}
-
-function parseTimeParts(time: string): { hours: number; minutes: number } | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim())
-  if (!match) return null
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null
-  return { hours, minutes }
-}
-
 export function DatePlannerModal() {
-  const { user } = useAuthStore()
-  const { couple } = useCoupleStore()
-  const { isModalOpen, closeModal, isGenerating, isVerified, result, targetDate, generate, clear } = useDatePlannerStore()
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const [editedDate, setEditedDate] = useState<string | null>(null)
-  const localDate = editedDate ?? targetDate ?? format(new Date(), 'yyyy-MM-dd')
-
-  const handleClose = () => {
-    setSaveError(null)
-    setEditedDate(null)
-    closeModal()
-  }
-
-  const handleGenerate = async () => {
-    if (!couple || !localDate) return
-    setSaveError(null)
-    setEditedDate(null)
-    generate(couple.id, localDate)
-    closeModal()
-  }
-
-  const handleAddSchedules = async () => {
-    if (!result || !user || !couple) return
-    setSaving(true)
-    setSaveError(null)
-
-    try {
-      const aiItems = result.items.filter((it) => it.isAI !== false)
-      if (aiItems.length === 0) {
-        setSaveError('등록할 추천 일정이 없습니다.')
-        return
-      }
-
-      const baseDate = parseLocalDateString(localDate)
-      if (!baseDate) {
-        setSaveError('올바른 날짜를 선택해 주세요.')
-        return
-      }
-
-      const failedPlaces: string[] = []
-      let savedCount = 0
-
-      for (const item of aiItems) {
-        const parsedTime = parseTimeParts(item.time)
-        if (!parsedTime) {
-          failedPlaces.push(`${item.place}: 올바르지 않은 시간 형식(${item.time})`)
-          continue
-        }
-
-        const startDate = new Date(baseDate)
-        startDate.setHours(parsedTime.hours, parsedTime.minutes, 0, 0)
-
-        const endDate = new Date(startDate)
-        endDate.setHours(endDate.getHours() + 1)
-
-        const { error } = await scheduleUseCase.createSchedule({
-          coupleId: couple.id,
-          creatorId: user.id,
-          title: `${item.place} (AI 추천)`,
-          description: item.recommendation,
-          startDatetime: startDate.toISOString(),
-          endDatetime: endDate.toISOString(),
-          isAllDay: false,
-          scheduleType: 'SHARED',
-          locationData: { name: item.place },
-        })
-
-        if (error) {
-          failedPlaces.push(`${item.place}: ${error}`)
-        } else {
-          savedCount += 1
-        }
-      }
-
-      if (savedCount > 0) {
-        window.dispatchEvent(new Event('schedule-updated'))
-      }
-
-      if (failedPlaces.length > 0) {
-        setSaveError(
-          `일정 저장에 실패했습니다 (${savedCount}/${aiItems.length}건 저장됨): ${failedPlaces[0]}`
-        )
-        return
-      }
-
-      alert('새로운 추천 일정이 캘린더에 등록되었습니다! 💕')
-      clear()
-      handleClose()
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : '일정 저장 중 오류가 발생했습니다.')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const {
+    isOpen,
+    isGenerating,
+    isVerified,
+    result,
+    localDate,
+    parsedDate,
+    setLocalDate,
+    saving,
+    saveError,
+    generate,
+    addToCalendar,
+    reset,
+    close,
+  } = useDateCourse({
+    onSaved: () => alert('새로운 추천 일정이 캘린더에 등록되었습니다! 💕'),
+  })
 
   return (
     <AnimatePresence>
-      {isModalOpen && (
+      {isOpen && (
         <>
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/60 backdrop-blur-md z-[200]"
-            onClick={handleClose}
+            onClick={close}
           />
           <motion.div
             initial={{ y: '100%' }}
@@ -160,16 +52,14 @@ export function DatePlannerModal() {
                     AI 코스 조율사 <Sparkles className="w-6 h-6 text-rose-400 fill-rose-100" />
                   </h2>
                   <p className="text-sm text-gray-400 font-bold mt-1">
-                    {(() => {
-                      const parsed = parseLocalDateString(localDate)
-                      return parsed
-                        ? `${format(parsed, 'M월 d일 (EEEE)', { locale: ko })} 데이트`
-                        : '날짜를 선택해 주세요'
-                    })()}
+                    {parsedDate
+                      ? `${format(parsedDate, 'M월 d일 (EEEE)', { locale: ko })} 데이트`
+                      : '날짜를 선택해 주세요'}
                   </p>
                 </div>
                 <button
-                  onClick={handleClose}
+                  aria-label="닫기"
+                  onClick={close}
                   className="p-3 bg-gray-50 rounded-2xl text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="w-6 h-6" />
@@ -189,7 +79,7 @@ export function DatePlannerModal() {
                       <input
                         type="date"
                         value={localDate}
-                        onChange={(e) => setEditedDate(e.target.value)}
+                        onChange={(e) => setLocalDate(e.target.value)}
                         className="flex-1 bg-transparent text-lg text-gray-800 font-black focus:outline-none"
                       />
                     </div>
@@ -217,8 +107,8 @@ export function DatePlannerModal() {
                   </div>
 
                   <button
-                    onClick={handleGenerate}
-                    disabled={!parseLocalDateString(localDate)}
+                    onClick={generate}
+                    disabled={!parsedDate}
                     className="w-full py-6 bg-rose-500 text-white font-black text-xl rounded-[2rem] shadow-xl shadow-rose-200 hover:bg-rose-600 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50"
                   >
                     백그라운드에서 조율 시작하기 <ArrowRight className="w-6 h-6" />
@@ -332,17 +222,13 @@ export function DatePlannerModal() {
             {result && (
               <div className="bg-white p-8 pt-6 border-t border-gray-100 shrink-0 flex gap-4">
                 <button
-                  onClick={() => {
-                    setSaveError(null)
-                    setEditedDate(null)
-                    clear()
-                  }}
+                  onClick={reset}
                   className="flex-1 py-5 bg-gray-50 text-gray-500 font-black rounded-[2rem] hover:bg-gray-100 transition-all active:scale-[0.98]"
                 >
                   초기화
                 </button>
                 <button
-                  onClick={handleAddSchedules}
+                  onClick={() => void addToCalendar()}
                   disabled={saving}
                   className="flex-[2] py-5 bg-rose-500 text-white font-black rounded-[2rem] flex items-center justify-center gap-3 shadow-xl shadow-rose-200 hover:bg-rose-600 transition-all disabled:opacity-60 active:scale-[0.98]"
                 >
