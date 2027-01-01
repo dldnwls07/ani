@@ -84,6 +84,7 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
 
       <View style={[styles.footer, { paddingBottom }]}>
         <TextInput
+          autoComplete="off"
           accessibilityLabel="질문 입력"
           placeholder="무엇이든 물어보세요"
           placeholderTextColor={colors.inkMuted}

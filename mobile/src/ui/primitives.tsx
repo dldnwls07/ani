@@ -229,7 +229,14 @@ interface FieldProps extends TextInputProps {
   inputStyle?: StyleProp<TextStyle>
 }
 
-export function Field({ label, icon, inputStyle, ...input }: FieldProps) {
+export function Field({
+  label,
+  icon,
+  inputStyle,
+  // Only fields that ask for it get a suggestion; iOS guesses for the others.
+  autoComplete = 'off',
+  ...input
+}: FieldProps) {
   return (
     <View style={styles.field}>
       <Txt variant="labelMd">{label}</Txt>
@@ -244,6 +251,7 @@ export function Field({ label, icon, inputStyle, ...input }: FieldProps) {
           placeholderTextColor={colors.inkMuted}
           selectionColor={colors.primary}
           {...input}
+          autoComplete={autoComplete}
           style={[styles.input, icon && styles.inputWithIcon, inputStyle]}
         />
       </View>

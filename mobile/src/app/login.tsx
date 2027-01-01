@@ -37,7 +37,6 @@ export default function LoginScreen() {
           <Field
             label="닉네임"
             placeholder="상대방에게 보일 이름"
-            autoComplete="nickname"
             maxLength={MAX_NICKNAME_LENGTH}
             value={form.nickname}
             onChangeText={form.setNickname}

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import { showToast, TOAST_DURATION_MS } from '@/hooks/useToast'
-import { Button, Chip, IconButton, LoadingRow, Notice, Segmented, SwitchRow } from '../src/ui/primitives'
+import { Button, Chip, Field, IconButton, LoadingRow, Notice, Segmented, SwitchRow } from '../src/ui/primitives'
 import { Toast } from '../src/ui/Toast'
 import { motion } from '../src/ui/theme'
 
@@ -78,6 +78,18 @@ describe('disabled and loading', () => {
     await act(async () => jest.advanceTimersByTime(300))
     expect(screen.getByText('불러오고 있어요')).toBeTruthy()
     jest.useRealTimers()
+  })
+})
+
+describe('iOS suggestions', () => {
+  it('keeps the suggestion a credential field asks for', async () => {
+    await render(<Field label="비밀번호" testID="password" autoComplete="current-password" />)
+    expect(screen.getByTestId('password').props.autoComplete).toBe('current-password')
+  })
+
+  it('offers none in an ordinary field', async () => {
+    await render(<Field label="제목" testID="title" />)
+    expect(screen.getByTestId('title').props.autoComplete).toBe('off')
   })
 })
 
