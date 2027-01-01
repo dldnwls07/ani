@@ -42,6 +42,7 @@ interface KakaoLocalDocument {
 }
 
 const DEFAULT_FETCH_TIMEOUT_MS = 6000
+const NAVER_LOCAL_SEARCH_URL = 'https://naverapihub.apigw.ntruss.com/search/v1/local'
 
 export function getPlaceProviderStatus(): PlaceProviderStatus {
   const naverConfigured = Boolean(
@@ -89,15 +90,15 @@ export async function searchNaver(
   }
 
   const query = area ? `${placeName} ${area}` : placeName
-  const url = `https://openapi.naver.com/v1/search/local.json?query=${encodeURIComponent(query)}&display=3&sort=comment`
+  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=3&sort=comment&format=json`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const res = await fetch(url, {
       headers: {
-        'X-Naver-Client-Id': clientId,
-        'X-Naver-Client-Secret': clientSecret,
+        'X-NCP-APIGW-API-KEY-ID': clientId,
+        'X-NCP-APIGW-API-KEY': clientSecret,
       },
       cache: 'no-store',
       signal: controller.signal,

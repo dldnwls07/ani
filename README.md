@@ -71,8 +71,8 @@ cp .env.local.example .env.local
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 필수 | Supabase anon public 키 |
 | `GEMINI_API_KEY` | 필수 | Google AI Studio Gemini API 키 |
 | `GEMINI_MODEL` | 선택 | 사용할 Gemini 모델명 (기본값: `gemini-3.8-flash`) |
-| `NAVER_CLIENT_ID` | 장소 검증 시 필수* | 네이버 검색 API Client ID |
-| `NAVER_CLIENT_SECRET` | 장소 검증 시 필수* | 네이버 검색 API Client Secret |
+| `NAVER_CLIENT_ID` | 장소 검증 시 필수* | NAVER API HUB (NCP) 검색 API Client ID |
+| `NAVER_CLIENT_SECRET` | 장소 검증 시 필수* | NAVER API HUB (NCP) 검색 API Client Secret |
 | `KAKAO_REST_API_KEY` | 장소 검증 시 필수* | 카카오 로컬 REST API 키 |
 
 \* 데이트 코스 추천(`/api/date-planner`)은 네이버 또는 카카오 장소 검색 API 키 중 최소 한 가지가 설정되어 있어야 동작합니다.
