@@ -1,27 +1,24 @@
 'use client'
 
+import { useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
-import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
+import { Heart, Mail, Lock, ArrowRight, Loader2 } from 'lucide-react'
 import googleLogo from '@/assets/social/google.png'
-import { AuthMode, useAuthForm } from '@/hooks/useAuthForm'
+import kakaoSymbol from '@/assets/social/kakao.png'
+import { useAuthForm } from '@/hooks/useAuthForm'
 
 export default function AuthPage() {
   const router = useRouter()
+  const [emailOpen, setEmailOpen] = useState(false)
   const {
-    mode,
-    switchMode,
     email,
     setEmail,
     password,
     setPassword,
-    nickname,
-    setNickname,
     loading,
     error,
-    notice,
     submit,
     signInWithProvider,
   } = useAuthForm({
@@ -56,118 +53,17 @@ export default function AuthPage() {
           <p className="text-sm text-gray-400 mt-1">우리만의 공간</p>
         </div>
 
-        <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
-          {(['login', 'signup'] as AuthMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => switchMode(m)}
-              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                mode === m
-                  ? 'bg-white text-gray-800 shadow-sm'
-                  : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              {m === 'login' ? '로그인' : '회원가입'}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'signup' && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              className="relative"
-            >
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                id="nickname"
-                type="text"
-                placeholder="닉네임"
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                required
-                maxLength={MAX_NICKNAME_LENGTH}
-                className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
-              />
-            </motion.div>
-          )}
-
-          <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              id="email"
-              type="email"
-              placeholder="이메일"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
-            />
-          </div>
-
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              id="password"
-              type="password"
-              placeholder="비밀번호"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
-            />
-          </div>
-
-          {notice && (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-xs text-emerald-700 text-center bg-emerald-50 py-2 px-3 rounded-lg"
-            >
-              {notice}
-            </motion.p>
-          )}
-
-          {error && (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-xs text-red-500 text-center bg-red-50 py-2 px-3 rounded-lg"
-            >
-              {error}
-            </motion.p>
-          )}
-
-          <button
-            id="submit-btn"
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 active:scale-[98%] transition-all shadow-md disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <>
-                <span>{mode === 'login' ? '로그인' : '시작하기'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-100"></div>
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-rose-50/50 px-2 text-gray-400">또는</span>
-          </div>
-        </div>
-
         <div className="space-y-3">
+          <button
+            id="kakao-login-btn"
+            type="button"
+            disabled={loading}
+            onClick={() => void signInWithProvider('kakao')}
+            className="w-full py-3 bg-[#FEE500] rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-black/85 hover:brightness-95 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
+          >
+            <Image src={kakaoSymbol} alt="" className="w-[19px] h-[18px]" />
+            <span>카카오 로그인</span>
+          </button>
           <button
             id="google-login-btn"
             type="button"
@@ -178,7 +74,72 @@ export default function AuthPage() {
             <Image src={googleLogo} alt="" className="w-5 h-5" />
             <span>Google로 계속하기</span>
           </button>
+          <p className="text-xs text-gray-500 text-center">처음이면 계정이 바로 만들어져요</p>
+          {error && (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-xs text-red-500 text-center bg-red-50 py-2 px-3 rounded-lg"
+            >
+              {error}
+            </motion.p>
+          )}
         </div>
+
+        {emailOpen ? (
+          <form onSubmit={handleSubmit} className="space-y-4 mt-6">
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                id="email"
+                type="email"
+                placeholder="이메일"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
+              />
+            </div>
+
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                id="password"
+                type="password"
+                placeholder="비밀번호"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
+              />
+            </div>
+
+            <button
+              id="submit-btn"
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 active:scale-[98%] transition-all shadow-md disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>로그인</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setEmailOpen(true)}
+            className="w-full mt-6 py-3 text-sm font-semibold text-gray-500 hover:text-gray-700 disabled:opacity-60"
+          >
+            이메일로 로그인
+          </button>
+        )}
       </motion.div>
     </div>
   )

@@ -28,20 +28,6 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: this.currentUser, error: null }
   }
 
-  async signUp(email: string, _password: string, nickname: string): Promise<Result<User>> {
-    const now = new Date().toISOString()
-    this.currentUser = {
-      id: '00000000-0000-0000-0000-000000000001' as UUID,
-      email,
-      nickname,
-      statusMessage: '온라인',
-      statusUpdatedAt: now,
-      createdAt: now,
-    }
-
-    return { data: this.currentUser, error: null }
-  }
-
   async signOut(): Promise<Result<void>> {
     this.currentUser = null
     return { data: null, error: null }

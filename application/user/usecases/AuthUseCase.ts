@@ -19,10 +19,6 @@ export class AuthUseCase {
     return this.authRepository.signIn(email, password)
   }
 
-  async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
-    return this.authRepository.signUp(email, password, nickname)
-  }
-
   async signOut(): Promise<Result<void>> {
     return this.authRepository.signOut()
   }

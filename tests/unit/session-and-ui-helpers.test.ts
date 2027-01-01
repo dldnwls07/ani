@@ -67,7 +67,6 @@ describe('Route access guard (resolveRouteRedirect)', () => {
 describe('SessionBootstrapUseCase', () => {
   const baseAuthRepo = (): IAuthRepository => ({
     signIn: vi.fn(),
-    signUp: vi.fn(),
     signOut: vi.fn(),
     signInWithProvider: vi.fn(),
     signInWithIdToken: vi.fn(),

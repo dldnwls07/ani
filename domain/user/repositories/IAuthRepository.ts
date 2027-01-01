@@ -38,7 +38,6 @@ export interface OAuthRedirectResult {
 
 export interface IAuthRepository {
   signIn(email: string, password: string): Promise<Result<User>>
-  signUp(email: string, password: string, nickname: string): Promise<Result<User>>
   signOut(): Promise<Result<void>>
   signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>>
   signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>>
