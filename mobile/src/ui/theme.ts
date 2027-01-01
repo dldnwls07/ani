@@ -99,7 +99,7 @@ export const space = {
 } as const
 
 export const MAX_CONTENT_WIDTH = 448
-export const TAB_BAR_HEIGHT = 68
+export const TAB_BAR_HEIGHT = 58
 export const MIN_TOUCH_TARGET = 48
 
 /** Expands hit area of compact visual controls to at least 48x48. */
@@ -143,9 +143,9 @@ export const shadows: Record<'none' | 'card' | 'segment' | 'floating' | 'tabBar'
   tabBar: {
     shadowColor: '#2B2118',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 8,
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 6,
   },
 }
 
