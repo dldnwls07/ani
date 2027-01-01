@@ -16,7 +16,6 @@ export default function NicknameScreen() {
       <View style={styles.form}>
         <Field
           label="닉네임"
-          autoComplete="nickname"
           autoFocus
           maxLength={MAX_NICKNAME_LENGTH}
           value={nickname}
