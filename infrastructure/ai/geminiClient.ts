@@ -1,6 +1,18 @@
 import { ApiError, GoogleGenAI } from '@google/genai'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
+export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+
+/** Share of a call's time budget the primary model may use before the fallback takes over. */
+const PRIMARY_TIMEOUT_SHARE = 0.6
+const PRIMARY_COOLDOWN_MS = 5 * 60_000
+
+// ponytail: per-process state; each server instance discovers an outage on its own.
+let primaryUnavailableUntil = 0
+
+export function resetGeminiFallbackForTesting(): void {
+  primaryUnavailableUntil = 0
+}
 
 export class GeminiClientError extends Error {
   constructor(
@@ -12,9 +24,10 @@ export class GeminiClientError extends Error {
   }
 }
 
+/** Model the next call will try first: the fallback while the primary is cooling down. */
 export function getGeminiModelName(): string {
-  const configured = process.env.GEMINI_MODEL?.trim()
-  return configured || DEFAULT_GEMINI_MODEL
+  if (Date.now() < primaryUnavailableUntil) return FALLBACK_GEMINI_MODEL
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL
 }
 
 function getValidatedApiKey(): string {
@@ -32,16 +45,44 @@ export interface GenerateGeminiTextOptions {
   timeoutMs: number
 }
 
+/**
+ * Generates text with the configured model. When it is overloaded, out of quota or too slow,
+ * the same call continues on the fallback model within the original time budget.
+ */
 export async function generateGeminiText(
   options: GenerateGeminiTextOptions
 ): Promise<string> {
-  const apiKey = getValidatedApiKey()
+  const ai = new GoogleGenAI({ apiKey: getValidatedApiKey() })
   const model = getGeminiModelName()
+  if (model === FALLBACK_GEMINI_MODEL) {
+    return callModel(ai, model, options, options.timeoutMs)
+  }
+
+  const startedAt = Date.now()
+  try {
+    return await callModel(ai, model, options, options.timeoutMs * PRIMARY_TIMEOUT_SHARE)
+  } catch (err: unknown) {
+    const isUnavailable =
+      err instanceof GeminiClientError && (err.statusCode === 503 || err.statusCode === 504)
+    if (!isUnavailable) throw err
+
+    primaryUnavailableUntil = Date.now() + PRIMARY_COOLDOWN_MS
+    console.warn(`[GeminiClient] ${model} unavailable, falling back to ${FALLBACK_GEMINI_MODEL}`)
+    const remainingMs = options.timeoutMs - (Date.now() - startedAt)
+    return callModel(ai, FALLBACK_GEMINI_MODEL, options, remainingMs)
+  }
+}
+
+async function callModel(
+  ai: GoogleGenAI,
+  model: string,
+  options: GenerateGeminiTextOptions,
+  timeoutMs: number
+): Promise<string> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    const ai = new GoogleGenAI({ apiKey })
     const response = await ai.models.generateContent({
       model,
       contents: options.contents,

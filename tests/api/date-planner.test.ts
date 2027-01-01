@@ -5,6 +5,7 @@ import {
   resetRateLimiterForTesting,
   setTokenVerifierForTesting,
 } from '@/infrastructure/api/authGuard'
+import { resetGeminiFallbackForTesting } from '@/infrastructure/ai/geminiClient'
 import { isNameMatch } from '@/infrastructure/places/placeValidator'
 
 const originalFetch = globalThis.fetch
@@ -45,6 +46,7 @@ function authedRequest(url: string, body: unknown, token = 'valid-token'): Reque
 
 describe('Date Planner & AI API protection and honest failure handling', () => {
   beforeEach(() => {
+    resetGeminiFallbackForTesting()
     resetRateLimiterForTesting()
     setTokenVerifierForTesting(async (token) =>
       token === 'valid-token' ? { id: 'user-1', email: 'alice@example.com' } : null
