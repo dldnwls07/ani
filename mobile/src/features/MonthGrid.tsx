@@ -4,7 +4,7 @@ import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton, Txt } from '../ui/primitives'
-import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
+import { borders, colors, MIN_TOUCH_TARGET, ownerMeta, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -224,10 +224,10 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center' },
   // Rows of equal columns: percentage widths can round up and push Saturday to the next line.
   week: { flexDirection: 'row' },
-  cell: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 2 },
+  cell: { flex: 1, minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 2 },
   dayPressable: {
     width: '100%',
-    height: 48,
+    minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 3,

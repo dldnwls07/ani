@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
@@ -55,21 +55,36 @@ export function AgendaDay(props: AgendaDayProps) {
 function MilestoneRow({ title }: { title: string }) {
   return (
     <Card style={styles.anniversary}>
-      <View style={[styles.ribbon, { backgroundColor: colors.primary }]} />
-      <View style={styles.anniversaryBody}>
-        <View style={styles.anniversaryIcon}>
-          <Icon name="favorite_fill" size={16} color={colors.primary} />
-        </View>
-        <View style={styles.text}>
-          <Txt variant="titleMd" color={colors.onPrimaryTint}>
-            {title}
-          </Txt>
-          <Txt variant="bodySm" color={colors.onPrimaryTint}>
-            함께한 기념일
-          </Txt>
-        </View>
-      </View>
+      <AnniversaryHeader title={title} caption="함께한 기념일" />
     </Card>
+  )
+}
+
+function AnniversaryHeader({
+  title,
+  caption,
+  children,
+}: {
+  title: string
+  caption: string
+  children?: ReactNode
+}) {
+  return (
+    <View style={styles.anniversaryHeader}>
+      <View style={[styles.ribbon, { backgroundColor: colors.primary }]} />
+      <View style={styles.anniversaryIcon}>
+        <Icon name="favorite_fill" size={16} color={colors.primary} />
+      </View>
+      <View style={styles.text}>
+        <Txt variant="titleMd" color={colors.onPrimaryTint}>
+          {title}
+        </Txt>
+        <Txt variant="bodySm" color={colors.onPrimaryTint}>
+          {caption}
+        </Txt>
+      </View>
+      {children}
+    </View>
   )
 }
 
@@ -149,19 +164,10 @@ function AnniversaryRow({
   const [isOpen, setIsOpen] = useState(false)
   return (
     <Card style={styles.anniversary}>
-      <View style={styles.anniversaryHeader}>
-        <View style={[styles.ribbon, { backgroundColor: colors.primary }]} />
-        <View style={styles.anniversaryIcon}>
-          <Icon name="favorite_fill" size={16} color={colors.primary} />
-        </View>
-        <View style={styles.text}>
-          <Txt variant="titleMd" color={colors.onPrimaryTint}>
-            {anniversary.title}
-          </Txt>
-          <Txt variant="bodySm" color={colors.onPrimaryTint}>
-            {anniversary.isRecurring ? '기념일 · 매년' : '기념일'}
-          </Txt>
-        </View>
+      <AnniversaryHeader
+        title={anniversary.title}
+        caption={anniversary.isRecurring ? '기념일 · 매년' : '기념일'}
+      >
         <IconButton
           icon={isOpen ? 'close' : 'more_horiz'}
           label={isOpen ? `${anniversary.title} 더보기 닫기` : `${anniversary.title} 더보기`}
@@ -169,7 +175,7 @@ function AnniversaryRow({
           color={colors.onPrimaryTint}
           onPress={() => setIsOpen(!isOpen)}
         />
-      </View>
+      </AnniversaryHeader>
       {isOpen && <DeleteButton label="기념일 삭제" onDelete={onDelete} />}
     </Card>
   )
@@ -189,13 +195,7 @@ const styles = StyleSheet.create({
   },
   detail: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   more: { alignSelf: 'center' },
-  anniversary: {
-    padding: space.lg,
-    backgroundColor: colors.primaryTint,
-    flexDirection: 'row',
-    gap: space.md,
-  },
-  anniversaryBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  anniversary: { padding: space.lg, backgroundColor: colors.primaryTint },
   anniversaryIcon: {
     width: 34,
     height: 34,
@@ -204,5 +204,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.full,
   },
-  anniversaryHeader: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  anniversaryHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 })

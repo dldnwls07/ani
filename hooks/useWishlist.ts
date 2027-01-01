@@ -30,7 +30,7 @@ export function useWishlist() {
     void wishlistUseCase.getWishlist(coupleId).then(({ data, error: loadError }) => {
       if (!active) return
       if (loadError) {
-        setError(`위시리스트를 불러오지 못했습니다: ${loadError}`)
+        setError(`저장한 장소를 불러오지 못했습니다: ${loadError}`)
         return
       }
       setIsLoaded(true)
@@ -76,7 +76,7 @@ export function useWishlist() {
         category,
       })
       if (saveError || !data) {
-        setFormError(`위시 등록에 실패했습니다: ${saveError ?? '알 수 없는 오류'}`)
+        setFormError(`장소를 저장하지 못했습니다: ${saveError ?? '알 수 없는 오류'}`)
         return
       }
       // The live update may have added it already.
@@ -84,9 +84,9 @@ export function useWishlist() {
       setTitle('')
       setUrl('')
       setIsFormOpen(false)
-      showToast('위시를 저장했어요')
+      showToast('장소를 저장했어요')
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : '위시 등록 중 오류가 발생했습니다.')
+      setFormError(err instanceof Error ? err.message : '장소를 저장하는 중 오류가 발생했습니다.')
     } finally {
       setSaving(false)
     }

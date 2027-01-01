@@ -87,7 +87,7 @@ export default function CalendarScreen() {
       >
         <Notice message={error} onRetry={retry} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
-        <Segmented label="달력 보기" options={VIEWS} value={view} onChange={calendar.setView} />
+        <Segmented label="캘린더 보기" options={VIEWS} value={view} onChange={calendar.setView} />
         {view !== 'agenda' && (
           <Card style={styles.grid}>
             <MonthGrid

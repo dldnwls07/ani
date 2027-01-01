@@ -1,12 +1,13 @@
 import { useRef } from 'react'
 import { ActivityIndicator, ScrollView, ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native'
 import { MAX_CHAT_MESSAGE_LENGTH, useAssistantChat } from '@/hooks/useAssistantChat'
+import { ChipRow } from '../ui/ChipRow'
 import { Chip, IconButton, Txt } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
-import { colors, radius, space, typography } from '../ui/theme'
+import { colors, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
 
 const WELCOME_MESSAGE =
-  '안녕하세요. 두 분의 일정과 데이트를 돕는 우리사이 비서예요. 무엇이든 물어보세요.'
+  '안녕하세요. 두 분의 일정과 데이트를 돕는 우리사이 AI예요. 무엇이든 물어보세요.'
 
 // /api/chat sees only the message text, so these must be answerable without calendar data.
 const QUICK_PROMPTS = [
@@ -24,7 +25,7 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="우리사이 비서"
+      title="우리사이 AI"
       subtitle="일정과 데이트를 돕는 대화"
       heightRatio={0.88}
     >
@@ -36,14 +37,7 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
         contentContainerStyle={styles.content}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          style={styles.prompts}
-          contentContainerStyle={styles.promptsContent}
-        >
+        <ChipRow keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {QUICK_PROMPTS.map((prompt) => (
             <Chip
               key={prompt}
@@ -55,7 +49,7 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
               style={styles.prompt}
             />
           ))}
-        </ScrollView>
+        </ChipRow>
 
         <View style={styles.messages}>
           {messages.map((message) =>
@@ -66,7 +60,7 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
             ) : (
               <View key={message.id} style={[styles.assistant, message.isError && styles.error]}>
                 <Txt variant="labelSm" color={colors.inkSoft}>
-                  우리사이 비서
+                  우리사이 AI
                 </Txt>
                 <Txt
                   accessibilityLiveRegion="polite"
@@ -92,7 +86,7 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
         <TextInput
           accessibilityLabel="질문 입력"
           placeholder="무엇이든 물어보세요"
-          placeholderTextColor={colors.outline}
+          placeholderTextColor={colors.inkMuted}
           selectionColor={colors.primary}
           maxLength={MAX_CHAT_MESSAGE_LENGTH}
           returnKeyType="send"
@@ -122,8 +116,6 @@ const bubble = { borderRadius: radius.lg, paddingHorizontal: space.lg } as const
 const styles = StyleSheet.create({
   body: { flex: 1 },
   content: { gap: space.lg, padding: space.xl, paddingTop: space.lg },
-  prompts: { marginHorizontal: -space.xl, flexGrow: 0 },
-  promptsContent: { gap: space.sm, paddingHorizontal: space.xl },
   prompt: { paddingHorizontal: space.md, paddingVertical: space.xs },
   messages: { gap: space.md },
   mine: {
@@ -159,7 +151,7 @@ const styles = StyleSheet.create({
     ...typography.bodyMd,
     lineHeight: undefined,
     flex: 1,
-    minHeight: 40,
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     color: colors.ink,

@@ -9,7 +9,7 @@ export function WishSheet({ form }: { form: ReturnType<typeof useWishlist>['form
   const paddingBottom = useSheetBottomPadding()
 
   return (
-    <Sheet visible={form.isOpen} onClose={form.close} title="위시 추가">
+    <Sheet visible={form.isOpen} onClose={form.close} title="장소 저장">
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -50,7 +50,7 @@ export function WishSheet({ form }: { form: ReturnType<typeof useWishlist>['form
           onChangeText={form.setUrl}
         />
         <Button
-          label="위시 저장"
+          label="저장하기"
           loading={form.saving}
           disabled={!form.title.trim()}
           onPress={() => void form.save()}
