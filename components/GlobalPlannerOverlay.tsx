@@ -7,7 +7,7 @@ import { Sparkles, Bot, ArrowRight, X } from 'lucide-react'
 export function GlobalPlannerOverlay() {
   const { isGenerating, result, isModalOpen, openResultModal, clear } = useDatePlannerStore()
 
-  // 모달이 열려있으면 오버레이를 숨김
+  // Hide floating overlay while the result modal is open
   if (isModalOpen) return null
 
   return (

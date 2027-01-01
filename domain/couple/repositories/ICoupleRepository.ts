@@ -1,5 +1,5 @@
 // ============================================================
-// ICoupleRepository - Couple 도메인 리포지토리 인터페이스
+// ICoupleRepository - Couple domain repository interface
 // ============================================================
 import { Couple } from '@/domain/couple/entities/Couple'
 import { UUID, Result } from '@/domain/shared/types'

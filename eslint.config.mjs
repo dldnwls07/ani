@@ -87,6 +87,11 @@ const eslintConfig = [
               group: ['@/app/*', '@/components/*', 'next', 'next/*', 'react-native', 'expo*'],
               message: 'Hooks are shared by the web and mobile apps and must stay platform-neutral.',
             },
+            {
+              group: ['@/infrastructure/supabase/*', '@supabase/*'],
+              message:
+                'Hooks must not access Supabase directly; use application use cases or domain ports.',
+            },
           ],
         },
       ],
@@ -111,6 +116,34 @@ const eslintConfig = [
                 '@google/genai',
               ],
               message: 'The mobile app calls server-only code over HTTP and never bundles it.',
+            },
+            {
+              group: ['@/infrastructure/supabase/*', '@supabase/*'],
+              message:
+                'Mobile code must not access Supabase directly; use application use cases or domain ports.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'app/**/*.ts',
+      'app/**/*.tsx',
+      'components/**/*.ts',
+      'components/**/*.tsx',
+      'hooks/useSessionSync.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/infrastructure/supabase/*', '@supabase/*'],
+              message:
+                'UI and web hooks must not access Supabase directly; use application use cases or domain ports.',
             },
           ],
         },

@@ -3,6 +3,7 @@
 // ============================================================
 import {
   AuthSession,
+  AuthStateChangeEvent,
   IAuthRepository,
   OAuthRedirectResult,
   ProviderIdToken,
@@ -40,5 +41,13 @@ export class AuthUseCase {
 
   async getSession(): Promise<Result<AuthSession>> {
     return this.authRepository.getSession()
+  }
+
+  onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void {
+    return this.authRepository.onAuthStateChange(listener)
+  }
+
+  setAutoRefresh(enabled: boolean): void {
+    this.authRepository.setAutoRefresh(enabled)
   }
 }

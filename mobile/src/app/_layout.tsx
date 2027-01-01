@@ -13,7 +13,7 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useScheduleRevision } from '@/hooks/useScheduleRevision'
 import { useSessionHydration } from '@/hooks/useSessionHydration'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
+import { authUseCase } from '@/infrastructure/di/usecases'
 import { colors } from '../ui/theme'
 
 void SplashScreen.preventAutoHideAsync()
@@ -23,10 +23,10 @@ function useForegroundRefresh() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void supabaseBrowser.auth.startAutoRefresh()
+        authUseCase.setAutoRefresh(true)
         useScheduleRevision.getState().bump()
       } else {
-        void supabaseBrowser.auth.stopAutoRefresh()
+        authUseCase.setAutoRefresh(false)
       }
     })
     return () => subscription.remove()

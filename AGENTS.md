@@ -19,8 +19,8 @@
 
 지켜야 할 방향: `app·components·mobile·hooks → application → domain ← infrastructure`.
 
-현재 어긋난 곳(따라 하지 말 것):
-- `app/calendar`와 `hooks/useRealtimeSync.ts`, `hooks/useSessionSync.ts`가 Realtime/Auth 구독을 위해 `supabaseBrowser`를 직접 씁니다.
+경계 강제:
+- `app/`, `components/`, `hooks/`, `mobile/`에서 `@/infrastructure/supabase/*`나 `@supabase/*`를 직접 import하지 않습니다(`eslint.config.mjs`로 차단). 인증 상태 구독·자동 갱신은 `AuthUseCase`, 실시간 구독은 `domain/shared/ports/IRealtimeClient.ts`(`infrastructure/di/usecases.ts` 주입)를 통합니다.
 
 모바일과 함께 쓰는 코드:
 - 화면 로직은 `hooks/`에 두고 웹과 모바일이 같이 씁니다. `hooks/`에서는 `next`, `react-native`를 import하지 않습니다(웹 전용 `useSessionSync.ts`만 예외).

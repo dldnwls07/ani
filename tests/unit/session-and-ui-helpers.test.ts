@@ -60,6 +60,8 @@ describe('SessionBootstrapUseCase', () => {
     signInWithIdToken: vi.fn(),
     exchangeCodeForSession: vi.fn().mockResolvedValue({ data: null, error: null }),
     getSession: vi.fn().mockResolvedValue({ data: null, error: null }),
+    onAuthStateChange: vi.fn(() => () => {}),
+    setAutoRefresh: vi.fn(),
   })
 
   const baseUserRepo = (): IUserRepository => ({

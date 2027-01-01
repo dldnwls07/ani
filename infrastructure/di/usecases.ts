@@ -9,7 +9,9 @@ import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase
 import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
 import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
+import { IRealtimeClient } from '@/domain/shared/ports/IRealtimeClient'
 import { ApiClient } from '@/infrastructure/http/ApiClient'
+import { SupabaseRealtimeClient } from '@/infrastructure/supabase/SupabaseRealtimeClient'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
 import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
@@ -40,3 +42,4 @@ export const datePlannerUseCase = new DatePlannerUseCase(
   wishlistRepository,
   apiClient
 )
+export const realtimeClient: IRealtimeClient = new SupabaseRealtimeClient()

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
+import { authUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { clearSessionStores, refreshSessionStores } from './useSessionActions'
 
@@ -35,9 +35,9 @@ export function useSessionHydration({ isPaused = false }: { isPaused?: boolean }
   }, [isInitialized, isPaused, syncSession])
 
   useEffect(() => {
-    let subscription: { unsubscribe: () => void } | null = null
+    let unsubscribe: (() => void) | null = null
     try {
-      const { data } = supabaseBrowser.auth.onAuthStateChange((event) => {
+      unsubscribe = authUseCase.onAuthStateChange((event) => {
         if (event === 'SIGNED_OUT') {
           syncSeqRef.current += 1
           clearSessionStores()
@@ -49,14 +49,13 @@ export function useSessionHydration({ isPaused = false }: { isPaused?: boolean }
           void syncSession()
         }
       })
-      subscription = data.subscription
     } catch {
       // Allow graceful rendering when env vars are absent during build/test
     }
 
     return () => {
       syncSeqRef.current += 1
-      subscription?.unsubscribe()
+      unsubscribe?.()
     }
   }, [setInitialized, syncSession])
 }

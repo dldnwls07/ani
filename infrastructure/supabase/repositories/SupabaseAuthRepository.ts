@@ -3,6 +3,7 @@ import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { User } from '@/domain/user/entities/User'
 import {
   AuthSession,
+  AuthStateChangeEvent,
   IAuthRepository,
   OAuthRedirectResult,
   ProviderIdToken,
@@ -145,6 +146,32 @@ export class SupabaseAuthRepository implements IAuthRepository {
         },
       },
       error: null,
+    }
+  }
+
+  onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void {
+    const { data } = supabaseBrowser.auth.onAuthStateChange((event) => {
+      if (
+        event === 'SIGNED_IN' ||
+        event === 'SIGNED_OUT' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED'
+      ) {
+        listener(event)
+      } else {
+        listener('OTHER')
+      }
+    })
+    return () => {
+      data.subscription.unsubscribe()
+    }
+  }
+
+  setAutoRefresh(enabled: boolean): void {
+    if (enabled) {
+      void supabaseBrowser.auth.startAutoRefresh()
+    } else {
+      void supabaseBrowser.auth.stopAutoRefresh()
     }
   }
 }

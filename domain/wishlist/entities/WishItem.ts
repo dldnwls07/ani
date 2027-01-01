@@ -1,5 +1,5 @@
 // ============================================================
-// Wishlist 도메인 엔티티
+// Wishlist domain entity
 // ============================================================
 import { BaseEntity, UUID } from '@/domain/shared/types'
 

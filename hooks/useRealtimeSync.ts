@@ -1,17 +1,10 @@
 import { useEffect } from 'react'
+import { realtimeClient } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
-import { supabaseBrowser } from '@/infrastructure/supabase/client'
-
-interface ProfileRealtimeRow {
-  status_message?: string | null
-  status_updated_at?: string | null
-  nickname?: string | null
-  avatar_url?: string | null
-}
 
 /**
- * Subscribes to partner profile status updates via Supabase Realtime.
+ * Subscribes to partner profile status updates via realtime port.
  */
 export function useRealtimeSync() {
   const userId = useAuthStore((s) => s.user?.id)
@@ -22,47 +15,28 @@ export function useRealtimeSync() {
   useEffect(() => {
     if (!userId || !coupleId || !partnerId) return
 
-    const channel = supabaseBrowser.channel(`couple-realtime-${coupleId}`)
-
-    channel.on(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'profiles',
-        filter: `id=eq.${partnerId}`,
-      },
-      (payload: { new?: ProfileRealtimeRow }) => {
-        const updated = payload.new
-        const currentPartner = useCoupleStore.getState().partner
-        if (updated && currentPartner) {
-          setPartner({
-            ...currentPartner,
-            statusMessage:
-              updated.status_message !== undefined
-                ? updated.status_message ?? '온라인'
-                : currentPartner.statusMessage,
-            statusUpdatedAt:
-              updated.status_updated_at !== undefined
-                ? updated.status_updated_at ?? currentPartner.statusUpdatedAt
-                : currentPartner.statusUpdatedAt,
-            nickname:
-              updated.nickname !== undefined
-                ? updated.nickname ?? currentPartner.nickname
-                : currentPartner.nickname,
-            avatarUrl:
-              'avatar_url' in updated
-                ? updated.avatar_url ?? undefined
-                : currentPartner.avatarUrl,
-          })
-        }
-      }
-    )
-
-    channel.subscribe()
-
-    return () => {
-      supabaseBrowser.removeChannel(channel)
-    }
+    return realtimeClient.subscribeToPartnerProfile(coupleId, partnerId, (updated) => {
+      const currentPartner = useCoupleStore.getState().partner
+      if (!currentPartner) return
+      setPartner({
+        ...currentPartner,
+        statusMessage:
+          updated.statusMessage !== undefined
+            ? updated.statusMessage ?? '온라인'
+            : currentPartner.statusMessage,
+        statusUpdatedAt:
+          updated.statusUpdatedAt !== undefined
+            ? updated.statusUpdatedAt ?? currentPartner.statusUpdatedAt
+            : currentPartner.statusUpdatedAt,
+        nickname:
+          updated.nickname !== undefined
+            ? updated.nickname ?? currentPartner.nickname
+            : currentPartner.nickname,
+        avatarUrl:
+          'avatarUrl' in updated
+            ? updated.avatarUrl ?? undefined
+            : currentPartner.avatarUrl,
+      })
+    })
   }, [userId, coupleId, partnerId, setPartner])
 }
