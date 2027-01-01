@@ -2,7 +2,7 @@
 
 커플 연결(초대 코드), 공유 캘린더, 위시리스트, AI 채팅, AI 데이트 코스 추천을 목표로 하는 앱입니다. Next.js 웹앱(API 서버)과 Expo 모바일 앱(`mobile/`)이 한 저장소에 있습니다.
 
-**작업 대상은 모바일 앱입니다(2027-01-02 결정).** 기능, 디자인, 문서는 `mobile/`을 기준으로 합니다. 웹 화면(`app/`의 페이지, `components/`)은 요청이 있을 때만 고치거나 추가합니다. `app/api/`는 앱이 쓰는 서버이므로 계속 관리합니다.
+**작업 대상은 모바일 앱입니다(2027-01-01 결정).** 기능, 디자인, 문서는 `mobile/`을 기준으로 합니다. 웹 화면(`app/`의 페이지, `components/`)은 요청이 있을 때만 고치거나 추가합니다. `app/api/`는 앱이 쓰는 서버이므로 계속 관리합니다.
 
 스택: Next.js 16 App Router, React 18, TypeScript(strict), Tailwind 3, zustand, Supabase(Auth·Postgres·RLS·Realtime·Edge Function), `@google/genai`(`gemini-3.8-flash`), 네이버·카카오 장소 검색. 모바일은 Expo SDK 58, React Native, Expo Router(의존성은 `mobile/package.json`에 따로 둠).
 
