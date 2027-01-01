@@ -13,6 +13,7 @@
 | `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(조립 루트), `mock/`(단위 테스트용) |
 | `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{chat,date-planner}`), zustand 스토어 |
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
+| `assets/social/` | 웹·모바일 공용 로그인 제공사 로고(공식 파일). 다시 그리거나 색을 바꾸지 않음 |
 | `supabase/` | `schema.sql`(테이블·RLS·`match_couple`), Deno Edge Function (`tsc` 검사 제외) |
 | `tests/` | Vitest 기반 자동 테스트 |
 

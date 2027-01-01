@@ -1,19 +1,34 @@
 import { useState } from 'react'
+import { ProviderIdToken, SocialProvider } from '@/domain/user/repositories/IAuthRepository'
 import { authUseCase } from '@/infrastructure/di/usecases'
 import { refreshSessionStores } from './useSessionActions'
 
 export type AuthMode = 'login' | 'signup'
 
+/** Query parameters the OAuth provider page returned with. */
+export type OAuthReturnParams = Record<string, string | string[] | undefined>
+
+/** Reads the auth code. Null means the person backed out on the provider page. */
+export function readOAuthCode(params: OAuthReturnParams): string | null {
+  if (typeof params.code === 'string') return params.code
+  // Supabase adds an error_code when it refuses the sign-in itself (blocked account, sign-up off).
+  const cancelled = params.error === 'access_denied' || params.error === 'user_cancelled_authorize'
+  if (cancelled && !params.error_code) return null
+  throw new Error('로그인하지 못했습니다. 다시 시도하거나 다른 방법으로 로그인해 주세요.')
+}
+
 interface AuthFormOptions {
   onAuthenticated: (hasCouple: boolean) => void
   /**
-   * Native clients open the provider page themselves and return the auth code (null = cancelled).
-   * Web leaves this out because the browser navigates away.
+   * Native clients open the provider page themselves and hand back what it returned
+   * (null = closed). Web leaves this out because the browser navigates away.
    */
-  openOAuthPage?: (url: string) => Promise<string | null>
+  openOAuthPage?: (url: string) => Promise<OAuthReturnParams | null>
+  /** Providers with a system dialog on this device. They skip the web page (null = cancelled). */
+  idTokenSources?: Partial<Record<SocialProvider, () => Promise<ProviderIdToken | null>>>
 }
 
-export function useAuthForm({ onAuthenticated, openOAuthPage }: AuthFormOptions) {
+export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: AuthFormOptions) {
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -85,16 +100,30 @@ export function useAuthForm({ onAuthenticated, openOAuthPage }: AuthFormOptions)
       await enterApp()
     })
 
-  const signInWithGoogle = () =>
+  const signInWithProvider = (provider: SocialProvider) =>
     run(async () => {
-      const { data, error: oauthError } = await authUseCase.signInWithGoogle()
+      const requestIdToken = idTokenSources?.[provider]
+      if (requestIdToken) {
+        const credential = await requestIdToken()
+        if (!credential) return
+        const { error: tokenError } = await authUseCase.signInWithIdToken(credential)
+        if (tokenError) {
+          setError(tokenError)
+          return
+        }
+        await enterApp()
+        return
+      }
+
+      const { data, error: oauthError } = await authUseCase.signInWithProvider(provider)
       if (oauthError) {
         setError(oauthError)
         return
       }
       if (!openOAuthPage || !data?.url) return
 
-      const code = await openOAuthPage(data.url)
+      const returned = await openOAuthPage(data.url)
+      const code = returned && readOAuthCode(returned)
       if (!code) return
       const { error: exchangeError } = await authUseCase.exchangeCodeForSession(code)
       if (exchangeError) {
@@ -117,6 +146,6 @@ export function useAuthForm({ onAuthenticated, openOAuthPage }: AuthFormOptions)
     error,
     notice,
     submit,
-    signInWithGoogle,
+    signInWithProvider,
   }
 }

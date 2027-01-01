@@ -54,7 +54,6 @@ interface ButtonProps {
   /** Compact header actions such as "추가". */
   small?: boolean
   icon?: IconName
-  leading?: ReactNode
   loading?: boolean
   disabled?: boolean
   style?: StyleProp<ViewStyle>
@@ -66,7 +65,6 @@ export function Button({
   kind = 'primary',
   small,
   icon,
-  leading,
   loading,
   disabled,
   style,
@@ -93,7 +91,6 @@ export function Button({
         <ActivityIndicator size="small" color={palette.text} />
       ) : (
         <>
-          {leading}
           {icon && <Icon name={icon} size={14} color={palette.text} />}
           <Txt variant={small ? 'labelSm' : 'labelLg'} color={palette.text}>
             {label}

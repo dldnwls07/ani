@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native'
 import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
-import { AuthMode, useAuthForm } from '@/hooks/useAuthForm'
+import { AuthMode, OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { EntryScreen } from '../features/EntryScreen'
-import { GoogleMark } from '../ui/GoogleMark'
+import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
 import { Button, Field, Notice, Segmented, Txt } from '../ui/primitives'
 import { colors, space } from '../ui/theme'
 
@@ -14,13 +14,9 @@ const MODES: { value: AuthMode; label: string }[] = [
 ]
 const MIN_PASSWORD_LENGTH = 6
 
-async function openOAuthPage(url: string): Promise<string | null> {
+async function openOAuthPage(url: string): Promise<OAuthReturnParams | null> {
   const result = await WebBrowser.openAuthSessionAsync(url, getRuntimeConfig().oauthRedirectUrl)
-  if (result.type !== 'success') return null
-
-  const { code, error_description: description, error } = Linking.parse(result.url).queryParams ?? {}
-  if (typeof code === 'string') return code
-  throw new Error(String(description ?? error ?? '로그인 응답을 확인하지 못했습니다.'))
+  return result.type === 'success' ? (Linking.parse(result.url).queryParams ?? {}) : null
 }
 
 export default function LoginScreen() {
@@ -28,6 +24,7 @@ export default function LoginScreen() {
     // The root layout switches screens as soon as the session stores are filled.
     onAuthenticated: () => {},
     openOAuthPage,
+    idTokenSources,
   })
   const isSignup = form.mode === 'signup'
   const canSubmit =
@@ -89,12 +86,9 @@ export default function LoginScreen() {
           </Txt>
           <View style={styles.line} />
         </View>
-        <Button
-          kind="outline"
-          label="Google로 계속하기"
-          leading={<GoogleMark />}
+        <SocialSignInButtons
           disabled={form.loading}
-          onPress={() => void form.signInWithGoogle()}
+          onPress={(provider) => void form.signInWithProvider(provider)}
         />
       </View>
     </EntryScreen>

@@ -10,7 +10,9 @@
     "backgroundColor": "#FAF8F5",
     "ios": {
       "bundleIdentifier": "com.dldnwls07.couplecalendar",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "infoPlist": { "CFBundleDevelopmentRegion": "ko" }
     },
     "android": {
       "package": "com.dldnwls07.couplecalendar",
@@ -27,6 +29,7 @@
     "plugins": [
       "expo-router",
       "expo-web-browser",
+      "expo-apple-authentication",
       "expo-font",
       "expo-secure-store",
       ["expo-splash-screen", { "backgroundColor": "#FAF8F5" }]

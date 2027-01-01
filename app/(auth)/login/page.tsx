@@ -1,8 +1,10 @@
 'use client'
 
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
+import googleLogo from '@/assets/social/google.png'
 import { AuthMode, useAuthForm } from '@/hooks/useAuthForm'
 
 export default function AuthPage() {
@@ -20,7 +22,7 @@ export default function AuthPage() {
     error,
     notice,
     submit,
-    signInWithGoogle,
+    signInWithProvider,
   } = useAuthForm({
     onAuthenticated: (hasCouple) => router.replace(hasCouple ? '/dashboard' : '/onboarding'),
   })
@@ -169,14 +171,10 @@ export default function AuthPage() {
             id="google-login-btn"
             type="button"
             disabled={loading}
-            onClick={() => void signInWithGoogle()}
+            onClick={() => void signInWithProvider('google')}
             className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
           >
-            <img
-              src="https://www.gstatic.com/firebase/anonymous-scan/google.svg"
-              alt="Google"
-              className="w-5 h-5"
-            />
+            <Image src={googleLogo} alt="" className="w-5 h-5" />
             <span>Google로 계속하기</span>
           </button>
         </div>

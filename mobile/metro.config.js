@@ -2,7 +2,7 @@ const path = require('node:path')
 const { getDefaultConfig } = require('expo/metro-config')
 
 const repoRoot = path.resolve(__dirname, '..')
-const SHARED_FOLDERS = ['domain', 'application', 'hooks', 'infrastructure']
+const SHARED_FOLDERS = ['domain', 'application', 'hooks', 'infrastructure', 'assets']
 const sharedRoots = SHARED_FOLDERS.map((folder) => path.join(repoRoot, folder))
 
 const config = getDefaultConfig(__dirname)

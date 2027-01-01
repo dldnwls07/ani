@@ -56,7 +56,8 @@ describe('SessionBootstrapUseCase', () => {
     signIn: vi.fn(),
     signUp: vi.fn(),
     signOut: vi.fn(),
-    signInWithGoogle: vi.fn(),
+    signInWithProvider: vi.fn(),
+    signInWithIdToken: vi.fn(),
     exchangeCodeForSession: vi.fn().mockResolvedValue({ data: null, error: null }),
     getSession: vi.fn().mockResolvedValue({ data: null, error: null }),
   })
