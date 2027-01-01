@@ -71,13 +71,13 @@ export function useSignOut() {
 export function useMyStatus() {
   const user = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
-  const [updating, setUpdating] = useState(false)
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const updateStatus = useCallback(
     async (message: string) => {
       if (!user) return
-      setUpdating(true)
+      setPendingStatus(message)
       setError(null)
       try {
         const { error: updateError } = await sessionBootstrapUseCase.updateStatus(user.id, message)
@@ -89,11 +89,11 @@ export function useMyStatus() {
       } catch (err) {
         setError(err instanceof Error ? err.message : '상태 변경 중 오류가 발생했습니다.')
       } finally {
-        setUpdating(false)
+        setPendingStatus(null)
       }
     },
     [setUser, user]
   )
 
-  return { status: user?.statusMessage, updating, error, updateStatus }
+  return { status: user?.statusMessage, pendingStatus, error, updateStatus }
 }

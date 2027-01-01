@@ -15,7 +15,7 @@ import { AgendaDay } from '../../features/AgendaDay'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
 import { Icon } from '../../ui/Icon'
-import { Button, Card, Notice, Segmented, Txt } from '../../ui/primitives'
+import { Button, Card, LoadingRow, Notice, Segmented, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
 import { colors, ownerColors, radius, space } from '../../ui/theme'
 
@@ -32,7 +32,7 @@ export default function CalendarScreen() {
   const openPlannerModal = useDatePlannerStore((s) => s.openModal)
   const calendar = useCalendar()
   const { selectedDate, view, calendarDays } = calendar
-  const { schedules, error, isLoaded, clearError } = useSchedules(calendar.visibleRange)
+  const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
 
@@ -85,7 +85,7 @@ export default function CalendarScreen() {
           </>
         }
       >
-        <Notice message={error} onDismiss={clearError} />
+        <Notice message={error} onRetry={retry} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
         <Segmented label="달력 보기" options={VIEWS} value={view} onChange={calendar.setView} />
         {view !== 'agenda' && (
@@ -135,6 +135,7 @@ export default function CalendarScreen() {
             />
           </View>
         ))}
+        {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
         {isLoaded && !error && isEmpty && (
           <View style={styles.emptyCard}>
             <View style={styles.emptyIcon}>

@@ -504,7 +504,7 @@ export async function runDatePlannerHarness(input: {
 
   if (!passedEvaluation) {
     throw new PlannerError(
-      `추천 코스가 품질 기준을 통과하지 못했습니다 (점수: ${Math.max(0, bestScore)}점). 다시 시도해 주세요.`,
+      '추천 코스가 품질 기준을 통과하지 못했습니다. 다시 시도해 주세요.',
       422
     )
   }

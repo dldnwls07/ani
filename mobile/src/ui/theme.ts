@@ -153,7 +153,10 @@ export const motion = {
   fast: 140,
   normal: 220,
   sheetEasing: [0.2, 0, 0, 1] as const,
-  iosPressOpacity: 0.72,
+  /** A press has to show on white and cream surfaces too, so it both fades and shrinks. */
+  pressOpacity: 0.6,
+  pressScale: 0.97,
+  disabledOpacity: 0.45,
 } as const
 
 export const fonts = {

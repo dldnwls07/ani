@@ -33,7 +33,8 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [nickname, setNickname] = useState('')
-  const [loading, setLoading] = useState(false)
+  /** The button that was pressed, so only that one shows progress. */
+  const [pending, setPending] = useState<'email' | SocialProvider | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -53,8 +54,8 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
     onAuthenticated(session.hasCouple)
   }
 
-  const run = async (action: () => Promise<void>) => {
-    setLoading(true)
+  const run = async (source: 'email' | SocialProvider, action: () => Promise<void>) => {
+    setPending(source)
     setError(null)
     setNotice(null)
     try {
@@ -62,12 +63,12 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
     } catch (err) {
       setError(err instanceof Error ? err.message : '요청 처리 중 오류가 발생했습니다.')
     } finally {
-      setLoading(false)
+      setPending(null)
     }
   }
 
   const submit = () =>
-    run(async () => {
+    run('email', async () => {
       if (mode === 'login') {
         const { error: signInError } = await authUseCase.signIn(email, password)
         if (signInError) {
@@ -99,7 +100,7 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
     })
 
   const signInWithProvider = (provider: SocialProvider) =>
-    run(async () => {
+    run(provider, async () => {
       const requestIdToken = idTokenSources?.[provider]
       if (requestIdToken) {
         const credential = await requestIdToken()
@@ -140,7 +141,8 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
     setPassword,
     nickname,
     setNickname,
-    loading,
+    loading: pending !== null,
+    pending,
     error,
     notice,
     submit,

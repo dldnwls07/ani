@@ -15,6 +15,7 @@ import { useScheduleRevision } from '@/hooks/useScheduleRevision'
 import { useSessionHydration } from '@/hooks/useSessionHydration'
 import { authUseCase } from '@/infrastructure/di/usecases'
 import { colors } from '../ui/theme'
+import { Toast } from '../ui/Toast'
 
 void SplashScreen.preventAutoHideAsync()
 
@@ -77,6 +78,7 @@ export default function RootLayout() {
           <Stack.Screen name="login" />
         </Stack.Protected>
       </Stack>
+      <Toast />
     </SafeAreaProvider>
   )
 }

@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton, Txt } from '../ui/primitives'
 import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 const LEGEND_OWNERS = ['ME', 'PARTNER', 'BOTH'] as const
@@ -172,12 +173,12 @@ function DayCell({
 
   return (
     <View style={styles.cell}>
-      <Pressable
+      <Touchable
         accessibilityRole="button"
         accessibilityLabel={label.filter(Boolean).join(', ')}
         accessibilityState={{ selected }}
         onPress={onPress}
-        style={({ pressed }) => [styles.dayPressable, pressed && styles.pressed]}
+        style={styles.dayPressable}
       >
         <View
           style={[
@@ -203,7 +204,7 @@ function DayCell({
             <View key={dotColor} style={[styles.dot, { backgroundColor: dotColor }]} />
           ))}
         </View>
-      </Pressable>
+      </Touchable>
     </View>
   )
 }
@@ -242,7 +243,6 @@ const styles = StyleSheet.create({
   today: { borderWidth: borders.ring, borderColor: colors.primary },
   anniversary: { backgroundColor: colors.primaryTint },
   selected: { backgroundColor: colors.primary },
-  pressed: { opacity: 0.72 },
   indicators: {
     height: 10,
     flexDirection: 'row',

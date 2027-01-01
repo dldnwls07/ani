@@ -117,14 +117,15 @@ function ScheduleFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
       <View style={styles.actions}>
         <Button
           label="일정 저장"
-          loading={form.saving}
-          disabled={!form.title.trim()}
+          loading={form.pending === 'save'}
+          disabled={!form.title.trim() || form.pending !== null}
           onPress={() => void form.save()}
         />
         {form.canDelete && (
           <DeleteButton
             key={form.scope}
             label={form.canChooseScope ? DELETE_LABELS[form.scope] : '일정 삭제'}
+            disabled={form.pending === 'save'}
             onDelete={form.remove}
           />
         )}

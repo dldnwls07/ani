@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 import { Button, Field, IconButton, Txt } from './primitives'
 import { Sheet, useSheetBottomPadding } from './Sheet'
 import { colors, radius, space } from './theme'
+import { Touchable } from './Touchable'
 
 interface DatePickerFieldProps {
   label: string
@@ -89,12 +90,12 @@ export function DatePickerField({
     <View style={styles.field}>
       <Txt variant="labelMd">{label}</Txt>
       <View style={styles.controlRow}>
-        <Pressable
+        <Touchable
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityValue={{ text: displayText || placeholder }}
           onPress={handleOpen}
-          style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+          style={styles.trigger}
         >
           <Icon name="calendar_today" size={16} color={colors.inkSoft} />
           <Txt
@@ -105,7 +106,7 @@ export function DatePickerField({
           >
             {displayText || placeholder}
           </Txt>
-        </Pressable>
+        </Touchable>
         {optional && Boolean(value) && (
           <IconButton
             icon="close"
@@ -189,7 +190,6 @@ const styles = StyleSheet.create({
     marginRight: space.xs,
     borderRadius: radius.full,
   },
-  pressed: { opacity: 0.7 },
   pickerWrap: {
     alignItems: 'center',
     justifyContent: 'center',

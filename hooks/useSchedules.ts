@@ -55,6 +55,10 @@ export function useSchedules({ start, end }: DateRange) {
     schedules,
     error,
     isLoaded: loadedRange === rangeKey,
-    clearError: () => setError(null),
+    retry: () => {
+      setError(null)
+      setLoadedRange(null)
+      setLoadCount((count) => count + 1)
+    },
   }
 }

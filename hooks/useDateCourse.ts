@@ -7,9 +7,10 @@ import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useDatePlannerStore } from './useDatePlannerStore'
 import { useScheduleRevision } from './useScheduleRevision'
+import { showToast } from './useToast'
 
 /** Date choice, generation and "add to calendar" logic of the date course sheet. */
-export function useDateCourse({ onSaved }: { onSaved: () => void }) {
+export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   const user = useAuthStore((s) => s.user)
   const couple = useCoupleStore((s) => s.couple)
   const planner = useDatePlannerStore()
@@ -103,7 +104,8 @@ export function useDateCourse({ onSaved }: { onSaved: () => void }) {
       }
 
       reset()
-      onSaved()
+      showToast('데이트 코스를 캘린더에 담았어요')
+      onSaved?.()
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : '일정 저장 중 오류가 발생했습니다.')
     } finally {
@@ -116,6 +118,7 @@ export function useDateCourse({ onSaved }: { onSaved: () => void }) {
     isGenerating: planner.isGenerating,
     isVerified: planner.isVerified,
     result: planner.result,
+    generateError: planner.error,
     localDate,
     parsedDate,
     setLocalDate: setEditedDate,

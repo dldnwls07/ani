@@ -4,6 +4,7 @@ import { Anniversary } from '@/domain/couple/entities/Anniversary'
 import { doesAnniversaryOccurOn, getMilestones } from '@/domain/couple/utils/anniversary'
 import { anniversaryUseCase } from '@/infrastructure/di/usecases'
 import { useCoupleStore } from './useCoupleStore'
+import { showToast } from './useToast'
 
 /** The couple's milestones and the dates they saved, plus the state of the add form. */
 export function useAnniversaries() {
@@ -59,13 +60,18 @@ export function useAnniversaries() {
     }
     resetForm()
     reload()
+    showToast('기념일을 저장했어요')
     return true
   }
 
   const remove = async (id: string) => {
     const { error: deleteError } = await anniversaryUseCase.deleteAnniversary(id)
-    if (deleteError) setError(`기념일을 삭제하지 못했습니다: ${deleteError}`)
+    if (deleteError) {
+      setError(`기념일을 삭제하지 못했습니다: ${deleteError}`)
+      return
+    }
     reload()
+    showToast('기념일을 삭제했어요')
   }
 
   return {

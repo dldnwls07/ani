@@ -1,7 +1,6 @@
-import { ReactNode } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   StyleProp,
   StyleSheet,
   Text,
@@ -13,7 +12,8 @@ import {
   ViewStyle,
 } from 'react-native'
 import { Icon, IconName } from './Icon'
-import { colors, hitSlopFor, motion, radius, shadows, space, typography } from './theme'
+import { colors, hitSlopFor, radius, shadows, space, typography } from './theme'
+import { Touchable } from './Touchable'
 
 interface TxtProps extends TextProps {
   variant?: keyof typeof typography
@@ -71,20 +71,18 @@ export function Button({
   style,
 }: ButtonProps) {
   const palette = BUTTON_COLORS[kind]
-  const isDisabled = Boolean(disabled || loading)
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
-      disabled={isDisabled}
+      accessibilityLabel={label}
+      disabled={disabled}
+      busy={loading}
       hitSlop={small ? hitSlopFor(48, 34) : undefined}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         small && styles.buttonSmall,
         { backgroundColor: palette.background, borderColor: palette.border },
-        pressed && styles.pressed,
-        isDisabled && styles.disabled,
         style,
       ]}
     >
@@ -98,7 +96,7 @@ export function Button({
           </Txt>
         </>
       )}
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -109,6 +107,7 @@ interface IconButtonProps {
   size?: number
   iconSize?: number
   color?: string
+  disabled?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -119,24 +118,21 @@ export function IconButton({
   size = 32,
   iconSize = 15,
   color = colors.ink,
+  disabled,
   style,
 }: IconButtonProps) {
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={disabled}
       // Keeps the touch target at 48dp/pt while the drawn button stays at the design size.
       hitSlop={hitSlopFor(size)}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.iconButton,
-        { width: size, height: size },
-        style,
-        pressed && styles.pressed,
-      ]}
+      style={[styles.iconButton, { width: size, height: size }, style]}
     >
       <Icon name={icon} size={iconSize} color={color} />
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -154,6 +150,7 @@ interface ChipProps {
   selected?: boolean
   icon?: IconName
   disabled?: boolean
+  loading?: boolean
   textVariant?: 'labelMd' | 'labelSm'
   style?: StyleProp<ViewStyle>
 }
@@ -165,29 +162,37 @@ export function Chip({
   selected,
   icon,
   disabled,
+  loading,
   textVariant = 'labelMd',
   style,
 }: ChipProps) {
   const palette = CHIP_COLORS[kind]
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected }}
       disabled={disabled}
+      busy={loading}
       hitSlop={{ top: 6, bottom: 6 }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.chip,
         { backgroundColor: palette.background, borderColor: palette.border },
         style,
-        pressed && styles.pressed,
       ]}
     >
-      {icon && <Icon name={icon} size={14} color={palette.text} />}
+      {loading ? (
+        // The size of the icon it replaces, so the label does not move.
+        <View style={styles.chipSpinner}>
+          <ActivityIndicator size="small" color={palette.text} style={styles.chipSpinnerMark} />
+        </View>
+      ) : (
+        icon && <Icon name={icon} size={14} color={palette.text} />
+      )}
       <Txt variant={textVariant} color={palette.text}>
         {label}
       </Txt>
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -246,10 +251,12 @@ export function Notice({
   message,
   tone = 'error',
   onDismiss,
+  onRetry,
 }: {
   message: string | null
   tone?: 'error' | 'success'
   onDismiss?: () => void
+  onRetry?: () => void
 }) {
   if (!message) return null
   const isError = tone === 'error'
@@ -267,8 +274,30 @@ export function Notice({
       <Txt variant="bodySm" color={color} style={styles.flex}>
         {message}
       </Txt>
+      {onRetry && <Button small kind="outline" label="다시 시도" onPress={onRetry} />}
       {onDismiss && (
         <IconButton icon="close" label="알림 닫기" size={24} color={color} onPress={onDismiss} />
+      )}
+    </View>
+  )
+}
+
+/** Stays empty at first: most loads finish before a spinner would be worth a flash. */
+export function LoadingRow({ label }: { label: string }) {
+  const [isShown, setIsShown] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setIsShown(true), 300)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <View accessibilityLiveRegion="polite" style={styles.loadingRow}>
+      {isShown && (
+        <>
+          <ActivityIndicator size="small" color={colors.inkSoft} />
+          <Txt variant="bodySm" color={colors.inkSoft}>
+            {label}
+          </Txt>
+        </>
       )}
     </View>
   )
@@ -291,7 +320,7 @@ export function Segmented<T extends string>({
       {options.map((option) => {
         const selected = option.value === value
         return (
-          <Pressable
+          <Touchable
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
@@ -302,7 +331,7 @@ export function Segmented<T extends string>({
             <Txt variant="labelMd" color={selected ? colors.ink : colors.inkSoft}>
               {option.label}
             </Txt>
-          </Pressable>
+          </Touchable>
         )
       })}
     </View>
@@ -319,7 +348,7 @@ export function SwitchRow({
   onToggle: () => void
 }) {
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value }}
@@ -330,7 +359,7 @@ export function SwitchRow({
       <View style={[styles.track, value && styles.trackOn]}>
         <View style={[styles.thumb, value && styles.thumbOn]} />
       </View>
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -367,8 +396,15 @@ const styles = StyleSheet.create({
   thumbOn: { transform: [{ translateX: 20 }] },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
-  pressed: { opacity: motion.iosPressOpacity },
-  disabled: { opacity: 0.45 },
+  loadingRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+  },
+  chipSpinner: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
+  chipSpinnerMark: { transform: [{ scale: 0.7 }] },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,

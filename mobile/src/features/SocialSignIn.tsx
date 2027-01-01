@@ -1,11 +1,11 @@
 import * as AppleAuthentication from 'expo-apple-authentication'
 import * as Crypto from 'expo-crypto'
 import {
+  ActivityIndicator,
   Image,
   ImageSourcePropType,
   ImageStyle,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -14,7 +14,8 @@ import appleLogo from '@/assets/social/apple.png'
 import googleLogo from '@/assets/social/google.png'
 import kakaoSymbol from '@/assets/social/kakao.png'
 import { ProviderIdToken, SocialProvider } from '@/domain/user/repositories/IAuthRepository'
-import { radius, space } from '../ui/theme'
+import { motion, radius, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 
 const BUTTON_HEIGHT = 44
 
@@ -93,9 +94,12 @@ export const idTokenSources = Platform.OS === 'ios' ? { apple: requestAppleIdTok
 
 export function SocialSignInButtons({
   disabled,
+  pending,
   onPress,
 }: {
   disabled: boolean
+  /** The provider being signed in with. */
+  pending: string | null
   onPress: (provider: SocialProvider) => void
 }) {
   return (
@@ -116,23 +120,22 @@ export function SocialSignInButtons({
             />
           </View>
         ) : (
-          <Pressable
+          <Touchable
             key={provider}
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{ disabled }}
             disabled={disabled}
+            busy={provider === pending}
             onPress={() => onPress(provider)}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: background, borderColor: border },
-              pressed && styles.pressed,
-              disabled && styles.disabled,
-            ]}
+            style={[styles.button, { backgroundColor: background, borderColor: border }]}
           >
-            <Image source={logo} alt="" style={logoStyle} resizeMode="contain" />
+            {provider === pending ? (
+              <ActivityIndicator size="small" color={text} />
+            ) : (
+              <Image source={logo} alt="" style={logoStyle} resizeMode="contain" />
+            )}
             <Text style={[styles.label, { color: text }]}>{label}</Text>
-          </Pressable>
+          </Touchable>
         )
       )}
     </View>
@@ -154,6 +157,5 @@ const styles = StyleSheet.create({
   systemButton: { width: '100%', height: BUTTON_HEIGHT },
   // The guidelines ask for the platform's own typeface.
   label: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
-  pressed: { opacity: 0.85 },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: motion.disabledOpacity },
 })

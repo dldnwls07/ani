@@ -5,6 +5,7 @@ import { wishlistUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useCoupleTableSync } from './useCoupleTableSync'
+import { showToast } from './useToast'
 
 /** Shared wishlist data plus the state of the add-wish form. */
 export function useWishlist() {
@@ -14,6 +15,7 @@ export function useWishlist() {
   const [isLoaded, setIsLoaded] = useState(false)
   const [loadCount, setLoadCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [agreeingId, setAgreeingId] = useState<string | null>(null)
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -27,11 +29,11 @@ export function useWishlist() {
     let active = true
     void wishlistUseCase.getWishlist(coupleId).then(({ data, error: loadError }) => {
       if (!active) return
-      setIsLoaded(true)
       if (loadError) {
         setError(`위시리스트를 불러오지 못했습니다: ${loadError}`)
         return
       }
+      setIsLoaded(true)
       setError(null)
       if (data) setWishlist(data)
     })
@@ -82,6 +84,7 @@ export function useWishlist() {
       setTitle('')
       setUrl('')
       setIsFormOpen(false)
+      showToast('위시를 저장했어요')
     } catch (err) {
       setFormError(err instanceof Error ? err.message : '위시 등록 중 오류가 발생했습니다.')
     } finally {
@@ -90,26 +93,38 @@ export function useWishlist() {
   }
 
   const toggleAgree = async (wish: WishItem) => {
-    if (!user) return
+    if (!user || agreeingId) return
+    setAgreeingId(wish.id)
     setError(null)
-    const { data, error: agreeError } = await wishlistUseCase.toggleAgree(
-      wish.id,
-      user.id,
-      wish.agreedBy
-    )
-    if (agreeError || !data) {
-      setError(`좋아요 반영에 실패했습니다: ${agreeError ?? '알 수 없는 오류'}`)
-      return
+    try {
+      const { data, error: agreeError } = await wishlistUseCase.toggleAgree(
+        wish.id,
+        user.id,
+        wish.agreedBy
+      )
+      if (agreeError || !data) {
+        setError(`좋아요 반영에 실패했습니다: ${agreeError ?? '알 수 없는 오류'}`)
+        return
+      }
+      setWishlist((prev) => prev.map((w) => (w.id === wish.id ? { ...w, agreedBy: data } : w)))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '좋아요 반영 중 오류가 발생했습니다.')
+    } finally {
+      setAgreeingId(null)
     }
-    setWishlist((prev) => prev.map((w) => (w.id === wish.id ? { ...w, agreedBy: data } : w)))
   }
 
   return {
     wishlist,
     isLoaded,
     reload,
+    retry: () => {
+      setError(null)
+      reload()
+    },
     error,
     clearError: () => setError(null),
+    agreeingId,
     toggleAgree,
     form: {
       isOpen: isFormOpen,

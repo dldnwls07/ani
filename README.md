@@ -128,7 +128,7 @@ npm run check
 ```bash
 npm run typecheck   # tsc --noEmit (웹 + 모바일)
 npm run lint        # eslint (클린 아키텍처 import 경계, no-explicit-any, max-lines 600)
-npm test            # vitest run (단위 + PGlite RLS + API 테스트)
+npm test            # vitest run (단위 + PGlite RLS + API 테스트) + 모바일 Jest 테스트
 npm run build       # next build
 ```
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Keyboard, Pressable, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native'
+import { Keyboard, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { HALF_HOUR_OPTIONS } from '@/domain/shared/localDate'
@@ -7,6 +7,7 @@ import { useCalendar } from '@/hooks/useCalendar'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { Card, Txt } from '../ui/primitives'
 import { colors, radius, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
 
 const OPTION_HEIGHT = 44
@@ -135,7 +136,7 @@ interface ValueButtonProps {
 
 function ValueButton({ label, value, expanded, onPress, wide }: ValueButtonProps) {
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
       accessibilityLabel={`${label} ${value}`}
       accessibilityState={{ expanded }}
@@ -149,7 +150,7 @@ function ValueButton({ label, value, expanded, onPress, wide }: ValueButtonProps
       <Txt variant="labelLg" tabular>
         {value}
       </Txt>
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -184,7 +185,7 @@ function TimePicker({ value, onChange }: { value: string; onChange: (time: strin
       {HALF_HOUR_OPTIONS.map((time) => {
         const selected = time === value
         return (
-          <Pressable
+          <Touchable
             key={time}
             accessibilityRole="button"
             accessibilityLabel={time}
@@ -199,7 +200,7 @@ function TimePicker({ value, onChange }: { value: string; onChange: (time: strin
             >
               {time}
             </Txt>
-          </Pressable>
+          </Touchable>
         )
       })}
     </ScrollView>

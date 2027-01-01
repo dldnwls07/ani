@@ -7,7 +7,7 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { MAX_CHAT_MESSAGE_LENGTH, useAssistantChat } from '@/hooks/useAssistantChat'
 
 const WELCOME_MESSAGE =
-  '안녕하세요! 두 분의 일상을 돕는 우리사이 AI 비서입니다. 무엇이든 물어보세요! 💞'
+  '안녕하세요! 두 분의 일상을 돕는 우리사이 AI 비서입니다. 무엇이든 물어보세요!'
 
 export function ChatBotModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { user } = useAuthStore()

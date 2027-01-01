@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import {
   Animated,
   Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -108,9 +109,27 @@ export function Sheet({
   )
 }
 
-/** Bottom padding for the last element of a sheet, above the home indicator. */
+/** Bottom padding for the last element of a sheet, above the home indicator or the keyboard. */
 export function useSheetBottomPadding(base: number = space.xl): number {
-  return Math.max(base, useSafeAreaInsets().bottom + space.sm)
+  const insets = useSafeAreaInsets()
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
+
+  useEffect(() => {
+    // Android has no "will" events.
+    const isIos = Platform.OS === 'ios'
+    const subscriptions = [
+      Keyboard.addListener(isIos ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+        setIsKeyboardOpen(true)
+      ),
+      Keyboard.addListener(isIos ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+        setIsKeyboardOpen(false)
+      ),
+    ]
+    return () => subscriptions.forEach((subscription) => subscription.remove())
+  }, [])
+
+  // The keyboard already covers the home indicator.
+  return isKeyboardOpen ? base : Math.max(base, insets.bottom + space.sm)
 }
 
 const styles = StyleSheet.create({

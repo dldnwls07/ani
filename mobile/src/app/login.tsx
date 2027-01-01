@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
 import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
@@ -8,6 +8,7 @@ import { EntryScreen } from '../features/EntryScreen'
 import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
 import { Button, Field, Notice, Txt } from '../ui/primitives'
 import { colors, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 
 const MIN_PASSWORD_LENGTH = 6
 
@@ -69,15 +70,15 @@ export default function LoginScreen() {
         <Notice message={form.error} />
         <Button
           label={isSignup ? '회원가입' : '로그인'}
-          loading={form.loading}
-          disabled={!canSubmit}
+          loading={form.pending === 'email'}
+          disabled={!canSubmit || form.loading}
           onPress={() => void form.submit()}
         />
-        <Pressable
+        <Touchable
           accessibilityRole="button"
           disabled={form.loading}
           onPress={() => form.switchMode(isSignup ? 'login' : 'signup')}
-          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+          style={styles.link}
         >
           <Txt variant="bodySm" color={colors.inkSoft}>
             {isSignup ? '이미 계정이 있나요?' : '처음이신가요?'}{' '}
@@ -85,7 +86,7 @@ export default function LoginScreen() {
               {isSignup ? '로그인' : '회원가입'}
             </Txt>
           </Txt>
-        </Pressable>
+        </Touchable>
       </View>
 
       <View style={styles.form}>
@@ -98,6 +99,7 @@ export default function LoginScreen() {
         </View>
         <SocialSignInButtons
           disabled={form.loading}
+          pending={form.pending}
           onPress={(provider) => void form.signInWithProvider(provider)}
         />
       </View>
@@ -110,5 +112,4 @@ const styles = StyleSheet.create({
   divider: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: { flex: 1, height: 1, backgroundColor: colors.hairline },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.6 },
 })

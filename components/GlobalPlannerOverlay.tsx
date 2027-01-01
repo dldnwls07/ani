@@ -2,17 +2,17 @@
 
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, Bot, ArrowRight, X } from 'lucide-react'
+import { AlertCircle, Sparkles, Bot, ArrowRight, X } from 'lucide-react'
 
 export function GlobalPlannerOverlay() {
-  const { isGenerating, result, isModalOpen, openResultModal, clear } = useDatePlannerStore()
+  const { isGenerating, result, error, isModalOpen, openModal, openResultModal, clear } = useDatePlannerStore()
 
   // Hide floating overlay while the result modal is open
   if (isModalOpen) return null
 
   return (
     <AnimatePresence>
-      {(isGenerating || result) && (
+      {(isGenerating || result || error) && (
         <motion.div
           initial={{ opacity: 0, y: 50, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -42,8 +42,8 @@ export function GlobalPlannerOverlay() {
                     <Sparkles className="w-5 h-5 text-white" />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-xs font-bold text-rose-400 uppercase tracking-widest">Done!</span>
-                    <span className="text-sm font-black text-gray-800 tracking-tight">데이트 코스 완성! 🎉</span>
+                    <span className="text-xs font-bold text-rose-400 uppercase tracking-widest">완료</span>
+                    <span className="text-sm font-black text-gray-800 tracking-tight">데이트 코스 완성</span>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -58,7 +58,25 @@ export function GlobalPlannerOverlay() {
                   </button>
                 </div>
               </>
-            ) : null}
+            ) : (
+              <>
+                <p role="alert" className="flex items-center gap-2 text-sm font-bold text-red-600">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {error}
+                </p>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <button
+                    onClick={() => openModal()}
+                    className="px-4 py-2 bg-rose-50 text-rose-500 text-xs font-bold rounded-full hover:bg-rose-100 transition-colors"
+                  >
+                    다시 시도
+                  </button>
+                  <button aria-label="닫기" onClick={clear} className="p-2 text-gray-300 hover:text-gray-500">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </motion.div>
       )}

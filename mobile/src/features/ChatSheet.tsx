@@ -108,8 +108,9 @@ export function ChatSheet({ visible, onClose }: { visible: boolean; onClose: () 
           size={40}
           iconSize={17}
           color={colors.onCharcoal}
+          disabled={!input.trim() || isTyping}
           onPress={() => void send()}
-          style={[styles.send, (!input.trim() || isTyping) && styles.sendIdle]}
+          style={styles.send}
         />
       </View>
     </Sheet>
@@ -168,5 +169,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   send: { backgroundColor: colors.charcoal },
-  sendIdle: { opacity: 0.45 },
 })

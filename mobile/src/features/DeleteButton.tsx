@@ -6,22 +6,32 @@ import { space } from '../ui/theme'
 /** Asks for a second tap instead of a system dialog. */
 export function DeleteButton({
   label,
+  disabled,
   onDelete,
 }: {
   label: string
+  disabled?: boolean
   onDelete: () => Promise<void>
 }) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   if (!confirming) {
-    return <Button kind="outline" label={label} onPress={() => setConfirming(true)} />
+    return (
+      <Button
+        kind="outline"
+        label={label}
+        disabled={disabled}
+        onPress={() => setConfirming(true)}
+      />
+    )
   }
   return (
     <View style={styles.confirm}>
       <Button
         kind="outline"
         label="취소"
+        disabled={deleting}
         style={styles.confirmButton}
         onPress={() => setConfirming(false)}
       />
@@ -29,6 +39,7 @@ export function DeleteButton({
         kind="charcoal"
         label="삭제할게요"
         loading={deleting}
+        disabled={disabled}
         style={styles.confirmButton}
         onPress={() => {
           setDeleting(true)
