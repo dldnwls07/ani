@@ -50,3 +50,13 @@ Expo Go에서는 앱 주소(`couplecalendar://`)와 Apple 권한이 달라 개�
 2. iPhone을 연결하고 `cd mobile && npx expo run:ios --device`를 실행합니다. 서명 팀을 물으면 유료 계정 팀을 고릅니다.
 3. Android는 `cd mobile && npx expo run:android --device`를 실행합니다.
 4. 세 버튼으로 각각 로그인해 닉네임이 맞는지 봅니다. Apple은 **첫 로그인에만** 이름을 줍니다. 다시 시험하려면 iPhone 설정 > Apple 계정 > Apple로 로그인에서 우리사이를 삭제합니다.
+
+## 6. 오류가 날 때
+
+| 화면에 보이는 것 | 원인 | 고칠 곳 |
+|---|---|---|
+| "아직 사용할 수 없는 로그인 방식입니다" 또는 `provider is not enabled` | Supabase에서 그 로그인 방식이 꺼져 있음. 카카오·Google·Apple 콘솔만 설정해서는 켜지지 않음 | Supabase > Authentication > Sign In / Providers에서 켜고 키를 넣은 뒤 **Save** |
+| KOE004 | 카카오 로그인 사용 설정이 꺼져 있음 | 위 2번의 3단계 |
+| KOE006 | 카카오에 콜백 주소가 없거나 다름 | 위 2번의 5단계 |
+| KOE205 | 동의항목이 빠져 있음 | 위 2번의 4단계 |
+| KOE101 | 키가 잘못됨. REST API 키가 아닌 다른 키를 넣은 경우가 많음 | 위 2번의 6단계 |

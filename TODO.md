@@ -84,7 +84,8 @@
 - [ ] 네이버·카카오 장소 검색 키를 넣고 데이트 코스 추천 확인 (NAVER API HUB 규격 전환 완료)
 - [ ] 실제 iOS·Android 기기에서 확인
 - [x] 앱 로그인에 카카오·Google·Apple 추가 (제공사 버튼 지침 적용, iPhone은 Apple 시스템 창, 첫 로그인 이름을 닉네임으로 사용), 웹 로그인의 깨진 Google 로고 수정
-- [ ] 소유자: `docs/social-login-setup.md`의 콘솔 설정 후 실제 기기에서 세 로그인 확인
+- [x] 결함 수정: Supabase에서 꺼진 로그인 방식을 누르면 영어 오류 페이지가 열리던 문제
+- [ ] 소유자: Supabase에서 카카오·Apple 켜기 (Google은 켜져 있음), `docs/social-login-setup.md`의 콘솔 설정 후 실제 기기에서 세 로그인 확인
 
 ### Phase 12: 캘린더 강화 (진행 중)
 - [x] 공개 문서로 용어·동작 비교, `docs/calendar-domain.md` 작성
@@ -99,4 +100,4 @@
 - [x] Realtime/Auth 경계 정리(`IRealtimeClient`, `AuthUseCase` 라이프사이클), ESLint 직접 Supabase 참조 차단, 코드 주석 영문 통일 및 `AGENTS.md`·`PLAN.md` 최신화 (2027-01-01)
 
 ---
-*마지막 업데이트: 2027-01-01*
+*마지막 업데이트: 2027-01-02*

@@ -48,6 +48,15 @@ describe('SupabaseAuthRepository social sign-in', () => {
     expect(url.searchParams.get('redirect_to')).toBe('couplecalendar://auth/callback')
   })
 
+  it('explains that a provider is switched off instead of opening its error page', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ external: { kakao: false, google: true } }))
+    const repository = new SupabaseAuthRepository()
+    const off = await repository.signInWithProvider('kakao')
+    expect(off.data).toBeNull()
+    expect(off.error).toContain('아직 사용할 수 없는 로그인 방식')
+    expect((await repository.signInWithProvider('google')).data?.url).toContain('provider=google')
+  })
+
   it('exposes the Apple name as soon as SIGNED_IN fires, even when saving it fails', async () => {
     const bodies: unknown[] = []
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {

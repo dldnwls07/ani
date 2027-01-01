@@ -29,6 +29,24 @@ const SOCIAL_SIGN_IN_FAILED = '로그인하지 못했습니다. 잠시 후 다�
 const toAuthMessage = (error: { code?: string } | null, fallback: string): string =>
   AUTH_MESSAGES[error?.code ?? ''] ?? fallback
 
+/**
+ * The sign-in page of a provider that is switched off is a raw JSON error, so ask before opening it.
+ * When the answer does not come, the page is opened as usual.
+ */
+async function isProviderOff(provider: SocialProvider): Promise<boolean> {
+  const { supabaseUrl, supabaseAnonKey } = getRuntimeConfig()
+  try {
+    const response = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+      headers: { apikey: supabaseAnonKey ?? '' },
+      signal: AbortSignal.timeout(3000),
+    })
+    const settings: { external?: Partial<Record<SocialProvider, boolean>> } = await response.json()
+    return settings.external?.[provider] === false
+  } catch {
+    return false
+  }
+}
+
 export class SupabaseAuthRepository implements IAuthRepository {
   /** Name from a native sign-in that the stored session does not contain yet. */
   private unsavedFullName?: string
@@ -90,6 +108,9 @@ export class SupabaseAuthRepository implements IAuthRepository {
   async signInWithProvider(
     provider: SocialProvider
   ): Promise<Result<OAuthRedirectResult>> {
+    if (await isProviderOff(provider)) {
+      return { data: null, error: AUTH_MESSAGES.provider_disabled }
+    }
     const redirectTo =
       getRuntimeConfig().oauthRedirectUrl ??
       (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined)
