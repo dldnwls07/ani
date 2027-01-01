@@ -22,6 +22,7 @@ export default function TabsLayout() {
             <TabBar
               state={state}
               navigateToTab={navigateToTab}
+              chatOpen={isChatOpen}
               onOpenChat={() => setIsChatOpen(true)}
             />
           </>

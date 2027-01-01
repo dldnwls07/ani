@@ -151,8 +151,8 @@ export default function CalendarScreen() {
             <Button
               small
               kind="charcoal"
-              icon="auto_awesome"
-              label="AI 데이트 코스 추천받기"
+              icon="explore"
+              label="데이트 코스 추천받기"
               onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
               style={styles.pillCta}
             />
@@ -166,8 +166,8 @@ export default function CalendarScreen() {
             <Button
               small
               kind="soft"
-              icon="auto_awesome"
-              label="AI 추천"
+              icon="explore"
+              label="코스 추천"
               onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
               style={styles.pillCta}
             />
