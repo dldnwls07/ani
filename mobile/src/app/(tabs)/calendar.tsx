@@ -8,14 +8,16 @@ import { getScheduleOwner } from '@/hooks/scheduleLabels'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { type CalendarView, useCalendar } from '@/hooks/useCalendar'
+import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
-import { Badge, Button, Card, Notice, Segmented, Txt } from '../../ui/primitives'
+import { Icon } from '../../ui/Icon'
+import { Button, Card, Notice, Segmented, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
-import { colors, ownerColors, space } from '../../ui/theme'
+import { colors, ownerColors, radius, space } from '../../ui/theme'
 
 const VIEWS: { value: CalendarView; label: string }[] = [
   { value: 'month', label: '월' },
@@ -27,6 +29,7 @@ const OWNERS = ['BOTH', 'ME', 'PARTNER'] as const
 
 export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
+  const openPlannerModal = useDatePlannerStore((s) => s.openModal)
   const calendar = useCalendar()
   const { selectedDate, view } = calendar
   const { schedules, error, isLoaded, clearError } = useSchedules(
@@ -51,10 +54,13 @@ export default function CalendarScreen() {
           (day) => schedulesOn(day).length > 0 || anniversaries.titlesOn(day).length > 0
         )
       : [selectedDate]
+  const selectedSchedules = schedulesOn(selectedDate)
+  const selectedSavedAnniversaries = anniversaries.savedOn(selectedDate)
+  const selectedMilestones = anniversaries.milestonesOn(selectedDate)
   const isEmpty =
     view === 'agenda'
       ? agendaDays.length === 0
-      : schedulesOn(selectedDate).length + anniversaries.savedOn(selectedDate).length === 0
+      : selectedSchedules.length + selectedSavedAnniversaries.length + selectedMilestones.length === 0
 
   return (
     <>
@@ -81,32 +87,23 @@ export default function CalendarScreen() {
           </Card>
         )}
         {view === 'agenda' && (
-          <Button kind="outline" icon="add" label="일정 추가" onPress={form.openAdd} />
+          <Button kind="primary" icon="add" label="일정 추가" onPress={form.openAdd} />
         )}
         {agendaDays.map((day) => (
           <View key={day.toISOString()} style={styles.agenda}>
             <View style={styles.agendaHeader}>
-              <View style={styles.agendaTitle}>
-                <Txt variant="titleMd" accessibilityRole="header" tabular>
-                  {format(day, 'M월 d일 EEEE', { locale: ko })}
-                </Txt>
-                {anniversaries.milestonesOn(day).map((title) => (
-                  <Badge
-                    key={title}
-                    label={title}
-                    background={colors.warningTint}
-                    color={colors.onWarningTint}
-                  />
-                ))}
-              </View>
+              <Txt variant="titleMd" accessibilityRole="header" tabular style={styles.agendaTitle}>
+                {format(day, 'M월 d일 EEEE', { locale: ko })}
+              </Txt>
               {view !== 'agenda' && (
-                <Button small kind="outline" icon="add" label="일정 추가" onPress={form.openAdd} />
+                <Button small kind="primary" icon="add" label="일정 추가" onPress={form.openAdd} />
               )}
             </View>
             <AgendaDay
               day={day}
               schedules={schedulesOn(day)}
               anniversaries={anniversaries.savedOn(day)}
+              milestones={anniversaries.milestonesOn(day)}
               userId={userId}
               onEdit={form.openEdit}
               onDeleteAnniversary={anniversaries.remove}
@@ -114,10 +111,39 @@ export default function CalendarScreen() {
           </View>
         ))}
         {isLoaded && !error && isEmpty && (
-          <Card>
-            <Txt variant="bodySm" color={colors.inkSoft}>
-              등록된 일정이 없어요
+          <Card style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Icon name="calendar_today" size={20} color={colors.primary} />
+            </View>
+            <View style={styles.emptyCopy}>
+              <Txt variant="titleMd" style={styles.centerText}>
+                {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
+              </Txt>
+              <Txt variant="bodySm" color={colors.inkSoft} style={styles.centerText}>
+                기념일이나 데이트 일정을 가볍게 남겨 보세요
+              </Txt>
+            </View>
+            <Button
+              small
+              kind="soft"
+              icon="auto_awesome"
+              label="AI 데이트 코스 추천받기"
+              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+            />
+          </Card>
+        )}
+        {isLoaded && !error && view !== 'agenda' && !isEmpty && selectedSchedules.length === 0 && (
+          <Card style={styles.suggestCard}>
+            <Txt variant="bodySm" color={colors.inkSoft} style={styles.suggestText}>
+              이날에 어울리는 코스를 채워 볼까요?
             </Txt>
+            <Button
+              small
+              kind="soft"
+              icon="auto_awesome"
+              label="AI 데이트 코스 추천받기"
+              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+            />
           </Card>
         )}
       </Screen>
@@ -140,5 +166,26 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginBottom: space.xs,
   },
-  agendaTitle: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  agendaTitle: { flexShrink: 1 },
+  emptyCard: {
+    alignItems: 'center',
+    paddingVertical: space.section,
+    gap: space.md,
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryTint,
+    borderRadius: radius.full,
+  },
+  emptyCopy: { alignItems: 'center', gap: space.xs },
+  centerText: { textAlign: 'center' },
+  suggestCard: {
+    alignItems: 'flex-start',
+    padding: space.lg,
+    gap: space.sm,
+  },
+  suggestText: { flexShrink: 1 },
 })

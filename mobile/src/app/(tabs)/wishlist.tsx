@@ -38,7 +38,7 @@ export default function WishlistScreen() {
             <Txt variant="headlineMd" accessibilityRole="header">
               위시리스트
             </Txt>
-            <Button small kind="outline" icon="add" label="추가" onPress={form.open} />
+            <Button small kind="primary" icon="add" label="추가" onPress={form.open} />
           </>
         }
       >

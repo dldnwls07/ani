@@ -1,18 +1,18 @@
-import type { TextStyle } from 'react-native'
+import type { TextStyle, ViewStyle } from 'react-native'
 
-// "Warm Paper Diary" tokens. Source: DESIGN.md of the approved Stitch project.
+// "Warm Paper Diary" tokens. Source: DESIGN.md of the approved Stitch project (v2 contrast & hierarchy polish).
 export const colors = {
-  primary: '#D95B5B',
-  onPrimary: '#1C1C1C',
-  primaryTint: '#FBECEC',
-  onPrimaryTint: '#9E3535',
-  surface: '#FAF8F5',
+  primary: '#C24141',
+  onPrimary: '#FFFFFF',
+  primaryTint: '#FCEAEA',
+  onPrimaryTint: '#9E2F2F',
+  surface: '#F5F0EA',
   card: '#FFFFFF',
-  track: '#F3EFEA',
+  track: '#EAE3DA',
   ink: '#1C1917',
   inkSoft: '#57534E',
   outline: '#8C857D',
-  hairline: '#E8E2DA',
+  hairline: '#E4DDD4',
   charcoal: '#1C1917',
   onCharcoal: '#FAF8F5',
   successTint: '#EAF5EF',
@@ -36,7 +36,31 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, section: 24 } as co
 
 /** Content column width on tablets and in the browser. */
 export const MAX_CONTENT_WIDTH = 448
-export const TAB_BAR_HEIGHT = 64
+export const TAB_BAR_HEIGHT = 68
+
+export const shadows: Record<'card' | 'segment' | 'tabBar', ViewStyle> = {
+  card: {
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  segment: {
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.07,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  tabBar: {
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+}
 
 export const fonts = {
   regular: 'NotoSansKR_400Regular',
@@ -64,5 +88,6 @@ export const typography = {
   labelLg: type(fonts.semibold, 14, 20),
   labelMd: type(fonts.medium, 13, 18),
   labelSm: type(fonts.medium, 12, 16),
+  labelSmStrong: type(fonts.semibold, 12, 16),
   monoLg: type(fonts.mono, 22, 28, 2),
 } as const

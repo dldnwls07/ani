@@ -107,9 +107,10 @@ function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
       </View>
       {upcoming && (
         <Badge
+          icon="favorite_fill"
           label={`${upcoming.label} · D-${upcoming.remainingDays || 'DAY'}`}
-          background={colors.warningTint}
-          color={colors.onWarningTint}
+          background={colors.primaryTint}
+          color={colors.onPrimaryTint}
           style={styles.milestone}
         />
       )}
@@ -282,7 +283,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryTint,
     borderColor: colors.primary,
   },
-  settings: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline },
+  settings: { backgroundColor: colors.track, borderRadius: radius.full },
   settingsContent: { gap: space.lg, padding: space.xl },
   daysCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   daysText: { flexShrink: 1, gap: space.xs },
