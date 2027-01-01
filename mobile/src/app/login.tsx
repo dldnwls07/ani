@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
+import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
 import { AuthMode, OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { EntryScreen } from '../features/EntryScreen'
@@ -42,7 +43,7 @@ export default function LoginScreen() {
             label="닉네임"
             placeholder="상대방에게 보일 이름"
             autoComplete="nickname"
-            maxLength={50}
+            maxLength={MAX_NICKNAME_LENGTH}
             value={form.nickname}
             onChangeText={form.setNickname}
           />

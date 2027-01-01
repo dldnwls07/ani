@@ -15,6 +15,13 @@ export type SessionRefresh =
   | { status: 'unauthenticated'; error: string | null }
   | { status: 'stale' }
 
+let refreshGeneration = 0
+
+/** Drops refreshes already in flight, so they cannot restore what was just changed. */
+export function discardPendingRefreshes(): void {
+  refreshGeneration += 1
+}
+
 /**
  * Loads the profile, couple and partner of the current session into the stores.
  * `isStale` lets a caller drop a result that a newer request has replaced.
@@ -22,13 +29,15 @@ export type SessionRefresh =
 export async function refreshSessionStores(
   isStale: () => boolean = () => false
 ): Promise<SessionRefresh> {
+  const generation = refreshGeneration
   const { data, error } = await sessionBootstrapUseCase.hydrateSession()
-  if (isStale()) return { status: 'stale' }
+  if (isStale() || generation !== refreshGeneration) return { status: 'stale' }
   if (error || !data || data.status === 'unauthenticated') {
     return { status: 'unauthenticated', error }
   }
   useCoupleStore.getState().setCouple(data.couple)
   useCoupleStore.getState().setPartner(data.partner)
+  useAuthStore.getState().setNeedsNickname(data.needsNickname)
   useAuthStore.getState().setUser(data.user)
   useAuthStore.getState().setInitialized(true)
   return { status: 'authenticated', hasCouple: Boolean(data.couple) }

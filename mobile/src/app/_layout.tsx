@@ -41,8 +41,9 @@ export default function RootLayout() {
     NotoSansKR_700Bold,
     SplineSansMono_700Bold,
   })
-  const { isInitialized, isAuthenticated } = useAuthStore()
+  const { isInitialized, isAuthenticated, needsNickname } = useAuthStore()
   const hasCouple = useCoupleStore((s) => s.couple !== null)
+  const isOnboarded = isAuthenticated && !needsNickname
   useSessionHydration()
   useForegroundRefresh()
 
@@ -63,10 +64,13 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.surface },
         }}
       >
-        <Stack.Protected guard={isAuthenticated && hasCouple}>
+        <Stack.Protected guard={isOnboarded && hasCouple}>
           <Stack.Screen name="(tabs)" />
         </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated && !hasCouple}>
+        <Stack.Protected guard={isAuthenticated && needsNickname}>
+          <Stack.Screen name="nickname" />
+        </Stack.Protected>
+        <Stack.Protected guard={isOnboarded && !hasCouple}>
           <Stack.Screen name="connect" />
         </Stack.Protected>
         <Stack.Protected guard={!isAuthenticated}>
