@@ -19,7 +19,7 @@
     "android": {
       "package": "com.dldnwls07.couplecalendar",
       "adaptiveIcon": {
-        "backgroundColor": "#F5F0EA",
+        "backgroundColor": "#C24141",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
@@ -37,7 +37,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5F0EA"
+          "backgroundColor": "#F5F0EA",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
         }
       ],
       "@react-native-community/datetimepicker"
