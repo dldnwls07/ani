@@ -76,6 +76,28 @@ export class SupabaseAuthRepository implements IAuthRepository {
     }
   }
 
+  async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
+    const { data, error } = await supabaseBrowser.auth.signUp({
+      email,
+      password,
+      options: { data: { nickname } },
+    })
+    if (error || !data.user) {
+      return { data: null, error: toAuthMessage(error, '회원가입에 실패했습니다.') }
+    }
+    return {
+      data: {
+        id: data.user.id,
+        email: data.user.email ?? email,
+        nickname,
+        statusMessage: '온라인',
+        statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
+        createdAt: data.user.created_at,
+      },
+      error: null,
+    }
+  }
+
   async signOut(): Promise<Result<void>> {
     const { error } = await supabaseBrowser.auth.signOut()
     if (error) return { data: null, error: error.message }

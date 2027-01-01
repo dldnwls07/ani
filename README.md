@@ -5,7 +5,7 @@
 ## 현재 구현 범위
 
 ### 구현 완료
-- **인증 및 커플 연결 (`/login`, `/auth/callback`, `/nickname`, `/onboarding`)**: 소셜 로그인으로 가입과 로그인을 한 번에(웹은 카카오·Google, 앱은 카카오·Google·Apple), 기존 계정은 이메일/비밀번호 로그인, 최초 로그인 시 프로필 자동 생성, 소셜 가입 후 닉네임 직접 정하기, 6자리 초대 코드 생성(CSPRNG, 7일 만료) 및 `match_couple` RPC 매칭, 비로그인 및 미연결 사용자 접근 차단.
+- **인증 및 커플 연결 (`/login`, `/auth/callback`, `/nickname`, `/onboarding`)**: 한 화면에서 이메일/비밀번호 로그인·회원가입 및 소셜 로그인(웹은 카카오·Google, 앱은 카카오·Google·Apple), 최초 로그인 시 프로필 자동 생성, 소셜 가입 후 닉네임 직접 정하기, 6자리 초대 코드 생성(CSPRNG, 7일 만료) 및 `match_couple` RPC 매칭, 비로그인 및 미연결 사용자 접근 차단.
 - **대시보드 (`/dashboard`)**: 사귄 날(`connection_date`) 기반 D-Day 및 기념일(100일 단위, 연 단위) 계산, 내 상태 변경 및 Supabase Realtime 기반 파트너 상태 동기화.
 - **공유 캘린더 (`/calendar`)**: 월별 일정 조회(앱은 주·목록 보기 포함), 여러 날 일정, 반복 일정과 한 번만 수정, 누구의 일정인지 지정, 메모, 나만 보기, 일정 등록/수정/삭제(본인 생성 일정만 삭제 가능), 생일 등 기념일 직접 추가(앱). 용어와 남은 차이는 [docs/calendar-domain.md](docs/calendar-domain.md), 장소 비우기, 오늘 이동, Supabase Realtime 자동 갱신.
 - **위시리스트 (`/wishlist`)**: 카테고리별 가고 싶은 곳 등록, 좋아요(동의) 토글, 안전한 외부 링크(`http://`, `https://`) 검증.

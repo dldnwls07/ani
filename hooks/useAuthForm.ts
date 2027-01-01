@@ -3,6 +3,8 @@ import { ProviderIdToken, SocialProvider } from '@/domain/user/repositories/IAut
 import { authUseCase } from '@/infrastructure/di/usecases'
 import { refreshSessionStores } from './useSessionActions'
 
+export type AuthMode = 'login' | 'signup'
+
 /** Query parameters the OAuth provider page returned with. */
 export type OAuthReturnParams = Record<string, string | string[] | undefined>
 
@@ -27,10 +29,19 @@ interface AuthFormOptions {
 }
 
 export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: AuthFormOptions) {
+  const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [nickname, setNickname] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next)
+    setError(null)
+    setNotice(null)
+  }
 
   const enterApp = async () => {
     const session = await refreshSessionStores()
@@ -45,6 +56,7 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
   const run = async (action: () => Promise<void>) => {
     setLoading(true)
     setError(null)
+    setNotice(null)
     try {
       await action()
     } catch (err) {
@@ -56,9 +68,31 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
 
   const submit = () =>
     run(async () => {
-      const { error: signInError } = await authUseCase.signIn(email, password)
-      if (signInError) {
-        setError(signInError)
+      if (mode === 'login') {
+        const { error: signInError } = await authUseCase.signIn(email, password)
+        if (signInError) {
+          setError(signInError)
+          return
+        }
+        await enterApp()
+        return
+      }
+
+      const { data, error: signUpError } = await authUseCase.signUp(email, password, nickname)
+      if (signUpError || !data) {
+        setError(signUpError ?? '회원가입에 실패했습니다.')
+        return
+      }
+
+      const { data: session, error: sessionError } = await authUseCase.getSession()
+      if (sessionError) {
+        setError(sessionError)
+        return
+      }
+      if (!session) {
+        // Email confirmation is on: the profile is created on the first verified login.
+        setNotice('인증 이메일을 보냈습니다! 이메일 확인 후 로그인해 주세요.')
+        setMode('login')
         return
       }
       await enterApp()
@@ -98,12 +132,17 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
     })
 
   return {
+    mode,
+    switchMode,
     email,
     setEmail,
     password,
     setPassword,
+    nickname,
+    setNickname,
     loading,
     error,
+    notice,
     submit,
     signInWithProvider,
   }

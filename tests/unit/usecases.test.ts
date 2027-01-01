@@ -65,8 +65,12 @@ describe('WishlistUseCase', () => {
 })
 
 describe('AuthUseCase', () => {
-  it('supports email signIn (success & failure), signInWithProvider, getSession, and signOut', async () => {
+  it('supports email signUp, signIn (success & failure), signInWithProvider, getSession, and signOut', async () => {
     const useCase = new AuthUseCase(new MockAuthRepository())
+
+    const signUp = await useCase.signUp('a@example.com', 'secret123', 'Alex')
+    expect(signUp.error).toBeNull()
+    expect(signUp.data?.nickname).toBe('Alex')
 
     const failedSignIn = await useCase.signIn('a@example.com', 'error')
     expect(failedSignIn.data).toBeNull()
