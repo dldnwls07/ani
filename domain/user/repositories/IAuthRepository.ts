@@ -43,6 +43,10 @@ export interface IAuthRepository {
   signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>>
   signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>>
   exchangeCodeForSession(code: string): Promise<Result<void>>
+  /** Records on the account that the person picked this name; provider names never set it. */
+  saveChosenNickname(nickname: string): Promise<Result<void>>
+  /** Account metadata from the server; the stored session misses changes made on other devices. */
+  fetchUserMetadata(): Promise<Result<Record<string, unknown>>>
   getSession(): Promise<Result<AuthSession>>
   onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void
   setAutoRefresh(enabled: boolean): void

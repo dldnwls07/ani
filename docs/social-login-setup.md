@@ -49,4 +49,4 @@ Expo Go에서는 앱 주소(`couplecalendar://`)와 Apple 권한이 달라 개�
 1. CocoaPods를 설치합니다: `brew install cocoapods`
 2. iPhone을 연결하고 `cd mobile && npx expo run:ios --device`를 실행합니다. 서명 팀을 물으면 유료 계정 팀을 고릅니다.
 3. Android는 `cd mobile && npx expo run:android --device`를 실행합니다.
-4. 세 버튼으로 각각 로그인해 닉네임이 맞는지 봅니다. Apple은 **첫 로그인에만** 이름을 줍니다. 다시 시험하려면 iPhone 설정 > Apple 계정 > Apple로 로그인에서 우리사이를 삭제합니다.
+4. 세 버튼으로 각각 로그인해 닉네임을 정하는 화면이 나오고, 정한 이름이 앱에 보이는지 봅니다. Apple은 **첫 로그인에만** 이름을 줍니다. 다시 시험하려면 iPhone 설정 > Apple 계정 > Apple로 로그인에서 우리사이를 삭제합니다.

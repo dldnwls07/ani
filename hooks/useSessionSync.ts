@@ -12,6 +12,7 @@ const COUPLE_REQUIRED_PREFIXES = ['/dashboard', '/calendar', '/wishlist']
 export interface RouteAccessState {
   isAuthenticated: boolean
   hasCouple: boolean
+  needsNickname: boolean
 }
 
 export function resolveRouteRedirect(
@@ -22,13 +23,16 @@ export function resolveRouteRedirect(
     return null
   }
 
-  if (pathname === '/login') {
-    if (!state.isAuthenticated) return null
-    return state.hasCouple ? '/dashboard' : '/onboarding'
+  if (!state.isAuthenticated) {
+    return pathname === '/login' ? null : '/login'
   }
 
-  if (!state.isAuthenticated) {
-    return '/login'
+  if (state.needsNickname) {
+    return pathname === '/nickname' ? null : '/nickname'
+  }
+
+  if (pathname === '/login' || pathname === '/nickname') {
+    return state.hasCouple ? '/dashboard' : '/onboarding'
   }
 
   if (pathname === '/onboarding') {
@@ -52,7 +56,7 @@ export function isPublicPath(pathname: string): boolean {
 export function useSessionSync(): { isChecking: boolean; isAuthorized: boolean } {
   const pathname = usePathname() || '/'
   const router = useRouter()
-  const { isAuthenticated, isInitialized } = useAuthStore()
+  const { isAuthenticated, isInitialized, needsNickname } = useAuthStore()
   const couple = useCoupleStore((s) => s.couple)
   useSessionHydration({ isPaused: pathname === '/auth/callback' })
 
@@ -60,14 +64,17 @@ export function useSessionSync(): { isChecking: boolean; isAuthorized: boolean }
     ? resolveRouteRedirect(pathname, {
         isAuthenticated,
         hasCouple: Boolean(couple),
+        needsNickname,
       })
     : null
 
+  // `pathname` is a dependency because a page's own navigation can override a redirect
+  // in flight and land on another route that needs the same redirect again.
   useEffect(() => {
     if (redirectTarget) {
       router.replace(redirectTarget)
     }
-  }, [redirectTarget, router])
+  }, [pathname, redirectTarget, router])
 
   if (pathname === '/auth/callback') {
     return { isChecking: false, isAuthorized: true }

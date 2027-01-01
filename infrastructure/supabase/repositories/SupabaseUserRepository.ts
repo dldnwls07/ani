@@ -73,6 +73,20 @@ export class SupabaseUserRepository implements IUserRepository {
     return { data: this.mapToEntity(data as ProfileRow, input.email), error: null }
   }
 
+  async updateNickname(id: UUID, nickname: string): Promise<Result<void>> {
+    const { data, error } = await supabaseBrowser
+      .from('profiles')
+      .update({ nickname, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id')
+
+    if (error) return { data: null, error: error.message }
+    if (!data || data.length === 0) {
+      return { data: null, error: '닉네임을 변경할 수 없습니다.' }
+    }
+    return { data: null, error: null }
+  }
+
   async updateStatus(id: UUID, message: string): Promise<Result<void>> {
     const { data, error } = await supabaseBrowser
       .from('profiles')

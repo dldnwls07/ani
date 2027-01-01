@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
+import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
 import googleLogo from '@/assets/social/google.png'
 import { AuthMode, useAuthForm } from '@/hooks/useAuthForm'
 
@@ -87,7 +88,7 @@ export default function AuthPage() {
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 required
-                maxLength={50}
+                maxLength={MAX_NICKNAME_LENGTH}
                 className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 focus:border-transparent"
               />
             </motion.div>

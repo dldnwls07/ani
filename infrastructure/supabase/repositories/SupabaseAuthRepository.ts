@@ -130,6 +130,18 @@ export class SupabaseAuthRepository implements IAuthRepository {
     return { data: null, error: null }
   }
 
+  async saveChosenNickname(nickname: string): Promise<Result<void>> {
+    const { error } = await supabaseBrowser.auth.updateUser({ data: { nickname } })
+    if (error) return { data: null, error: error.message }
+    return { data: null, error: null }
+  }
+
+  async fetchUserMetadata(): Promise<Result<Record<string, unknown>>> {
+    const { data, error } = await supabaseBrowser.auth.getUser()
+    if (error) return { data: null, error: error.message }
+    return { data: data.user.user_metadata, error: null }
+  }
+
   async getSession(): Promise<Result<AuthSession>> {
     const { data, error } = await supabaseBrowser.auth.getSession()
     if (error) return { data: null, error: error.message }
