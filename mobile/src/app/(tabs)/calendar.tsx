@@ -31,10 +31,8 @@ export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
   const openPlannerModal = useDatePlannerStore((s) => s.openModal)
   const calendar = useCalendar()
-  const { selectedDate, view } = calendar
-  const { schedules, error, isLoaded, clearError } = useSchedules(
-    calendar.visibleRange
-  )
+  const { selectedDate, view, calendarDays } = calendar
+  const { schedules, error, isLoaded, clearError } = useSchedules(calendar.visibleRange)
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
 
@@ -50,7 +48,7 @@ export default function CalendarScreen() {
 
   const agendaDays =
     view === 'agenda'
-      ? calendar.calendarDays.filter(
+      ? calendarDays.filter(
           (day) => schedulesOn(day).length > 0 || anniversaries.titlesOn(day).length > 0
         )
       : [selectedDate]
@@ -62,14 +60,27 @@ export default function CalendarScreen() {
       ? agendaDays.length === 0
       : selectedSchedules.length + selectedSavedAnniversaries.length + selectedMilestones.length === 0
 
+  const isWeek = view === 'week' && calendarDays.length >= 7
+  const overlineLabel = isWeek
+    ? format(selectedDate, 'yyyy년 M월', { locale: ko })
+    : format(selectedDate, 'yyyy')
+  const titleLabel = isWeek
+    ? `${format(calendarDays[0], 'M.d')} – ${format(calendarDays[calendarDays.length - 1], 'M.d')}`
+    : format(selectedDate, 'M월', { locale: ko })
+
   return (
     <>
       <Screen
         header={
           <>
-            <Txt variant="headlineMd" accessibilityRole="header" tabular>
-              {calendar.formatTitle()}
-            </Txt>
+            <View style={styles.masthead}>
+              <Txt variant="overline" color={colors.inkMuted} tabular>
+                {overlineLabel}
+              </Txt>
+              <Txt variant="editorialMonth" accessibilityRole="header" tabular>
+                {titleLabel}
+              </Txt>
+            </View>
             <MonthNavigation calendar={calendar} />
           </>
         }
@@ -83,20 +94,34 @@ export default function CalendarScreen() {
               calendar={calendar}
               anniversariesOn={anniversaries.titlesOn}
               scheduleColorsOn={scheduleColorsOn}
+              showLegend
             />
           </Card>
         )}
         {view === 'agenda' && (
-          <Button kind="primary" icon="add" label="일정 추가" onPress={form.openAdd} />
+          <Button
+            kind="primary"
+            icon="add"
+            label="일정 추가"
+            onPress={form.openAdd}
+            style={styles.pillCta}
+          />
         )}
         {agendaDays.map((day) => (
           <View key={day.toISOString()} style={styles.agenda}>
             <View style={styles.agendaHeader}>
-              <Txt variant="titleMd" accessibilityRole="header" tabular style={styles.agendaTitle}>
+              <Txt variant="titleLg" accessibilityRole="header" tabular style={styles.agendaTitle}>
                 {format(day, 'M월 d일 EEEE', { locale: ko })}
               </Txt>
               {view !== 'agenda' && (
-                <Button small kind="primary" icon="add" label="일정 추가" onPress={form.openAdd} />
+                <Button
+                  small
+                  kind="primary"
+                  icon="add"
+                  label="일정 추가"
+                  onPress={form.openAdd}
+                  style={styles.addPill}
+                />
               )}
             </View>
             <AgendaDay
@@ -111,7 +136,7 @@ export default function CalendarScreen() {
           </View>
         ))}
         {isLoaded && !error && isEmpty && (
-          <Card style={styles.emptyCard}>
+          <View style={styles.emptyCard}>
             <View style={styles.emptyIcon}>
               <Icon name="calendar_today" size={20} color={colors.primary} />
             </View>
@@ -125,26 +150,28 @@ export default function CalendarScreen() {
             </View>
             <Button
               small
-              kind="soft"
+              kind="charcoal"
               icon="auto_awesome"
               label="AI 데이트 코스 추천받기"
               onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              style={styles.pillCta}
             />
-          </Card>
+          </View>
         )}
         {isLoaded && !error && view !== 'agenda' && !isEmpty && selectedSchedules.length === 0 && (
-          <Card style={styles.suggestCard}>
+          <View style={styles.suggestCard}>
             <Txt variant="bodySm" color={colors.inkSoft} style={styles.suggestText}>
-              이날에 어울리는 코스를 채워 볼까요?
+              특별한 날에 맞춘 코스를 채워 볼까요?
             </Txt>
             <Button
               small
               kind="soft"
               icon="auto_awesome"
-              label="AI 데이트 코스 추천받기"
+              label="AI 추천"
               onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              style={styles.pillCta}
             />
-          </Card>
+          </View>
         )}
       </Screen>
       <ScheduleSheet
@@ -157,7 +184,8 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  grid: { padding: space.lg },
+  masthead: { gap: 2 },
+  grid: { paddingHorizontal: space.md, paddingVertical: space.lg, borderRadius: radius.xl },
   agenda: { gap: space.sm, paddingTop: space.xs },
   agendaHeader: {
     flexDirection: 'row',
@@ -167,10 +195,18 @@ const styles = StyleSheet.create({
     marginBottom: space.xs,
   },
   agendaTitle: { flexShrink: 1 },
+  addPill: { minHeight: 36, borderRadius: radius.full },
+  pillCta: { borderRadius: radius.full },
   emptyCard: {
     alignItems: 'center',
-    paddingVertical: space.section,
+    paddingVertical: space.editorial,
+    paddingHorizontal: space.xl,
     gap: space.md,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.hairline,
+    borderRadius: radius.xl,
   },
   emptyIcon: {
     width: 44,
@@ -183,9 +219,13 @@ const styles = StyleSheet.create({
   emptyCopy: { alignItems: 'center', gap: space.xs },
   centerText: { textAlign: 'center' },
   suggestCard: {
-    alignItems: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
     padding: space.lg,
-    gap: space.sm,
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.lg,
   },
-  suggestText: { flexShrink: 1 },
+  suggestText: { flex: 1 },
 })

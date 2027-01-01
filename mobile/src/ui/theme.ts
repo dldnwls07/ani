@@ -1,66 +1,160 @@
-import type { TextStyle, ViewStyle } from 'react-native'
+import { StyleSheet, type Insets, type TextStyle, type ViewStyle } from 'react-native'
 
-// "Warm Paper Diary" tokens. Source: DESIGN.md of the approved Stitch project (v2 contrast & hierarchy polish).
+/**
+ * "Warm Paper Diary — Editorial" Design Tokens (Light-only)
+ * Verified WCAG AA+ contrast ratios:
+ * - ink (#1C1917) on surface (#F5F0EA): 15.44:1 (AAA)
+ * - inkSoft (#57534E) on surface (#F5F0EA): 6.73:1 (AA+)
+ * - inkMuted (#6E675F) on surface (#F5F0EA): 4.92:1 (AA) / on card (#FFFFFF): 5.57:1
+ * - onPrimary (#FFFFFF) on primary (#C24141): 5.09:1 (AA)
+ * - primary (#C24141) on card (#FFFFFF): 5.09:1 (AA)
+ * - onPrimaryTint (#9E2F2F) on primaryTint (#FCEAEA): 6.24:1 (AA+)
+ * - onSuccessTint (#1F5C41) on successTint (#EAF5EF): 7.06:1 (AAA)
+ * - saturday (#365B7C) on card (#FFFFFF): 7.13:1 (AAA)
+ */
 export const colors = {
+  // Brand & Primary (ME)
   primary: '#C24141',
   onPrimary: '#FFFFFF',
   primaryTint: '#FCEAEA',
   onPrimaryTint: '#9E2F2F',
+
+  // Warm Paper Surfaces (4-tier hierarchy)
   surface: '#F5F0EA',
+  surfaceRaised: '#FAF7F2',
   card: '#FFFFFF',
   track: '#EAE3DA',
+
+  // Ink & Rules
   ink: '#1C1917',
   inkSoft: '#57534E',
+  inkMuted: '#6E675F',
   outline: '#8C857D',
   hairline: '#E4DDD4',
+
+  // Charcoal CTA (BOTH)
   charcoal: '#1C1917',
   onCharcoal: '#FAF8F5',
+
+  // Partner / Verified
   successTint: '#EAF5EF',
   onSuccessTint: '#1F5C41',
+
+  // Semantic / Calendar Accents
   warning: '#B87A1E',
   warningTint: '#FDF4E3',
   onWarningTint: '#7D5110',
+  saturday: '#365B7C',
+
+  // Overlay
   scrim: 'rgba(28, 25, 23, 0.35)',
 } as const
 
-/** Who a schedule is for: the signed-in person, their partner or both. */
+/** Who a schedule is for: color alone is never enough — pair with label via ownerMeta. */
 export const ownerColors = {
   ME: colors.primary,
   PARTNER: colors.onSuccessTint,
   BOTH: colors.charcoal,
 } as const
 
-export const radius = { sm: 8, md: 12, lg: 16, xl: 24, full: 9999 } as const
+export const ownerMeta = {
+  ME: {
+    label: '나',
+    dot: colors.primary,
+    tint: colors.primaryTint,
+    text: colors.onPrimaryTint,
+  },
+  PARTNER: {
+    label: '상대',
+    dot: colors.onSuccessTint,
+    tint: colors.successTint,
+    text: colors.onSuccessTint,
+  },
+  BOTH: {
+    label: '함께',
+    dot: colors.charcoal,
+    tint: colors.track,
+    text: colors.ink,
+  },
+} as const
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, section: 24 } as const
+export const radius = {
+  xs: 6,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 22,
+  full: 9999,
+} as const
 
-/** Content column width on tablets and in the browser. */
+/** Strict 4pt/4dp grid. */
+export const space = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  section: 24,
+  editorial: 32,
+} as const
+
 export const MAX_CONTENT_WIDTH = 448
 export const TAB_BAR_HEIGHT = 68
+export const MIN_TOUCH_TARGET = 48
 
-export const shadows: Record<'card' | 'segment' | 'tabBar', ViewStyle> = {
+/** Expands hit area of compact visual controls to at least 48x48. */
+export function hitSlopFor(visualWidth: number, visualHeight = visualWidth): Insets {
+  const horizontal = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - visualWidth) / 2))
+  const vertical = Math.max(0, Math.ceil((MIN_TOUCH_TARGET - visualHeight) / 2))
+  return { top: vertical, bottom: vertical, left: horizontal, right: horizontal }
+}
+
+/** Editorial hairline rule & card accent ribbon widths. */
+export const borders = {
+  hairline: StyleSheet.hairlineWidth,
+  ribbon: 3,
+  ring: 1.5,
+} as const
+
+/** Warm sepia-tinted elevation (replaces heavy gray stroke borders on cards). */
+export const shadows: Record<'none' | 'card' | 'segment' | 'floating' | 'tabBar', ViewStyle> = {
+  none: {},
   card: {
-    shadowColor: '#1C1917',
+    shadowColor: '#2B2118',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowOpacity: 0.055,
+    shadowRadius: 10,
     elevation: 1,
   },
   segment: {
-    shadowColor: '#1C1917',
+    shadowColor: '#2B2118',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.07,
+    shadowOpacity: 0.08,
     shadowRadius: 3,
     elevation: 1,
   },
+  floating: {
+    shadowColor: '#2B2118',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 4,
+  },
   tabBar: {
-    shadowColor: '#1C1917',
+    shadowColor: '#2B2118',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.06,
-    shadowRadius: 12,
+    shadowRadius: 14,
     elevation: 8,
   },
 }
+
+export const motion = {
+  fast: 140,
+  normal: 220,
+  sheetEasing: [0.2, 0, 0, 1] as const,
+  iosPressOpacity: 0.72,
+} as const
 
 export const fonts = {
   regular: 'NotoSansKR_400Regular',
@@ -74,11 +168,21 @@ const type = (
   fontFamily: string,
   fontSize: number,
   lineHeight: number,
-  letterSpacing = 0
-): TextStyle => ({ fontFamily, fontSize, lineHeight, letterSpacing, includeFontPadding: false })
+  letterSpacing = 0,
+  tabular = false
+): TextStyle => ({
+  fontFamily,
+  fontSize,
+  lineHeight,
+  letterSpacing,
+  includeFontPadding: false,
+  ...(tabular ? { fontVariant: ['tabular-nums'] } : null),
+})
 
+/** Every token stays >= 12pt with Korean includeFontPadding: false. */
 export const typography = {
-  displayLg: type(fonts.bold, 32, 38, -0.5),
+  displayLg: type(fonts.bold, 32, 38, -0.6, true),
+  editorialMonth: type(fonts.bold, 26, 32, -0.5, true),
   headlineLg: type(fonts.bold, 24, 32, -0.4),
   headlineMd: type(fonts.bold, 20, 28, -0.3),
   titleLg: type(fonts.semibold, 17, 24, -0.2),
@@ -89,5 +193,7 @@ export const typography = {
   labelMd: type(fonts.medium, 13, 18),
   labelSm: type(fonts.medium, 12, 16),
   labelSmStrong: type(fonts.semibold, 12, 16),
-  monoLg: type(fonts.mono, 22, 28, 2),
+  overline: type(fonts.semibold, 12, 16, 0.8, true),
+  timeMono: type(fonts.mono, 12, 18, 0.2, true),
+  monoLg: type(fonts.mono, 22, 28, 2, true),
 } as const

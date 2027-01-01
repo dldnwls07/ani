@@ -4,24 +4,33 @@ import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
 import { Icon } from '../ui/Icon'
 import { Button, IconButton, Txt } from '../ui/primitives'
-import { colors, radius, space } from '../ui/theme'
+import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
+const LEGEND_OWNERS = ['ME', 'PARTNER', 'BOTH'] as const
 type Calendar = ReturnType<typeof useCalendar>
 
 export function MonthNavigation({ calendar }: { calendar: Calendar }) {
   return (
     <View style={styles.navigation}>
-      <Button small kind="soft" label="오늘" onPress={calendar.goToToday} />
+      <Button
+        small
+        kind="soft"
+        label="오늘"
+        onPress={calendar.goToToday}
+        style={styles.todayButton}
+      />
       <IconButton
         icon="chevron_left"
         label={calendar.view === 'week' ? '이전 주' : '이전 달'}
+        size={36}
         onPress={calendar.showPrevious}
         style={styles.arrow}
       />
       <IconButton
         icon="chevron_right"
         label={calendar.view === 'week' ? '다음 주' : '다음 달'}
+        size={36}
         onPress={calendar.showNext}
         style={styles.arrow}
       />
@@ -34,10 +43,17 @@ interface MonthGridProps {
   anniversariesOn?: (day: Date) => string[]
   /** Dot colours of the day's schedules, one per person. */
   scheduleColorsOn?: (day: Date) => string[]
+  /** Shows color+label legend strip below the calendar (main calendar view). */
+  showLegend?: boolean
 }
 
 /** A grid of the visible days: whole weeks of a month, or one week. */
-export function MonthGrid({ calendar, anniversariesOn, scheduleColorsOn }: MonthGridProps) {
+export function MonthGrid({
+  calendar,
+  anniversariesOn,
+  scheduleColorsOn,
+  showLegend = false,
+}: MonthGridProps) {
   const { calendarDays } = calendar
   const weeks = Array.from({ length: calendarDays.length / 7 }, (_, i) =>
     calendarDays.slice(i * 7, i * 7 + 7)
@@ -50,7 +66,13 @@ export function MonthGrid({ calendar, anniversariesOn, scheduleColorsOn }: Month
           <Txt
             key={weekday}
             variant="labelSm"
-            color={index === 0 ? colors.onPrimaryTint : colors.inkSoft}
+            color={
+              index === 0
+                ? colors.onPrimaryTint
+                : index === 6
+                  ? colors.saturday
+                  : colors.inkMuted
+            }
             style={styles.weekday}
           >
             {weekday}
@@ -73,6 +95,27 @@ export function MonthGrid({ calendar, anniversariesOn, scheduleColorsOn }: Month
           ))}
         </View>
       ))}
+      {showLegend && (
+        <View style={styles.legend}>
+          {LEGEND_OWNERS.map((owner) => {
+            const meta = ownerMeta[owner]
+            return (
+              <View key={owner} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: meta.dot }]} />
+                <Txt variant="labelSm" color={colors.inkMuted}>
+                  {meta.label}
+                </Txt>
+              </View>
+            )
+          })}
+          <View style={styles.legendItem}>
+            <Icon name="favorite_fill" size={10} color={colors.primary} />
+            <Txt variant="labelSm" color={colors.inkMuted}>
+              기념일
+            </Txt>
+          </View>
+        </View>
+      )}
     </View>
   )
 }
@@ -99,8 +142,8 @@ function DayCell({
   if (!inPeriod) {
     return (
       <View style={styles.cell}>
-        <View style={styles.dayCircle}>
-          <Txt variant="bodySm" color={colors.outline} tabular>
+        <View style={[styles.dayCircle, styles.outOfPeriod]}>
+          <Txt variant="bodySm" color={colors.inkMuted} tabular>
             {format(day, 'd')}
           </Txt>
         </View>
@@ -108,15 +151,18 @@ function DayCell({
     )
   }
 
+  const weekday = day.getDay()
   const color = selected
     ? colors.onPrimary
     : anniversary !== ''
       ? colors.onPrimaryTint
       : today
         ? colors.primary
-        : day.getDay() === 0
+        : weekday === 0
           ? colors.onPrimaryTint
-          : colors.ink
+          : weekday === 6
+            ? colors.saturday
+            : colors.ink
   const label = [
     format(day, 'M월 d일 EEEE', { locale: ko }),
     today && '오늘',
@@ -141,7 +187,11 @@ function DayCell({
             selected && styles.selected,
           ]}
         >
-          <Txt variant={selected || anniversary !== '' || today ? 'labelMd' : 'bodySm'} color={color} tabular>
+          <Txt
+            variant={selected || anniversary !== '' || today ? 'labelMd' : 'bodySm'}
+            color={color}
+            tabular
+          >
             {format(day, 'd')}
           </Txt>
         </View>
@@ -149,7 +199,7 @@ function DayCell({
           {anniversary !== '' && (
             <Icon name="favorite_fill" size={9} color={colors.primary} />
           )}
-          {scheduleColors.map((dotColor) => (
+          {scheduleColors.slice(0, 3).map((dotColor) => (
             <View key={dotColor} style={[styles.dot, { backgroundColor: dotColor }]} />
           ))}
         </View>
@@ -160,9 +210,16 @@ function DayCell({
 
 const styles = StyleSheet.create({
   navigation: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  todayButton: { borderRadius: radius.full },
   arrow: { backgroundColor: colors.track, borderRadius: radius.full },
   month: { gap: space.xs },
-  weekdays: { flexDirection: 'row', paddingBottom: space.sm },
+  weekdays: {
+    flexDirection: 'row',
+    paddingBottom: space.sm,
+    marginBottom: space.xs,
+    borderBottomWidth: borders.hairline,
+    borderBottomColor: colors.hairline,
+  },
   weekday: { flex: 1, textAlign: 'center' },
   // Rows of equal columns: percentage widths can round up and push Saturday to the next line.
   week: { flexDirection: 'row' },
@@ -181,10 +238,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.full,
   },
-  today: { borderWidth: 1.5, borderColor: colors.primary },
+  outOfPeriod: { opacity: 0.4 },
+  today: { borderWidth: borders.ring, borderColor: colors.primary },
   anniversary: { backgroundColor: colors.primaryTint },
   selected: { backgroundColor: colors.primary },
-  pressed: { opacity: 0.7 },
+  pressed: { opacity: 0.72 },
   indicators: {
     height: 10,
     flexDirection: 'row',
@@ -193,4 +251,17 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   dot: { width: 5, height: 5, borderRadius: radius.full },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.lg,
+    marginTop: space.md,
+    paddingTop: space.sm,
+    borderTopWidth: borders.hairline,
+    borderTopColor: colors.hairline,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 6, height: 6, borderRadius: radius.full },
 })

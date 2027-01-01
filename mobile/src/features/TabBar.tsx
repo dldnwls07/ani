@@ -4,7 +4,7 @@ import { Tabs } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon, IconName } from '../ui/Icon'
 import { Txt } from '../ui/primitives'
-import { colors, MAX_CONTENT_WIDTH, radius, shadows, space, TAB_BAR_HEIGHT } from '../ui/theme'
+import { borders, colors, MAX_CONTENT_WIDTH, motion, radius, shadows, space, TAB_BAR_HEIGHT } from '../ui/theme'
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
@@ -104,7 +104,7 @@ function TabItem({ label, icon, focused, isAction = false, role, onPress }: TabI
 const styles = StyleSheet.create({
   bar: {
     backgroundColor: colors.card,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: borders.hairline,
     borderTopColor: colors.hairline,
     paddingTop: space.sm,
     ...shadows.tabBar,
@@ -131,5 +131,5 @@ const styles = StyleSheet.create({
   },
   pillActive: { backgroundColor: colors.primaryTint },
   pillAction: { backgroundColor: colors.charcoal },
-  pressed: { opacity: 0.72 },
+  pressed: { opacity: motion.iosPressOpacity },
 })
