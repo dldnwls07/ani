@@ -47,7 +47,6 @@ export default function LoginScreen() {
           placeholder="jihoon@example.com"
           keyboardType="email-address"
           autoCapitalize="none"
-          // "email" makes iOS open a Hide My Email bubble that blocks taps on the password field.
           autoComplete="username"
           autoCorrect={false}
           value={form.email}
@@ -59,7 +58,9 @@ export default function LoginScreen() {
           placeholder={isSignup ? '6자 이상 입력하세요' : '비밀번호를 입력하세요'}
           secureTextEntry
           autoCapitalize="none"
-          autoComplete={isSignup ? 'new-password' : 'current-password'}
+          // "new-password" opens the iOS strong password panel, which comes up blank and without a
+          // keyboard when the person arrives from another field.
+          autoComplete="current-password"
           value={form.password}
           onChangeText={form.setPassword}
           onSubmitEditing={() => canSubmit && void form.submit()}
