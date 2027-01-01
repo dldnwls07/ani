@@ -82,18 +82,9 @@ describe('disabled and loading', () => {
 })
 
 describe('iOS suggestions', () => {
-  it('moves the next control out of the way while a credential field is in use', async () => {
-    await render(
-      <Field label="비밀번호" testID="password" autoComplete="current-password" suggestionRoom={44} />
-    )
-    const room = () => StyleSheet.flatten(screen.root?.props.style).marginBottom
-    const input = screen.getByTestId('password')
-    expect(input.props.autoComplete).toBe('current-password')
-    expect(room()).toBe(0)
-    await fireEvent(input, 'focus')
-    expect(room()).toBe(44)
-    await fireEvent(input, 'blur')
-    expect(room()).toBe(0)
+  it('keeps the suggestion a credential field asks for', async () => {
+    await render(<Field label="비밀번호" testID="password" autoComplete="current-password" />)
+    expect(screen.getByTestId('password').props.autoComplete).toBe('current-password')
   })
 
   it('offers none in an ordinary field', async () => {

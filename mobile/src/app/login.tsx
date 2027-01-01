@@ -48,8 +48,6 @@ export default function LoginScreen() {
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="username"
-          // The next label already takes part of the space.
-          suggestionRoom={20}
           autoCorrect={false}
           value={form.email}
           onChangeText={form.setEmail}
@@ -63,7 +61,6 @@ export default function LoginScreen() {
           // "new-password" opens the iOS strong password panel, which comes up blank and without a
           // keyboard when the person arrives from another field.
           autoComplete="current-password"
-          suggestionRoom={44}
           value={form.password}
           onChangeText={form.setPassword}
           onSubmitEditing={() => canSubmit && void form.submit()}

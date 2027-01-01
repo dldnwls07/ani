@@ -1,7 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
-  Platform,
   StyleProp,
   StyleSheet,
   Text,
@@ -228,28 +227,18 @@ interface FieldProps extends TextInputProps {
   label: string
   icon?: IconName
   inputStyle?: StyleProp<TextStyle>
-  /**
-   * Extra space kept below while typing. iOS floats its saved-password suggestion there, up to
-   * 51pt under the field, and it would take the taps meant for the control it covers.
-   */
-  suggestionRoom?: number
 }
 
 export function Field({
   label,
   icon,
   inputStyle,
-  suggestionRoom = 0,
   // Only fields that ask for it get a suggestion; iOS guesses for the others.
   autoComplete = 'off',
-  onFocus,
-  onBlur,
   ...input
 }: FieldProps) {
-  const [isFocused, setIsFocused] = useState(false)
-  const room = Platform.OS === 'ios' && isFocused ? suggestionRoom : 0
   return (
-    <View style={[styles.field, { marginBottom: room }]}>
+    <View style={styles.field}>
       <Txt variant="labelMd">{label}</Txt>
       <View>
         {icon && (
@@ -263,14 +252,6 @@ export function Field({
           selectionColor={colors.primary}
           {...input}
           autoComplete={autoComplete}
-          onFocus={(event) => {
-            setIsFocused(true)
-            onFocus?.(event)
-          }}
-          onBlur={(event) => {
-            setIsFocused(false)
-            onBlur?.(event)
-          }}
           style={[styles.input, icon && styles.inputWithIcon, inputStyle]}
         />
       </View>
