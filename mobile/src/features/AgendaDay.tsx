@@ -5,14 +5,13 @@ import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
   getScheduleKey,
   getScheduleOwner,
-  getScheduleOwnerLabel,
   getScheduleRecurrenceLabel,
   getScheduleShortTime,
   getScheduleTimeLabel,
 } from '@/hooks/scheduleLabels'
 import { Icon } from '../ui/Icon'
 import { Card, IconButton, Txt } from '../ui/primitives'
-import { colors, ownerColors, radius, space } from '../ui/theme'
+import { borders, colors, ownerColors, ownerMeta, radius, space } from '../ui/theme'
 import { DeleteButton } from './DeleteButton'
 
 interface AgendaDayProps {
@@ -56,7 +55,8 @@ export function AgendaDay(props: AgendaDayProps) {
 function MilestoneRow({ title }: { title: string }) {
   return (
     <Card style={styles.anniversary}>
-      <View style={styles.anniversaryHeader}>
+      <View style={[styles.ribbon, { backgroundColor: colors.primary }]} />
+      <View style={styles.anniversaryBody}>
         <View style={styles.anniversaryIcon}>
           <Icon name="favorite_fill" size={16} color={colors.primary} />
         </View>
@@ -86,21 +86,26 @@ function ScheduleRow({
 }) {
   const isPrivate = schedule.scheduleType !== 'SHARED'
   const recurrence = getScheduleRecurrenceLabel(schedule)
+  const owner = getScheduleOwner(schedule, userId)
+  const meta = ownerMeta[owner]
+
   return (
     <Card style={styles.row}>
-      <Txt variant="labelMd" color={colors.inkSoft} tabular style={styles.time}>
+      <View style={[styles.ribbon, { backgroundColor: ownerColors[owner] }]} />
+      <Txt variant="timeMono" color={colors.inkSoft} tabular style={styles.time}>
         {getScheduleShortTime(schedule, day)}
       </Txt>
       <View style={styles.text}>
         <Txt variant="titleMd">{schedule.title}</Txt>
-        <View style={styles.detail}>
-          {isPrivate ? (
-            <Icon name="lock" size={13} color={colors.inkSoft} />
-          ) : (
-            <View style={[styles.ownerDot, { backgroundColor: ownerColors[getScheduleOwner(schedule, userId)] }]} />
-          )}
-          <Txt variant="bodySm" color={colors.inkSoft} tabular style={styles.text}>
-            {`${getScheduleTimeLabel(schedule, day)} · ${getScheduleOwnerLabel(schedule, userId)}`}
+        <View style={styles.metaRow}>
+          <View style={[styles.ownerPill, { backgroundColor: meta.tint }]}>
+            <Txt variant="labelSmStrong" color={meta.text}>
+              {meta.label}
+            </Txt>
+          </View>
+          {isPrivate && <Icon name="lock" size={13} color={colors.inkMuted} />}
+          <Txt variant="bodySm" color={colors.inkMuted} tabular style={styles.flexShrink}>
+            {getScheduleTimeLabel(schedule, day)}
           </Txt>
         </View>
         {recurrence && (
@@ -145,6 +150,7 @@ function AnniversaryRow({
   return (
     <Card style={styles.anniversary}>
       <View style={styles.anniversaryHeader}>
+        <View style={[styles.ribbon, { backgroundColor: colors.primary }]} />
         <View style={styles.anniversaryIcon}>
           <Icon name="favorite_fill" size={16} color={colors.primary} />
         </View>
@@ -170,20 +176,33 @@ function AnniversaryRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', padding: space.lg },
-  time: { width: 48, lineHeight: 22 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', padding: space.lg, gap: space.md },
+  ribbon: { width: borders.ribbon, alignSelf: 'stretch', borderRadius: radius.full },
+  time: { width: 52, paddingTop: 2 },
   text: { flex: 1, gap: space.xs },
+  flexShrink: { flexShrink: 1 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
+  ownerPill: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    borderRadius: radius.xs,
+  },
   detail: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  ownerDot: { width: 7, height: 7, borderRadius: radius.full },
   more: { alignSelf: 'center' },
-  anniversary: { padding: space.lg, backgroundColor: colors.primaryTint },
+  anniversary: {
+    padding: space.lg,
+    backgroundColor: colors.primaryTint,
+    flexDirection: 'row',
+    gap: space.md,
+  },
+  anniversaryBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   anniversaryIcon: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.card,
     borderRadius: radius.full,
   },
-  anniversaryHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  anniversaryHeader: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
 })

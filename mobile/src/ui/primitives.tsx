@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native'
 import { Icon, IconName } from './Icon'
-import { colors, radius, shadows, space, typography } from './theme'
+import { colors, hitSlopFor, motion, radius, shadows, space, typography } from './theme'
 
 interface TxtProps extends TextProps {
   variant?: keyof typeof typography
@@ -77,7 +77,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
       disabled={isDisabled}
-      hitSlop={small ? 7 : undefined}
+      hitSlop={small ? hitSlopFor(48, 34) : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -126,7 +126,7 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       // Keeps the touch target at 48dp/pt while the drawn button stays at the design size.
-      hitSlop={Math.max(0, (48 - size) / 2)}
+      hitSlop={hitSlopFor(size)}
       onPress={onPress}
       style={({ pressed }) => [
         styles.iconButton,
@@ -295,6 +295,7 @@ export function Segmented<T extends string>({
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
+            hitSlop={{ top: 6, bottom: 6 }}
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.segmentSelected]}
           >
@@ -366,7 +367,7 @@ const styles = StyleSheet.create({
   thumbOn: { transform: [{ translateX: 20 }] },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
-  pressed: { opacity: 0.7 },
+  pressed: { opacity: motion.iosPressOpacity },
   disabled: { opacity: 0.45 },
   card: {
     backgroundColor: colors.card,
@@ -444,7 +445,9 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
+    minHeight: 36,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: space.sm,
     borderWidth: 1,
     borderColor: 'transparent',
