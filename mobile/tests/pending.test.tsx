@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native'
 import { useAuthForm } from '@/hooks/useAuthForm'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
+import { getPlaceCategoryLabel } from '@/hooks/wishCategories'
 import { authUseCase, datePlannerUseCase } from '@/infrastructure/di/usecases'
 
 jest.mock('@/infrastructure/di/usecases', () => ({
@@ -33,4 +34,8 @@ it('keeps the reason of a failed date course until it is dismissed', async () =>
 
   planner().clear()
   expect(planner().error).toBeNull()
+})
+
+it('names place categories in Korean and leaves unknown ones as they are', () => {
+  expect(['EXHIBITION', 'WALK', '분식'].map(getPlaceCategoryLabel)).toEqual(['전시', '산책', '분식'])
 })

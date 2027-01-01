@@ -15,7 +15,7 @@
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
 | `assets/social/` | 웹·모바일 공용 로그인 제공사 로고(공식 파일). 다시 그리거나 색을 바꾸지 않음 |
 | `supabase/` | `schema.sql`(전체 스키마: 테이블·RLS·`match_couple`), `migrations/`(기존 DB에 적용할 변경. `schema.sql`에도 똑같이 넣고 테스트가 확인), Deno Edge Function (`tsc` 검사 제외) |
-| `tests/` | Vitest 기반 자동 테스트 |
+| `tests/`, `mobile/tests/` | Vitest 자동 테스트, 모바일 화면 부품 테스트(Jest, React Native Testing Library) |
 
 지켜야 할 방향: `app·components·mobile·hooks → application → domain ← infrastructure`.
 
@@ -35,7 +35,7 @@
 | `npm --prefix mobile run ios` | Expo 앱 실행 (`android`, `web`도 있음) |
 | `npm run typecheck` | TypeScript 타입 검사 (웹 + 모바일, `tsc --noEmit`) |
 | `npm run lint` | ESLint 검사 (`next/core-web-vitals`, 계층 import 규칙, `max-lines` 600) |
-| `npm test` | Vitest 테스트 실행 (`vitest run`) |
+| `npm test` | Vitest 테스트와 모바일 Jest 테스트 실행 (`npm --prefix mobile test`) |
 | `npm run build` | Next.js 프로덕션 빌드 |
 | `npm run check` | `.github/workflows` 부재 확인 + `typecheck` + `lint` + `test` + `build` 일괄 실행 |
 | `git config core.hooksPath .githooks` | pre-push 훅 활성화 (푸시 전 `npm run check` 자동 실행) |
@@ -61,7 +61,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 `.agents/GEMINI.md`, `.agents/rules/ai-team-standards.md`(Antigravity용)에서 이어받은 것입니다. 두 파일은 그대로 둡니다.
 
 - 사용자와의 대화와 `PLAN.md`, `TODO.md` 등 문서는 한국어. 코드 주석, 변수명, 커밋 메시지는 영어.
-- App Router만 사용, 스타일은 Tailwind 유틸리티 클래스만(인라인 스타일 금지), 아이콘은 lucide-react. 모바일은 `StyleSheet`와 `mobile/src/ui/theme.ts` 토큰, `mobile/src/ui/Icon.tsx`를 씁니다.
+- App Router만 사용, 스타일은 Tailwind 유틸리티 클래스만(인라인 스타일 금지), 아이콘은 lucide-react. 모바일은 `StyleSheet`와 `mobile/src/ui/theme.ts` 토큰, `mobile/src/ui/Icon.tsx`를 씁니다. 누를 수 있는 것은 `Pressable` 대신 `mobile/src/ui/Touchable.tsx`로 만듭니다(ESLint로 강제).
 - 컴포넌트는 `PascalCase`, 함수는 `camelCase`. `any` 금지(`eslint.config.mjs`에서 `error`로 강제).
 - 비밀키는 하드코딩하지 않습니다.
 - 인증, 권한(RLS·RPC), 입력 검증, 외부 호출 API를 바꿀 때는 보안 점검을 거칩니다.
@@ -106,7 +106,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - **6 (강제 수단)**:
   - `.githooks/pre-push`(`git config core.hooksPath .githooks`): `npm run check` 실행 및 `.github/workflows/` 부재 확인
   - `eslint.config.mjs`: `eslint-config-next/core-web-vitals`, `eslint-config-next/typescript`, 계층 import 제한(`no-restricted-imports`), `@typescript-eslint/no-explicit-any`, `max-lines` 600
-  - `vitest` 기반 자동 테스트(`tests/`)
+  - `vitest` 기반 자동 테스트(`tests/`), 모바일 Jest 테스트(`mobile/tests/`)
 - **8 (전체 CI)**: 로컬에서 `npm run check` (`check:no-ci`, `typecheck`, `lint`, `test`, `build`). 배포 설정 파일은 저장소에 없고 GitHub 배포 기록도 0건이므로, 배포가 설정되기 전에는 배포 단계를 건너뜁니다.
 - **11 (스킬)**: 화면이 있으므로 UI 작업에는 hallmark(새 화면), Impeccable, unslop이 해당합니다. 인증·RLS·API 라우트 작업에는 cloudflare/security-audit-skill. `.agents/skills/`(gstack, superpowers)는 Antigravity용입니다.
 - **12**: `.github/workflows/`는 없습니다. 만들지 않습니다(`check:no-ci` 및 `pre-push` 훅으로 차단).
