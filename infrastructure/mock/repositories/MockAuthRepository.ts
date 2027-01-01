@@ -59,6 +59,15 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: null, error: null }
   }
 
+  async saveChosenNickname(nickname: string): Promise<Result<void>> {
+    if (this.currentUser) this.currentUser = { ...this.currentUser, nickname }
+    return { data: null, error: null }
+  }
+
+  async fetchUserMetadata(): Promise<Result<Record<string, unknown>>> {
+    return { data: { nickname: this.currentUser?.nickname }, error: null }
+  }
+
   async getSession(): Promise<Result<AuthSession>> {
     if (!this.currentUser) return { data: null, error: null }
     return {

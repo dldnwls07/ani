@@ -45,11 +45,9 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
 
   const enterApp = async () => {
     const session = await refreshSessionStores()
-    if (session.status !== 'authenticated') {
-      setError(
-        (session.status === 'unauthenticated' && session.error) ||
-          '프로필을 불러오지 못했습니다. 다시 시도해 주세요.'
-      )
+    if (session.status === 'stale') return
+    if (session.status === 'unauthenticated') {
+      setError(session.error || '프로필을 불러오지 못했습니다. 다시 시도해 주세요.')
       return
     }
     onAuthenticated(session.hasCouple)

@@ -7,6 +7,8 @@ import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { discardPendingRefreshes, refreshSessionStores } from '@/hooks/useSessionActions'
+import { sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
 import { resolveRouteRedirect } from '@/hooks/useSessionSync'
 
 describe('Auth & Couple stores have no hardcoded fake users', () => {
@@ -23,7 +25,7 @@ describe('Auth & Couple stores have no hardcoded fake users', () => {
 
 describe('Route access guard (resolveRouteRedirect)', () => {
   it('blocks unauthenticated users from protected routes and redirects to /login', () => {
-    const anon = { isAuthenticated: false, hasCouple: false }
+    const anon = { isAuthenticated: false, hasCouple: false, needsNickname: false }
     expect(resolveRouteRedirect('/dashboard', anon)).toBe('/login')
     expect(resolveRouteRedirect('/calendar', anon)).toBe('/login')
     expect(resolveRouteRedirect('/wishlist', anon)).toBe('/login')
@@ -33,7 +35,7 @@ describe('Route access guard (resolveRouteRedirect)', () => {
   })
 
   it('routes authenticated users without a couple to /onboarding', () => {
-    const uncoupled = { isAuthenticated: true, hasCouple: false }
+    const uncoupled = { isAuthenticated: true, hasCouple: false, needsNickname: false }
     expect(resolveRouteRedirect('/dashboard', uncoupled)).toBe('/onboarding')
     expect(resolveRouteRedirect('/calendar', uncoupled)).toBe('/onboarding')
     expect(resolveRouteRedirect('/wishlist', uncoupled)).toBe('/onboarding')
@@ -42,12 +44,23 @@ describe('Route access guard (resolveRouteRedirect)', () => {
   })
 
   it('allows coupled users into app pages and redirects them away from /login and /onboarding', () => {
-    const coupled = { isAuthenticated: true, hasCouple: true }
+    const coupled = { isAuthenticated: true, hasCouple: true, needsNickname: false }
     expect(resolveRouteRedirect('/dashboard', coupled)).toBeNull()
     expect(resolveRouteRedirect('/calendar', coupled)).toBeNull()
     expect(resolveRouteRedirect('/wishlist', coupled)).toBeNull()
     expect(resolveRouteRedirect('/login', coupled)).toBe('/dashboard')
     expect(resolveRouteRedirect('/onboarding', coupled)).toBe('/dashboard')
+    expect(resolveRouteRedirect('/nickname', coupled)).toBe('/dashboard')
+  })
+
+  it('holds people without a chosen nickname on /nickname, coupled or not', () => {
+    for (const hasCouple of [true, false]) {
+      const unnamed = { isAuthenticated: true, hasCouple, needsNickname: true }
+      for (const path of ['/dashboard', '/onboarding', '/login', '/']) {
+        expect(resolveRouteRedirect(path, unnamed)).toBe('/nickname')
+      }
+      expect(resolveRouteRedirect('/nickname', unnamed)).toBeNull()
+    }
   })
 })
 
@@ -62,11 +75,14 @@ describe('SessionBootstrapUseCase', () => {
     getSession: vi.fn().mockResolvedValue({ data: null, error: null }),
     onAuthStateChange: vi.fn(() => () => {}),
     setAutoRefresh: vi.fn(),
+    fetchUserMetadata: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    saveChosenNickname: vi.fn().mockResolvedValue({ data: null, error: null }),
   })
 
   const baseUserRepo = (): IUserRepository => ({
     findById: vi.fn().mockResolvedValue({ data: null, error: null }),
     ensureProfile: vi.fn(),
+    updateNickname: vi.fn().mockResolvedValue({ data: null, error: null }),
     updateStatus: vi.fn().mockResolvedValue({ data: null, error: null }),
   })
 
@@ -143,6 +159,7 @@ describe('SessionBootstrapUseCase', () => {
     expect(result.error).toBeNull()
     expect(result.data?.status).toBe('authenticated')
     expect(result.data?.user?.nickname).toBe('Alice')
+    expect(result.data?.needsNickname).toBe(false)
     expect(result.data?.couple).toBeNull()
   })
 
@@ -203,6 +220,53 @@ describe('SessionBootstrapUseCase', () => {
     expect(result.data?.partner?.nickname).toBe('Bob')
   })
 
+  it('asks for a nickname when the account only has the provider name', async () => {
+    const authRepo = baseAuthRepo()
+    vi.mocked(authRepo.getSession).mockResolvedValue({
+      data: { accessToken: 'tok', user: { id: 'u-1', userMetadata: { full_name: 'Google Name' } } },
+      error: null,
+    })
+    const userRepo = baseUserRepo()
+    vi.mocked(userRepo.findById).mockResolvedValue({
+      data: {
+        id: 'u-1',
+        email: '',
+        nickname: 'Google Name',
+        statusMessage: '온라인',
+        statusUpdatedAt: '2026-12-27T00:00:00.000Z',
+        createdAt: '2026-12-27T00:00:00.000Z',
+      },
+      error: null,
+    })
+    const useCase = new SessionBootstrapUseCase(authRepo, userRepo, baseCoupleRepo())
+    expect((await useCase.hydrateSession()).data?.needsNickname).toBe(true)
+
+    // Chosen on another device, or unknown because the server cannot be asked: do not ask again.
+    vi.mocked(authRepo.fetchUserMetadata).mockResolvedValueOnce({ data: { nickname: '지니' }, error: null })
+    expect((await useCase.hydrateSession()).data?.needsNickname).toBe(false)
+    vi.mocked(authRepo.fetchUserMetadata).mockResolvedValueOnce({ data: null, error: 'offline' })
+    expect((await useCase.hydrateSession()).data?.needsNickname).toBe(false)
+  })
+
+  it('saves a trimmed nickname and marks the account only after the profile is updated', async () => {
+    const authRepo = baseAuthRepo()
+    const userRepo = baseUserRepo()
+    const useCase = new SessionBootstrapUseCase(authRepo, userRepo, baseCoupleRepo())
+
+    for (const invalid of ['   ', 'a'.repeat(51)]) {
+      expect((await useCase.chooseNickname('u-1', invalid)).error).toBeTruthy()
+    }
+    expect(userRepo.updateNickname).not.toHaveBeenCalled()
+
+    vi.mocked(userRepo.updateNickname).mockResolvedValueOnce({ data: null, error: 'offline' })
+    expect((await useCase.chooseNickname('u-1', '지니')).error).toBe('offline')
+    expect(authRepo.saveChosenNickname).not.toHaveBeenCalled()
+
+    expect(await useCase.chooseNickname('u-1', ' 지니 ')).toEqual({ data: '지니', error: null })
+    expect(userRepo.updateNickname).toHaveBeenLastCalledWith('u-1', '지니')
+    expect(authRepo.saveChosenNickname).toHaveBeenCalledWith('지니')
+  })
+
   it('propagates status update failure cleanly', async () => {
     const userRepo = baseUserRepo()
     vi.mocked(userRepo.updateStatus).mockResolvedValue({ data: null, error: 'RLS denied' })
@@ -210,6 +274,27 @@ describe('SessionBootstrapUseCase', () => {
 
     const res = await useCase.updateStatus('u-1', '식사 중')
     expect(res.error).toBe('RLS denied')
+  })
+})
+
+describe('refreshSessionStores', () => {
+  it('drops a slow refresh that started before the nickname was saved', async () => {
+    let finish: (value: Awaited<ReturnType<typeof sessionBootstrapUseCase.hydrateSession>>) => void = () => {}
+    vi.spyOn(sessionBootstrapUseCase, 'hydrateSession').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    const pending = refreshSessionStores()
+    discardPendingRefreshes()
+    finish({
+      data: { status: 'authenticated', user: null, couple: null, partner: null, needsNickname: true },
+      error: null,
+    })
+
+    expect(await pending).toEqual({ status: 'stale' })
+    expect(useAuthStore.getState().needsNickname).toBe(false)
+    vi.restoreAllMocks()
   })
 })
 
