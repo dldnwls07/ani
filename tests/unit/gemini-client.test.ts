@@ -5,6 +5,7 @@ import {
   generateGeminiText,
   getGeminiModelName,
   resetGeminiFallbackForTesting,
+  stripEmoji,
 } from '@/infrastructure/ai/geminiClient'
 
 const ok = () => Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'hi' }] } }] })
@@ -83,5 +84,26 @@ describe('generateGeminiText model fallback', () => {
     stubModels(() => fail(503), () => fail(503))
     await expect(generate()).rejects.toMatchObject({ statusCode: 503 })
     expect(calls).toEqual(['primary', 'fallback'])
+  })
+})
+
+describe('stripEmoji', () => {
+  it('removes emoji from replies and keeps the text, numbers and JSON intact', () => {
+    expect(stripEmoji('반가워요! 💕 오늘은 2곳이에요 ❤️‍🔥✨')).toBe('반가워요! 오늘은 2곳이에요')
+    expect(stripEmoji('1️⃣ 성수동 👍🏽\n🇰🇷 서울 ©2027')).toBe('1 성수동\n 서울 ©2027')
+    expect(JSON.parse(stripEmoji('{"title":"💕 성수 코스","n":3}'))).toEqual({ title: ' 성수 코스', n: 3 })
+  })
+
+  it('applies to every model reply and tells the model not to use emoji', async () => {
+    let body = ''
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      body = String(init?.body)
+      return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: '안녕하세요 😊' }] } }] })
+    })
+    await expect(generateGeminiText({ contents: 'hi', timeoutMs: 15_000 })).resolves.toBe('안녕하세요')
+    expect(body).toContain('이모지')
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   })
 })

@@ -6,7 +6,8 @@ import { motion } from 'framer-motion'
 import { Heart, Mail, Lock, User, ArrowRight, Loader2 } from 'lucide-react'
 import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
 import googleLogo from '@/assets/social/google.png'
-import { AuthMode, useAuthForm } from '@/hooks/useAuthForm'
+import kakaoSymbol from '@/assets/social/kakao.png'
+import { useAuthForm } from '@/hooks/useAuthForm'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -54,23 +55,6 @@ export default function AuthPage() {
           </motion.div>
           <h1 className="text-2xl font-extrabold text-gray-800">우리사이</h1>
           <p className="text-sm text-gray-400 mt-1">우리만의 공간</p>
-        </div>
-
-        <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
-          {(['login', 'signup'] as AuthMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => switchMode(m)}
-              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                mode === m
-                  ? 'bg-white text-gray-800 shadow-sm'
-                  : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              {m === 'login' ? '로그인' : '회원가입'}
-            </button>
-          ))}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -151,23 +135,42 @@ export default function AuthPage() {
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <>
-                <span>{mode === 'login' ? '로그인' : '시작하기'}</span>
+                <span>{mode === 'login' ? '로그인' : '회원가입'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-100"></div>
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-rose-50/50 px-2 text-gray-400">또는</span>
-          </div>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+          className="w-full mt-3 py-2 text-xs text-gray-500 hover:text-gray-700 active:opacity-60 disabled:opacity-60"
+        >
+          {mode === 'login' ? '처음이신가요?' : '이미 계정이 있나요?'}{' '}
+          <span className="font-semibold text-rose-600">
+            {mode === 'login' ? '회원가입' : '로그인'}
+          </span>
+        </button>
+
+        <div className="flex items-center gap-3 my-6 text-xs text-gray-500">
+          <div className="flex-1 border-t border-gray-200" />
+          또는
+          <div className="flex-1 border-t border-gray-200" />
         </div>
 
         <div className="space-y-3">
+          <button
+            id="kakao-login-btn"
+            type="button"
+            disabled={loading}
+            onClick={() => void signInWithProvider('kakao')}
+            className="w-full py-3 bg-[#FEE500] rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-black/85 hover:brightness-95 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
+          >
+            <Image src={kakaoSymbol} alt="" className="w-[19px] h-[18px]" />
+            <span>카카오 로그인</span>
+          </button>
           <button
             id="google-login-btn"
             type="button"

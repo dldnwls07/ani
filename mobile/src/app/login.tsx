@@ -1,18 +1,14 @@
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
 import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
-import { AuthMode, OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
+import { OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { EntryScreen } from '../features/EntryScreen'
 import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
-import { Button, Field, Notice, Segmented, Txt } from '../ui/primitives'
+import { Button, Field, Notice, Txt } from '../ui/primitives'
 import { colors, space } from '../ui/theme'
 
-const MODES: { value: AuthMode; label: string }[] = [
-  { value: 'login', label: '로그인' },
-  { value: 'signup', label: '회원가입' },
-]
 const MIN_PASSWORD_LENGTH = 6
 
 async function openOAuthPage(url: string): Promise<OAuthReturnParams | null> {
@@ -35,8 +31,6 @@ export default function LoginScreen() {
 
   return (
     <EntryScreen title="우리사이" subtitle="둘만의 일정과 일상을 가볍게 정리하는 공간">
-      <Segmented label="인증 방식" options={MODES} value={form.mode} onChange={form.switchMode} />
-
       <View style={styles.form}>
         {isSignup && (
           <Field
@@ -53,7 +47,7 @@ export default function LoginScreen() {
           placeholder="jihoon@example.com"
           keyboardType="email-address"
           autoCapitalize="none"
-          autoComplete="email"
+          autoComplete="username"
           autoCorrect={false}
           value={form.email}
           onChangeText={form.setEmail}
@@ -64,7 +58,9 @@ export default function LoginScreen() {
           placeholder={isSignup ? '6자 이상 입력하세요' : '비밀번호를 입력하세요'}
           secureTextEntry
           autoCapitalize="none"
-          autoComplete={isSignup ? 'new-password' : 'current-password'}
+          // "new-password" opens the iOS strong password panel, which comes up blank and without a
+          // keyboard when the person arrives from another field.
+          autoComplete="current-password"
           value={form.password}
           onChangeText={form.setPassword}
           onSubmitEditing={() => canSubmit && void form.submit()}
@@ -77,6 +73,19 @@ export default function LoginScreen() {
           disabled={!canSubmit}
           onPress={() => void form.submit()}
         />
+        <Pressable
+          accessibilityRole="button"
+          disabled={form.loading}
+          onPress={() => form.switchMode(isSignup ? 'login' : 'signup')}
+          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+        >
+          <Txt variant="bodySm" color={colors.inkSoft}>
+            {isSignup ? '이미 계정이 있나요?' : '처음이신가요?'}{' '}
+            <Txt variant="labelMd" color={colors.primary}>
+              {isSignup ? '로그인' : '회원가입'}
+            </Txt>
+          </Txt>
+        </Pressable>
       </View>
 
       <View style={styles.form}>
@@ -98,6 +107,8 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   form: { gap: space.lg },
-  divider: { paddingTop: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: { flex: 1, height: 1, backgroundColor: colors.hairline },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
 })

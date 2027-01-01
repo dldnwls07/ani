@@ -3,6 +3,15 @@ import { ApiError, GoogleGenAI } from '@google/genai'
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
 export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
+const NO_EMOJI_RULE = '이모지, 이모티콘, 장식용 기호(하트, 별 등)는 절대 쓰지 마세요.'
+const EMOJI =
+  /[ \t]*(?:(?![©®™])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3])+/gu
+
+/** Models add emoji even when told not to. */
+export function stripEmoji(text: string): string {
+  return text.replace(EMOJI, '').trim()
+}
+
 /** Share of a call's time budget the primary model may use before the fallback takes over. */
 const PRIMARY_TIMEOUT_SHARE = 0.6
 const PRIMARY_COOLDOWN_MS = 5 * 60_000
@@ -88,7 +97,7 @@ async function callModel(
       contents: options.contents,
       config: {
         abortSignal: controller.signal,
-        ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+        systemInstruction: [options.systemInstruction, NO_EMOJI_RULE].filter(Boolean).join('\n'),
         ...(options.jsonMode
           ? {
               responseMimeType: 'application/json',
@@ -100,7 +109,7 @@ async function callModel(
       },
     })
 
-    return response.text ?? ''
+    return stripEmoji(response.text ?? '')
   } catch (err: unknown) {
     if (controller.signal.aborted) {
       throw new GeminiClientError('AI 응답 시간이 초과되었습니다.', 504)
