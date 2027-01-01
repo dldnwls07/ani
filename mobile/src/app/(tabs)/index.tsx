@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Link } from 'expo-router'
 import { addDays, format, formatDistanceToNowStrict, parseISO, startOfDay } from 'date-fns'
 import { ko } from 'date-fns/locale'
@@ -15,9 +15,10 @@ import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
 import { Icon, IconName } from '../../ui/Icon'
 import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
+import { ChipRow } from '../../ui/ChipRow'
 import { Screen } from '../../ui/Screen'
 import { Sheet, useSheetBottomPadding } from '../../ui/Sheet'
-import { colors, radius, space } from '../../ui/theme'
+import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from '../../ui/theme'
 import { Touchable } from '../../ui/Touchable'
 
 const STATUS_ICONS: Record<StatusLabel, IconName> = {
@@ -140,13 +141,7 @@ function StatusCard({ partner }: { partner: User | null }) {
         )}
       </Txt>
       <Notice message={error} />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityLabel="내 상태 선택"
-        style={styles.statuses}
-        contentContainerStyle={styles.statusesContent}
-      >
+      <ChipRow accessibilityLabel="내 상태 선택">
         {STATUS_LABELS.map((label) => {
           const selected = status === label
           return (
@@ -164,7 +159,7 @@ function StatusCard({ partner }: { partner: User | null }) {
             />
           )
         })}
-      </ScrollView>
+      </ChipRow>
     </Card>
   )
 }
@@ -184,9 +179,9 @@ function TodayCard() {
           오늘의 일정
         </Txt>
         <Link href="/calendar" asChild>
-          <Touchable accessibilityRole="link" hitSlop={12}>
+          <Touchable accessibilityRole="link" hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.labelMd.lineHeight)}>
             <Txt variant="labelMd" color={colors.inkSoft}>
-              달력 보기 →
+              캘린더 보기 →
             </Txt>
           </Touchable>
         </Link>
@@ -239,7 +234,7 @@ function PlannerCard() {
         </Txt>
       </View>
       <Txt variant="bodySm" color={colors.onCharcoal} style={styles.plannerText}>
-        기존 일정과 위시리스트를 반영해 실제 장소를 찾아요
+        기존 일정과 저장한 장소를 반영해 실제 장소를 찾아요
       </Txt>
       <Button
         kind="outline"
@@ -292,8 +287,6 @@ const styles = StyleSheet.create({
   daysCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   daysText: { flexShrink: 1, gap: space.xs },
   milestone: { alignSelf: 'center' },
-  statuses: { marginHorizontal: -space.xl },
-  statusesContent: { gap: space.sm, paddingHorizontal: space.xl },
   status: { paddingHorizontal: space.md },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   todayRow: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm },

@@ -11,8 +11,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 
 const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
   index: { label: '홈', icon: 'home', activeIcon: 'home_fill' },
-  calendar: { label: '달력', icon: 'calendar_today', activeIcon: 'calendar_today_fill' },
-  wishlist: { label: '위시', icon: 'bookmark', activeIcon: 'bookmark_fill' },
+  calendar: { label: '캘린더', icon: 'calendar_today', activeIcon: 'calendar_today_fill' },
+  wishlist: { label: '저장', icon: 'bookmark', activeIcon: 'bookmark_fill' },
 }
 
 export function TabBar({
@@ -45,7 +45,7 @@ export function TabBar({
           )
         })}
         <TabItem
-          label="비서"
+          label="AI"
           icon={chatOpen ? 'chat_bubble_fill' : 'chat_bubble'}
           active={chatOpen}
           role="button"

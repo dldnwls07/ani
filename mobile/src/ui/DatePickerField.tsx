@@ -100,7 +100,7 @@ export function DatePickerField({
           <Icon name="calendar_today" size={16} color={colors.inkSoft} />
           <Txt
             variant="bodyMd"
-            color={displayText ? colors.ink : colors.outline}
+            color={displayText ? colors.ink : colors.inkMuted}
             tabular
             style={styles.valueText}
           >

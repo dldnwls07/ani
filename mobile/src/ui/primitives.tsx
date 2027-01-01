@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native'
 import { Icon, IconName } from './Icon'
-import { colors, hitSlopFor, radius, shadows, space, typography } from './theme'
+import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, shadows, space, typography } from './theme'
 import { Touchable } from './Touchable'
 
 interface TxtProps extends TextProps {
@@ -137,6 +137,10 @@ export function IconButton({
   )
 }
 
+const CHIP_HEIGHT = 36
+/** Invisible touch area above and below a chip or a segment. */
+export const CHIP_TOUCH_SLOP = (MIN_TOUCH_TARGET - CHIP_HEIGHT) / 2
+
 const CHIP_COLORS = {
   tint: { background: colors.primaryTint, text: colors.onPrimaryTint, border: colors.primary },
   charcoal: { background: colors.charcoal, text: colors.onCharcoal, border: colors.charcoal },
@@ -174,7 +178,7 @@ export function Chip({
       accessibilityState={{ selected }}
       disabled={disabled}
       busy={loading}
-      hitSlop={{ top: 6, bottom: 6 }}
+      hitSlop={{ top: CHIP_TOUCH_SLOP, bottom: CHIP_TOUCH_SLOP }}
       onPress={onPress}
       style={[
         styles.chip,
@@ -255,7 +259,7 @@ export function Field({
         )}
         <TextInput
           accessibilityLabel={label}
-          placeholderTextColor={colors.outline}
+          placeholderTextColor={colors.inkMuted}
           selectionColor={colors.primary}
           {...input}
           autoComplete={autoComplete}
@@ -351,7 +355,7 @@ export function Segmented<T extends string>({
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            hitSlop={{ top: 6, bottom: 6 }}
+            hitSlop={{ top: CHIP_TOUCH_SLOP, bottom: CHIP_TOUCH_SLOP }}
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.segmentSelected]}
           >
@@ -392,7 +396,7 @@ export function SwitchRow({
 
 const styles = StyleSheet.create({
   switchRow: {
-    minHeight: 48,
+    minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -440,7 +444,7 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   button: {
-    minHeight: 44,
+    minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -458,6 +462,7 @@ const styles = StyleSheet.create({
   },
   iconButton: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   chip: {
+    minHeight: CHIP_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -481,7 +486,7 @@ const styles = StyleSheet.create({
     ...typography.bodyMd,
     // A line height on TextInput shifts the text off-centre on iOS.
     lineHeight: undefined,
-    minHeight: 46,
+    minHeight: MIN_TOUCH_TARGET,
     color: colors.ink,
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -508,7 +513,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: 36,
+    minHeight: CHIP_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: space.sm,

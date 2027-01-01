@@ -7,7 +7,7 @@ import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { EntryScreen } from '../features/EntryScreen'
 import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
 import { Button, Field, Notice, Txt } from '../ui/primitives'
-import { colors, space } from '../ui/theme'
+import { colors, MIN_TOUCH_TARGET, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 
 const MIN_PASSWORD_LENGTH = 6
@@ -84,7 +84,7 @@ export default function LoginScreen() {
         >
           <Txt variant="bodySm" color={colors.inkSoft}>
             {isSignup ? '이미 계정이 있나요?' : '처음이신가요?'}{' '}
-            <Txt variant="labelMd" color={colors.primary}>
+            <Txt variant="labelMd" color={colors.onPrimaryTint}>
               {isSignup ? '로그인' : '회원가입'}
             </Txt>
           </Txt>
@@ -113,5 +113,5 @@ const styles = StyleSheet.create({
   form: { gap: space.lg },
   divider: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: { flex: 1, height: 1, backgroundColor: colors.hairline },
-  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  link: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
 })

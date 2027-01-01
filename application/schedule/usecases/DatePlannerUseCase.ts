@@ -63,7 +63,7 @@ export class DatePlannerUseCase {
       return { data: null, error: `일정 조회 실패: ${schedules.error}` }
     }
     if (wishlist.error) {
-      return { data: null, error: `위시리스트 조회 실패: ${wishlist.error}` }
+      return { data: null, error: `저장한 장소 조회 실패: ${wishlist.error}` }
     }
 
     const { data, error } = await this.apiClient.post<{

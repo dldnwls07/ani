@@ -35,7 +35,7 @@ export class MockWishlistRepository implements IWishlistRepository {
 
   async setAgreement(id: UUID, userId: UUID, agrees: boolean): Promise<Result<UUID[]>> {
     const wish = this.mockWishlist.find((w) => w.id === id)
-    if (!wish) return { data: null, error: '위시를 찾을 수 없습니다.' }
+    if (!wish) return { data: null, error: '장소를 찾을 수 없습니다.' }
     wish.agreedBy = withAgreement(wish.agreedBy, userId, agrees)
     return { data: wish.agreedBy, error: null }
   }

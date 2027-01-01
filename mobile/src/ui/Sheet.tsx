@@ -1,18 +1,29 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useState } from 'react'
 import {
   Animated,
   Easing,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { colors, MAX_CONTENT_WIDTH, radius, space } from './theme'
+import { colors, MAX_CONTENT_WIDTH, motion, radius, space } from './theme'
 import { IconButton, Txt } from './primitives'
+
+const DRAG_START = 4
+const DISMISS_DISTANCE = 120
+const DISMISS_VELOCITY = 0.8
+
+/** A long pull or a quick flick down closes the sheet. Anything less springs back. */
+export function isDismissDrag(distance: number, velocity: number): boolean {
+  return distance > DISMISS_DISTANCE || (distance > DRAG_START && velocity > DISMISS_VELOCITY)
+}
 
 interface SheetProps {
   visible: boolean
@@ -28,6 +39,16 @@ interface SheetProps {
   heightRatio?: number
 }
 
+function slideTo(offset: Animated.Value, toValue: number, duration: number) {
+  return Animated.timing(offset, {
+    toValue,
+    duration,
+    easing: Easing.bezier(...motion.sheetEasing),
+    // The native driver can start before the modal mounts its view and leave the sheet 48pt low.
+    useNativeDriver: false,
+  })
+}
+
 export function Sheet({
   visible,
   onClose,
@@ -39,19 +60,32 @@ export function Sheet({
   heightRatio,
 }: SheetProps) {
   const insets = useSafeAreaInsets()
+  const { height: windowHeight } = useWindowDimensions()
   const [offset] = useState(() => new Animated.Value(0))
 
   useEffect(() => {
     if (!visible) return
     offset.setValue(48)
-    Animated.timing(offset, {
-      toValue: 0,
-      duration: 220,
-      easing: Easing.bezier(0.2, 0, 0, 1),
-      // The native driver can start before the modal mounts its view and leave the sheet 48pt low.
-      useNativeDriver: false,
-    }).start()
+    slideTo(offset, 0, motion.normal).start()
   }, [offset, visible])
+
+  const drag = useMemo(
+    () =>
+      PanResponder.create({
+        // Taps still reach the close button: only a clear downward move becomes a drag.
+        onMoveShouldSetPanResponder: (_event, { dx, dy }) => dy > DRAG_START && dy > Math.abs(dx),
+        onPanResponderMove: (_event, { dy }) => offset.setValue(Math.max(0, dy)),
+        onPanResponderRelease: (_event, { dy, vy }) => {
+          if (isDismissDrag(dy, vy)) {
+            slideTo(offset, windowHeight, motion.fast).start(onClose)
+          } else {
+            slideTo(offset, 0, motion.normal).start()
+          }
+        },
+        onPanResponderTerminate: () => slideTo(offset, 0, motion.normal).start(),
+      }),
+    [offset, onClose, windowHeight]
+  )
 
   return (
     <Modal
@@ -84,7 +118,7 @@ export function Sheet({
             { transform: [{ translateY: offset }] },
           ]}
         >
-          <View style={styles.header}>
+          <View {...drag.panHandlers} style={styles.header}>
             <View style={styles.handle} />
             {header ?? (
               <View style={styles.titleRow}>

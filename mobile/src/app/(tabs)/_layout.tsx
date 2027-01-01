@@ -29,8 +29,8 @@ export default function TabsLayout() {
         )}
       >
         <Tabs.Screen name="index" options={{ title: '홈' }} />
-        <Tabs.Screen name="calendar" options={{ title: '달력' }} />
-        <Tabs.Screen name="wishlist" options={{ title: '위시' }} />
+        <Tabs.Screen name="calendar" options={{ title: '캘린더' }} />
+        <Tabs.Screen name="wishlist" options={{ title: '저장' }} />
       </Tabs>
       <ChatSheet visible={isChatOpen} onClose={() => setIsChatOpen(false)} />
       <DateCourseSheet onSaved={() => router.navigate('/calendar')} />

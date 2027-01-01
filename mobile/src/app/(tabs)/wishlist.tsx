@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import type { WishCategory, WishItem } from '@/domain/wishlist/entities/WishItem'
@@ -8,6 +8,7 @@ import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useWishlist } from '@/hooks/useWishlist'
 import { WishSheet } from '../../features/WishSheet'
 import { WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
+import { ChipRow } from '../../ui/ChipRow'
 import { openLink } from '../../ui/openLink'
 import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
@@ -38,19 +39,13 @@ export default function WishlistScreen() {
         header={
           <>
             <Txt variant="headlineMd" accessibilityRole="header">
-              위시리스트
+              저장
             </Txt>
             <Button small kind="primary" icon="add" label="추가" onPress={form.open} />
           </>
         }
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          accessibilityLabel="카테고리 필터"
-          style={styles.filters}
-          contentContainerStyle={styles.filtersContent}
-        >
+        <ChipRow accessibilityLabel="카테고리 필터">
           {FILTERS.map(({ value, label }) => (
             <Chip
               key={value}
@@ -60,7 +55,7 @@ export default function WishlistScreen() {
               onPress={() => setFilter(value)}
             />
           ))}
-        </ScrollView>
+        </ChipRow>
         {/* Nothing has loaded yet, so the error is about loading. */}
         <Notice message={error} onDismiss={clearError} onRetry={isLoaded ? undefined : retry} />
         <View style={styles.list}>
@@ -72,13 +67,13 @@ export default function WishlistScreen() {
               onToggle={() => void toggleAgree(wish)}
             />
           ))}
-          {!isLoaded && !error && <LoadingRow label="위시리스트를 불러오고 있어요" />}
+          {!isLoaded && !error && <LoadingRow label="저장한 장소를 불러오고 있어요" />}
           {isLoaded && !error && visible.length === 0 && (
             <Card>
               <Txt variant="titleMd">
                 {filter === 'ALL'
-                  ? '아직 담아둔 곳이 없어요'
-                  : `담아둔 ${WISH_CATEGORY_LABELS[filter]} 위시가 없어요`}
+                  ? '아직 저장한 장소가 없어요'
+                  : `저장한 ${WISH_CATEGORY_LABELS[filter]} 장소가 없어요`}
               </Txt>
               <Txt variant="bodySm" color={colors.inkSoft}>
                 함께 가고 싶은 곳을 추가해 보세요
@@ -154,8 +149,6 @@ function WishCard({
 }
 
 const styles = StyleSheet.create({
-  filters: { marginHorizontal: -space.xl, flexGrow: 0 },
-  filtersContent: { gap: space.sm, paddingHorizontal: space.xl },
   list: { gap: space.md },
   row: {
     flexDirection: 'row',
