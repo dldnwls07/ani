@@ -5,6 +5,7 @@ import {
   resetRateLimiterForTesting,
   setTokenVerifierForTesting,
 } from '@/infrastructure/api/authGuard'
+import { resetGeminiFallbackForTesting } from '@/infrastructure/ai/geminiClient'
 import { isNameMatch } from '@/infrastructure/places/placeValidator'
 
 const originalFetch = globalThis.fetch
@@ -45,6 +46,7 @@ function authedRequest(url: string, body: unknown, token = 'valid-token'): Reque
 
 describe('Date Planner & AI API protection and honest failure handling', () => {
   beforeEach(() => {
+    resetGeminiFallbackForTesting()
     resetRateLimiterForTesting()
     setTokenVerifierForTesting(async (token) =>
       token === 'valid-token' ? { id: 'user-1', email: 'alice@example.com' } : null
@@ -462,6 +464,22 @@ describe('Date Planner & AI API protection and honest failure handling', () => {
     process.env.GEMINI_API_KEY = 'your-gemini-api-key'
     const placeholderRes = await chatPOST(authedRequest('http://localhost/api/chat', { message: '안녕' }))
     expect(placeholderRes.status).toBe(503)
+  })
+
+  it.each([429, 503])('reports a Gemini %i as temporarily unavailable on chat and date-planner', async (status) => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({ error: { code: status, message: 'upstream detail' } }, status))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const responses = await Promise.all([
+      chatPOST(authedRequest('http://localhost/api/chat', { message: '안녕' })),
+      datePlannerPOST(authedRequest('http://localhost/api/date-planner', { targetDate: '2026-12-27' })),
+    ])
+    for (const res of responses) {
+      expect(res.status).toBe(503)
+      const body = (await res.json()) as { error: string }
+      expect(body.error).toContain('잠시 후 다시 시도')
+      expect(body.error).not.toContain('upstream detail')
+    }
   })
 
   it('aborts with 429 on quota failure even when Gemini emits a malformed item alongside a valid one', async () => {

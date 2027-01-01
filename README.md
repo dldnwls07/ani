@@ -70,7 +70,7 @@ cp .env.local.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | 필수 | Supabase 프로젝트 URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 필수 | Supabase anon public 키 |
 | `GEMINI_API_KEY` | 필수 | Google AI Studio Gemini API 키 |
-| `GEMINI_MODEL` | 선택 | 사용할 Gemini 모델명 (기본값: `gemini-3.8-flash`) |
+| `GEMINI_MODEL` | 선택 | 사용할 Gemini 모델명 (기본값: `gemini-3.8-flash`). 과부하·한도 초과·시간 초과면 5분 동안 `gemini-3.5-flash-lite`로 자동 전환 |
 | `NAVER_CLIENT_ID` | 장소 검증 시 필수* | NAVER API HUB (NCP) 검색 API Client ID |
 | `NAVER_CLIENT_SECRET` | 장소 검증 시 필수* | NAVER API HUB (NCP) 검색 API Client Secret |
 | `KAKAO_REST_API_KEY` | 장소 검증 시 필수* | 카카오 로컬 REST API 키 |

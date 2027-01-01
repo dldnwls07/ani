@@ -41,7 +41,7 @@
 | `git config core.hooksPath .githooks` | pre-push 훅 활성화 (푸시 전 `npm run check` 자동 실행) |
 | `graphify update .` | 지식 그래프 갱신 (`schema.sql`은 `tree_sitter_sql`이 없어 그래프에서 빠짐) |
 
-환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
+환경 변수(`.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`, 막히면 `gemini-3.5-flash-lite`로 자동 전환), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
 모바일(`mobile/.env.local`): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_BASE_URL`. 앱에 포함되는 값이므로 서버 키를 넣지 않습니다.
 Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
