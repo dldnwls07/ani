@@ -9,7 +9,7 @@ import type { User } from '@/domain/user/entities/User'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
-import { getScheduleShortTime } from '@/hooks/scheduleLabels'
+import { getScheduleKey, getScheduleShortTime } from '@/hooks/scheduleLabels'
 import { useSchedules } from '@/hooks/useSchedules'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { Icon, IconName } from '../../ui/Icon'
@@ -197,7 +197,7 @@ function TodayCard() {
         <View>
           {todays.map((schedule, index) => (
             <View
-              key={schedule.id}
+              key={getScheduleKey(schedule)}
               style={[
                 styles.todayRow,
                 index === 0 ? styles.firstRow : styles.divided,

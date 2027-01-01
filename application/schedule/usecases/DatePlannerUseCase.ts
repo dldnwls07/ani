@@ -4,6 +4,7 @@
 import { addDays, startOfDay } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
+import { expandSchedules } from '@/domain/schedule/utils/recurrence'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
 import { parseLocalDateString } from '@/domain/shared/localDate'
@@ -53,8 +54,9 @@ export class DatePlannerUseCase {
       return { data: null, error: '올바른 날짜를 선택해 주세요.' }
     }
 
+    const dayRange = { start: startOfDay(day), end: addDays(startOfDay(day), 1) }
     const [schedules, wishlist] = await Promise.all([
-      this.scheduleRepository.findByRange(coupleId, { start: startOfDay(day), end: addDays(day, 1) }),
+      this.scheduleRepository.findByRange(coupleId, dayRange),
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
     if (schedules.error) {
@@ -68,7 +70,7 @@ export class DatePlannerUseCase {
       data?: DateCourse
       meta?: { verified?: boolean }
     }>('/api/date-planner', {
-      schedules: (schedules.data ?? [])
+      schedules: expandSchedules(schedules.data ?? [], dayRange)
         .filter((s) => doesScheduleOverlapDay(s, day))
         .map(toBusyTime),
       wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),

@@ -1,6 +1,9 @@
 import { format } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { AttendeeForViewer, getAttendeeForViewer } from '@/domain/schedule/utils/attendee'
+import { parseRecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import { getScheduleDaySpan, isShorterThanDay } from '@/domain/schedule/utils/scheduleDate'
+import { getRecurrenceLabel } from './recurrenceLabels'
 
 /** When the schedule takes place on `day`, for example "19:00 – 21:00" or "종일 · 2/3일". */
 export function getScheduleTimeLabel(schedule: Schedule, day: Date): string {
@@ -23,7 +26,37 @@ export function getScheduleShortTime(schedule: Schedule, day: Date): string {
   return dayNumber > 1 ? '이어짐' : format(new Date(schedule.startDatetime), 'HH:mm')
 }
 
+const ATTENDEE_LABELS = { ME: '나', PARTNER: '상대', BOTH: '함께' } as const
+
+/** Choices for who a schedule is for. */
+export const ATTENDEE_OPTIONS = (['BOTH', 'ME', 'PARTNER'] as const).map((value) => ({
+  value,
+  label: ATTENDEE_LABELS[value],
+}))
+
+/** Who the schedule is for. Older schedules only know who added them. */
 export function getScheduleOwnerLabel(schedule: Schedule, userId: string | undefined): string {
   if (schedule.scheduleType !== 'SHARED') return '나만 보기'
+  const attendee = getAttendeeForViewer(schedule, userId)
+  if (attendee) return ATTENDEE_LABELS[attendee]
   return schedule.creatorId === userId ? '내가 추가' : '상대가 추가'
+}
+
+/** Whose colour a schedule gets. Older schedules go to whoever added them. */
+export function getScheduleOwner(schedule: Schedule, userId: string | undefined): AttendeeForViewer {
+  return (
+    getAttendeeForViewer(schedule, userId) ?? (schedule.creatorId === userId ? 'ME' : 'PARTNER')
+  )
+}
+
+/** Marks a schedule that repeats, for example "매주 반복". */
+export function getScheduleRecurrenceLabel(schedule: Schedule): string | null {
+  if (schedule.recurringScheduleId) return '반복 중 이 일정만 변경됨'
+  const rule = schedule.recurrenceRule ? parseRecurrenceRule(schedule.recurrenceRule) : null
+  return rule && `${getRecurrenceLabel(rule)} 반복`
+}
+
+/** Occurrences of one series share its id. */
+export function getScheduleKey({ id, originalDate }: Schedule): string {
+  return `${id}-${originalDate ?? ''}`
 }

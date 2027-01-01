@@ -6,7 +6,11 @@ import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 export interface IScheduleRepository {
   findByCoupleId(coupleId: UUID): Promise<Result<Schedule[]>>
-  /** Schedules that overlap the range, including ones that began before it. */
+  findById(id: UUID): Promise<Result<Schedule>>
+  /**
+   * Stored schedules that can matter for the range: those overlapping it, every series that began
+   * before its end, and the exceptions of series. `expandSchedules` turns them into occurrences.
+   */
   findByRange(coupleId: UUID, range: DateRange): Promise<Result<Schedule[]>>
   create(schedule: Omit<Schedule, 'id' | 'createdAt'>): Promise<Result<Schedule>>
   update(id: UUID, data: Partial<Schedule>): Promise<Result<Schedule>>

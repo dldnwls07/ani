@@ -1,0 +1,28 @@
+// ============================================================
+// Who a schedule is for (Domain layer). Stored from the creator's side, shown from the viewer's.
+// ============================================================
+import { Schedule, ScheduleAttendee } from '@/domain/schedule/entities/Schedule'
+
+export type AttendeeForViewer = 'ME' | 'PARTNER' | 'BOTH'
+
+export function getAttendeeForViewer(
+  { attendee, creatorId }: Pick<Schedule, 'attendee' | 'creatorId'>,
+  userId: string | undefined
+): AttendeeForViewer | null {
+  if (!attendee || attendee === 'BOTH') return attendee ?? null
+  return (attendee === 'CREATOR') === (creatorId === userId) ? 'ME' : 'PARTNER'
+}
+
+export function toStoredAttendee(attendee: AttendeeForViewer, isCreator: boolean): ScheduleAttendee {
+  if (attendee === 'BOTH') return 'BOTH'
+  return (attendee === 'ME') === isCreator ? 'CREATOR' : 'PARTNER'
+}
+
+/** The same person, seen from a new creator, when the partner takes over an occurrence. */
+export function reframeAttendee(
+  attendee: Schedule['attendee'],
+  isSameCreator: boolean
+): Schedule['attendee'] {
+  if (!attendee || attendee === 'BOTH' || isSameCreator) return attendee
+  return attendee === 'CREATOR' ? 'PARTNER' : 'CREATOR'
+}

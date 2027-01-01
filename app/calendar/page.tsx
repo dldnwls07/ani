@@ -1,14 +1,20 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Plus, MapPin, Clock, Sparkles, X, Trash2, CalendarDays, Sun, Edit2, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, MapPin, Clock, Sparkles, X, CalendarDays, Sun, Edit2, AlertCircle } from 'lucide-react'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useSchedules } from '@/hooks/useSchedules'
-import { getScheduleOwnerLabel, getScheduleShortTime, getScheduleTimeLabel } from '@/hooks/scheduleLabels'
+import {
+  getScheduleKey,
+  getScheduleOwnerLabel,
+  getScheduleRecurrenceLabel,
+  getScheduleShortTime,
+  getScheduleTimeLabel,
+} from '@/hooks/scheduleLabels'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { BottomNav } from '@/components/BottomNav'
 import { ScheduleFormModal } from '@/components/ScheduleFormModal'
@@ -35,18 +41,11 @@ export default function CalendarPage() {
     schedules,
     error: scheduleError,
     clearError,
-    deleteSchedule,
   } = useSchedules(visibleRange)
   const form = useScheduleForm(selectedDate)
 
   const anniversaries = useAnniversaries()
   const pageError = scheduleError ?? anniversaries.error
-
-  const handleDeleteSchedule = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!window.confirm('일정을 삭제하시겠습니까?')) return
-    await deleteSchedule(id)
-  }
 
   const selectedSchedules = selectedDate
     ? schedules.filter((s) => doesScheduleOverlapDay(s, selectedDate))
@@ -190,10 +189,10 @@ export default function CalendarPage() {
               selectedSchedules.map((s) => {
                 const isAllDaySchedule = s.isAllDay
                 const locationName = s.locationData?.name
-                const canDelete = Boolean(user && s.creatorId === user.id)
+                const recurrence = getScheduleRecurrenceLabel(s)
                 return (
                   <motion.div
-                    key={s.id}
+                    key={getScheduleKey(s)}
                     initial={{ opacity: 0, x: 10 }}
                     animate={{ opacity: 1, x: 0 }}
                     onClick={() => form.openEdit(s)}
@@ -215,6 +214,9 @@ export default function CalendarPage() {
                         <span className="text-[10px] font-bold text-gray-500">
                           {getScheduleOwnerLabel(s, user?.id)}
                         </span>
+                        {recurrence && (
+                          <span className="text-[10px] font-bold text-gray-500">{recurrence}</span>
+                        )}
                         {locationName && (
                           <span className="px-2 py-0.5 bg-rose-50/50 text-[10px] font-bold text-rose-400 rounded-full border border-rose-100/50 flex items-center gap-1">
                             <MapPin className="w-3 h-3" /> {locationName}
@@ -233,15 +235,6 @@ export default function CalendarPage() {
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
-                      {canDelete && (
-                        <button
-                          aria-label="일정 삭제"
-                          onClick={(e) => handleDeleteSchedule(s.id, e)}
-                          className="p-2 text-gray-300 hover:text-rose-400"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
                     </div>
                   </motion.div>
                 )

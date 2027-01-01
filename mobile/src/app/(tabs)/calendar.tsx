@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
+import { getScheduleOwner } from '@/hooks/scheduleLabels'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { type CalendarView, useCalendar } from '@/hooks/useCalendar'
@@ -22,16 +23,17 @@ const VIEWS: { value: CalendarView; label: string }[] = [
   { value: 'agenda', label: '목록' },
 ]
 
+const OWNERS = ['BOTH', 'ME', 'PARTNER'] as const
+
 export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
   const calendar = useCalendar()
   const { selectedDate, view } = calendar
-  const { schedules, error, isLoaded, clearError, deleteSchedule } = useSchedules(
+  const { schedules, error, isLoaded, clearError } = useSchedules(
     calendar.visibleRange
   )
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
-  const { editing } = form
 
   // The partner's anniversaries are not delivered live, so they load when the screen opens.
   const { reload } = anniversaries
@@ -39,11 +41,8 @@ export default function CalendarScreen() {
 
   const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
   const scheduleColorsOn = (day: Date) => {
-    const creators = schedulesOn(day).map((s) => s.creatorId === userId)
-    return [
-      ...(creators.includes(true) ? [ownerColors.me] : []),
-      ...(creators.includes(false) ? [ownerColors.partner] : []),
-    ]
+    const owners = new Set(schedulesOn(day).map((s) => getScheduleOwner(s, userId)))
+    return OWNERS.filter((owner) => owners.has(owner)).map((owner) => ownerColors[owner])
   }
 
   const agendaDays =
@@ -126,9 +125,6 @@ export default function CalendarScreen() {
         form={form}
         anniversaryForm={anniversaries.form}
         day={selectedDate}
-        onDelete={
-          editing && editing.creatorId === userId ? () => deleteSchedule(editing.id) : undefined
-        }
       />
     </>
   )

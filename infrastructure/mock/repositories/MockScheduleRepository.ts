@@ -10,14 +10,15 @@ export class MockScheduleRepository implements IScheduleRepository {
     return { data: filtered, error: null }
   }
 
-  async findByRange(coupleId: UUID, { start, end }: DateRange): Promise<Result<Schedule[]>> {
-    const filtered = this.schedules.filter(s => {
-      if (s.coupleId !== coupleId) return false
-      const sStart = new Date(s.startDatetime)
-      const sEnd = new Date(s.endDatetime)
-      return sStart < end && sEnd >= start
-    })
+  async findById(id: UUID): Promise<Result<Schedule>> {
+    const schedule = this.schedules.find(s => s.id === id)
+    return schedule ? { data: schedule, error: null } : { data: null, error: '일정을 찾을 수 없습니다.' }
+  }
 
+  async findByRange(coupleId: UUID, { end }: DateRange): Promise<Result<Schedule[]>> {
+    const filtered = this.schedules.filter(
+      s => s.coupleId === coupleId && (s.recurringScheduleId || new Date(s.startDatetime) < end)
+    )
     return { data: filtered, error: null }
   }
 

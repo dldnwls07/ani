@@ -32,7 +32,8 @@ export function DeleteButton({
         style={styles.confirmButton}
         onPress={() => {
           setDeleting(true)
-          void onDelete()
+          // Still here after a failure: the button must work again.
+          void onDelete().finally(() => setDeleting(false))
         }}
       />
     </View>
