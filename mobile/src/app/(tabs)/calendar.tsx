@@ -15,9 +15,9 @@ import { AgendaDay } from '../../features/AgendaDay'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
 import { Icon } from '../../ui/Icon'
-import { Button, Card, LoadingRow, Notice, Segmented, Txt } from '../../ui/primitives'
+import { Button, Card, IconButton, LoadingRow, Notice, Segmented, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
-import { colors, ownerColors, radius, space } from '../../ui/theme'
+import { colors, MIN_TOUCH_TARGET, ownerColors, radius, space } from '../../ui/theme'
 
 const VIEWS: { value: CalendarView; label: string }[] = [
   { value: 'month', label: '월' },
@@ -87,7 +87,25 @@ export default function CalendarScreen() {
       >
         <Notice message={error} onRetry={retry} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
-        <Segmented label="캘린더 보기" options={VIEWS} value={view} onChange={calendar.setView} />
+        <View style={styles.toolbar}>
+          <View style={styles.views}>
+            <Segmented
+              label="캘린더 보기"
+              options={VIEWS}
+              value={view}
+              onChange={calendar.setView}
+            />
+          </View>
+          <IconButton
+            icon="add"
+            label="일정 추가"
+            size={MIN_TOUCH_TARGET}
+            iconSize={20}
+            color={colors.onPrimary}
+            onPress={form.openAdd}
+            style={styles.add}
+          />
+        </View>
         {view !== 'agenda' && (
           <Card style={styles.grid}>
             <MonthGrid
@@ -98,32 +116,11 @@ export default function CalendarScreen() {
             />
           </Card>
         )}
-        {view === 'agenda' && (
-          <Button
-            kind="primary"
-            icon="add"
-            label="일정 추가"
-            onPress={form.openAdd}
-            style={styles.pillCta}
-          />
-        )}
         {agendaDays.map((day) => (
           <View key={day.toISOString()} style={styles.agenda}>
-            <View style={styles.agendaHeader}>
-              <Txt variant="titleLg" accessibilityRole="header" tabular style={styles.agendaTitle}>
-                {format(day, 'M월 d일 EEEE', { locale: ko })}
-              </Txt>
-              {view !== 'agenda' && (
-                <Button
-                  small
-                  kind="primary"
-                  icon="add"
-                  label="일정 추가"
-                  onPress={form.openAdd}
-                  style={styles.addPill}
-                />
-              )}
-            </View>
+            <Txt variant="titleLg" accessibilityRole="header" tabular>
+              {format(day, 'M월 d일 EEEE', { locale: ko })}
+            </Txt>
             <AgendaDay
               day={day}
               schedules={schedulesOn(day)}
@@ -186,17 +183,11 @@ export default function CalendarScreen() {
 
 const styles = StyleSheet.create({
   masthead: { gap: 2 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  views: { flex: 1 },
+  add: { backgroundColor: colors.primary },
   grid: { paddingHorizontal: space.md, paddingVertical: space.lg, borderRadius: radius.xl },
   agenda: { gap: space.sm, paddingTop: space.xs },
-  agendaHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-    marginBottom: space.xs,
-  },
-  agendaTitle: { flexShrink: 1 },
-  addPill: { minHeight: 36, borderRadius: radius.full },
   pillCta: { borderRadius: radius.full },
   emptyCard: {
     alignItems: 'center',

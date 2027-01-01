@@ -19,6 +19,12 @@ export function getScheduleTimeLabel(schedule: Schedule, day: Date): string {
   return `종일 · ${position}`
 }
 
+/** The end of a timed schedule that starts and ends on `day`. */
+export function getScheduleEndTime(schedule: Schedule, day: Date): string | null {
+  if (schedule.isAllDay || getScheduleDaySpan(schedule, day).dayCount > 1) return null
+  return format(new Date(schedule.endDatetime), 'HH:mm')
+}
+
 /** Fits the narrow time column in front of a title. */
 export function getScheduleShortTime(schedule: Schedule, day: Date): string {
   if (schedule.isAllDay) return '종일'
