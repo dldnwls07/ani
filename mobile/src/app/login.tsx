@@ -47,7 +47,8 @@ export default function LoginScreen() {
           placeholder="jihoon@example.com"
           keyboardType="email-address"
           autoCapitalize="none"
-          autoComplete="email"
+          // "email" makes iOS open a Hide My Email bubble that blocks taps on the password field.
+          autoComplete="username"
           autoCorrect={false}
           value={form.email}
           onChangeText={form.setEmail}
