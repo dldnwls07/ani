@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { searchNaver } from '@/infrastructure/places/placeValidator'
+import { isNameMatch, searchNaver } from '@/infrastructure/places/placeValidator'
 
 describe('searchNaver (NAVER API HUB)', () => {
   const originalFetch = globalThis.fetch
@@ -20,7 +20,7 @@ describe('searchNaver (NAVER API HUB)', () => {
     vi.restoreAllMocks()
   })
 
-  it('calls NAVER API HUB local search endpoint with NCP headers and parses items', async () => {
+  it('calls NAVER API HUB local search endpoint with NCP headers and links to Naver Map instead of the business website', async () => {
     const fetchMock = vi.fn(async () => {
       return new Response(
         JSON.stringify({
@@ -30,11 +30,11 @@ describe('searchNaver (NAVER API HUB)', () => {
               address: '서울 성동구 성수동2가',
               roadAddress: '서울 성동구 아차산로9길 8',
               category: '카페',
-              link: 'https://map.naver.com/p/entry/1234',
+              link: 'https://onionkr.com/',
               telephone: '02-1234-5678',
             },
             {
-              title: 'Unsafe Link Place',
+              title: '주소/없는 가게?',
               link: 'javascript:alert(1)',
             },
           ],
@@ -71,23 +71,35 @@ describe('searchNaver (NAVER API HUB)', () => {
           address: '서울 성동구 성수동2가',
           roadAddress: '서울 성동구 아차산로9길 8',
           category: '카페',
-          mapUrl: 'https://map.naver.com/p/entry/1234',
+          mapUrl: `https://map.naver.com/p/search/${encodeURIComponent('서울 성동구 어니언 성수')}`,
           phone: '02-1234-5678',
           source: 'naver',
           verified: true,
         },
         {
-          name: 'Unsafe Link Place',
+          name: '주소/없는 가게?',
           address: '',
           roadAddress: '',
           category: '',
-          mapUrl: undefined,
+          mapUrl: `https://map.naver.com/p/search/${encodeURIComponent('주소/없는 가게?')}`,
           phone: '',
           source: 'naver',
           verified: true,
         },
       ],
     })
+  })
+
+  it('decodes HTML entities in titles so names match and display correctly', async () => {
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ items: [{ title: '<b>H&amp;M</b> 명동' }, { title: 'A&amp;lt;B' }] }))
+    )
+
+    const { results } = await searchNaver('H&M')
+
+    expect(results.map((place) => place.name)).toEqual(['H&M 명동', 'A&lt;B'])
+    expect(results[0].mapUrl).toBe(`https://map.naver.com/p/search/${encodeURIComponent('H&M 명동')}`)
+    expect(isNameMatch('H&M', results[0].name)).toBe(true)
   })
 
   it('skips network call when credentials are missing', async () => {

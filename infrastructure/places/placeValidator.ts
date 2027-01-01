@@ -28,7 +28,6 @@ interface NaverLocalItem {
   address?: string
   roadAddress?: string
   category?: string
-  link?: string
   telephone?: string
 }
 
@@ -43,6 +42,29 @@ interface KakaoLocalDocument {
 
 const DEFAULT_FETCH_TIMEOUT_MS = 6000
 const NAVER_LOCAL_SEARCH_URL = 'https://naverapihub.apigw.ntruss.com/search/v1/local'
+
+const NAVER_MAP_SEARCH_URL = 'https://map.naver.com/p/search'
+
+/** Naver returns titles as HTML: matches wrapped in <b>, special characters as entities. */
+function parseNaverTitle(title: string): string {
+  return title
+    .replace(/<\/?b>/gi, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim()
+}
+
+/**
+ * Naver's `link` field is the business's own website, and the API returns no place ID,
+ * so the map link is a Naver Map search for the verified name within its district.
+ */
+function buildNaverMapUrl(name: string, address: string): string {
+  const district = address.trim().split(/\s+/).slice(0, 2).join(' ')
+  return `${NAVER_MAP_SEARCH_URL}/${encodeURIComponent(`${district} ${name}`.trim())}`
+}
 
 export function getPlaceProviderStatus(): PlaceProviderStatus {
   const naverConfigured = Boolean(
@@ -117,16 +139,19 @@ export async function searchNaver(
     return {
       results: items
         .filter((item): item is NaverLocalItem & { title: string } => typeof item.title === 'string')
-        .map((item) => ({
-          name: item.title.replace(/<\/?b>/gi, '').trim(),
-          address: item.address ?? '',
-          roadAddress: item.roadAddress ?? '',
-          category: item.category ?? '',
-          mapUrl: sanitizeExternalUrl(item.link) ?? undefined,
-          phone: item.telephone ?? '',
-          source: 'naver' as const,
-          verified: true,
-        })),
+        .map((item) => {
+          const name = parseNaverTitle(item.title)
+          return {
+            name,
+            address: item.address ?? '',
+            roadAddress: item.roadAddress ?? '',
+            category: item.category ?? '',
+            mapUrl: buildNaverMapUrl(name, item.roadAddress || item.address || ''),
+            phone: item.telephone ?? '',
+            source: 'naver' as const,
+            verified: true,
+          }
+        }),
       quotaExceeded: false,
       failed: false,
     }
