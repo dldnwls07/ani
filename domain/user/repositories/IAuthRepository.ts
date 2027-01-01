@@ -15,6 +15,13 @@ export interface AuthSession {
 
 export type SocialProvider = 'kakao' | 'google' | 'apple'
 
+export type AuthStateChangeEvent =
+  | 'SIGNED_IN'
+  | 'SIGNED_OUT'
+  | 'TOKEN_REFRESHED'
+  | 'USER_UPDATED'
+  | 'OTHER'
+
 /** What a native provider dialog returns, as opposed to the browser redirect. */
 export interface ProviderIdToken {
   provider: SocialProvider
@@ -37,4 +44,6 @@ export interface IAuthRepository {
   signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>>
   exchangeCodeForSession(code: string): Promise<Result<void>>
   getSession(): Promise<Result<AuthSession>>
+  onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void
+  setAutoRefresh(enabled: boolean): void
 }

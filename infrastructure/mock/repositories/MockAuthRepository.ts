@@ -1,6 +1,7 @@
 import { User } from '@/domain/user/entities/User'
 import {
   AuthSession,
+  AuthStateChangeEvent,
   IAuthRepository,
   OAuthRedirectResult,
   ProviderIdToken,
@@ -71,4 +72,10 @@ export class MockAuthRepository implements IAuthRepository {
       error: null,
     }
   }
+
+  onAuthStateChange(_listener: (event: AuthStateChangeEvent) => void): () => void {
+    return () => {}
+  }
+
+  setAutoRefresh(_enabled: boolean): void {}
 }
