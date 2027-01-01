@@ -6,11 +6,9 @@ import { HALF_HOUR_OPTIONS } from '@/domain/shared/localDate'
 import { useCalendar } from '@/hooks/useCalendar'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { Card, Txt } from '../ui/primitives'
-import { colors, radius, space } from '../ui/theme'
+import { colors, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
-
-const OPTION_HEIGHT = 44
 
 type OpenField = 'startDate' | 'startTime' | 'endDate' | 'endTime' | null
 
@@ -171,16 +169,13 @@ function DatePicker({ value, onChange }: { value: Date; onChange: (day: Date) =>
 
 function TimePicker({ value, onChange }: { value: string; onChange: (time: string) => void }) {
   const listRef = useRef<ScrollViewInstance>(null)
+  // Times that are not on a half hour (from other sources) scroll to the slot before.
+  const firstShown = HALF_HOUR_OPTIONS.filter((time) => time <= value).at(-1)
   return (
     <ScrollView
       ref={listRef}
       nestedScrollEnabled
       style={styles.list}
-      onLayout={() => {
-        // Times that are not on a half hour (from other sources) scroll to the slot before.
-        const index = HALF_HOUR_OPTIONS.filter((time) => time <= value).length - 1
-        listRef.current?.scrollTo({ y: index * OPTION_HEIGHT, animated: false })
-      }}
     >
       {HALF_HOUR_OPTIONS.map((time) => {
         const selected = time === value
@@ -191,6 +186,12 @@ function TimePicker({ value, onChange }: { value: string; onChange: (time: strin
             accessibilityLabel={time}
             accessibilityState={{ selected }}
             onPress={() => onChange(time)}
+            onLayout={
+              time === firstShown
+                ? ({ nativeEvent }) =>
+                    listRef.current?.scrollTo({ y: nativeEvent.layout.y, animated: false })
+                : undefined
+            }
             style={[styles.option, selected && styles.optionSelected]}
           >
             <Txt
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
   label: { width: 32 },
   value: {
     flex: 2,
-    minHeight: 46,
+    minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.md,
@@ -232,12 +233,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   list: {
-    height: OPTION_HEIGHT * 4,
+    height: MIN_TOUCH_TARGET * 4,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.hairline,
     borderRadius: radius.md,
   },
-  option: { height: OPTION_HEIGHT, justifyContent: 'center', paddingHorizontal: space.lg },
+  option: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.lg },
   optionSelected: { backgroundColor: colors.primaryTint },
 })

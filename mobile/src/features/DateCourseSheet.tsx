@@ -13,7 +13,7 @@ import { getPlaceCategoryLabel } from '@/hooks/wishCategories'
 import { openLink } from '../ui/openLink'
 import { Badge, Button, Card, IconButton, Notice, Txt } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
-import { colors, radius, space } from '../ui/theme'
+import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
 
@@ -28,7 +28,7 @@ export function DateCourseSheet({ onSaved }: { onSaved: () => void }) {
         visible={course.isOpen}
         onClose={course.close}
         title="데이트 코스 추천"
-        subtitle="기존 일정과 위시리스트를 반영해 실제 장소를 찾아요"
+        subtitle="기존 일정과 저장한 장소를 반영해 실제 장소를 찾아요"
       >
         {course.isGenerating ? (
           <View style={[styles.generating, { paddingBottom }]}>
@@ -191,7 +191,7 @@ function TimelineItem({ item, isLast }: { item: DateCourseItem; isLast: boolean 
         {isRecommended && mapUrl && (
           <Touchable
             accessibilityRole="link"
-            hitSlop={12}
+            hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.labelSm.lineHeight)}
             onPress={() => void openLink(mapUrl)}
             style={styles.mapLink}
           >

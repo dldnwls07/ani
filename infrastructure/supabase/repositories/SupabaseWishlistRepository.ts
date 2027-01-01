@@ -71,7 +71,7 @@ export class SupabaseWishlistRepository implements IWishlistRepository {
         .eq('id', id)
         .maybeSingle()
       if (current.error) return { data: null, error: current.error.message }
-      if (!current.data) return { data: null, error: '삭제된 위시입니다.' }
+      if (!current.data) return { data: null, error: '삭제된 장소입니다.' }
 
       const before = current.data.agreed_by as UUID[] | null
       const after = withAgreement(before ?? [], userId, agrees)

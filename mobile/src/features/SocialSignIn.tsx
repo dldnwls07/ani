@@ -14,10 +14,10 @@ import appleLogo from '@/assets/social/apple.png'
 import googleLogo from '@/assets/social/google.png'
 import kakaoSymbol from '@/assets/social/kakao.png'
 import { ProviderIdToken, SocialProvider } from '@/domain/user/repositories/IAuthRepository'
-import { motion, radius, space } from '../ui/theme'
+import { MIN_TOUCH_TARGET, motion, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 
-const BUTTON_HEIGHT = 44
+const BUTTON_HEIGHT = MIN_TOUCH_TARGET
 
 interface ProviderButton {
   provider: SocialProvider
