@@ -1,5 +1,5 @@
 // ============================================================
-// IScheduleRepository - Schedule 도메인 리포지토리 인터페이스
+// IScheduleRepository - Schedule domain repository interface
 // ============================================================
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { DateRange, UUID, Result } from '@/domain/shared/types'

@@ -1,5 +1,5 @@
 // ============================================================
-// Schedule 도메인 엔티티
+// Schedule domain entity
 // ============================================================
 import { BaseEntity, UUID } from '@/domain/shared/types'
 

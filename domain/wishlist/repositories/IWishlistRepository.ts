@@ -1,5 +1,5 @@
 // ============================================================
-// IWishlistRepository - Wishlist 도메인 리포지토리 인터페이스
+// IWishlistRepository - Wishlist domain repository interface
 // ============================================================
 import { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { UUID, Result } from '@/domain/shared/types'

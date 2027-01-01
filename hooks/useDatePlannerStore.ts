@@ -32,11 +32,11 @@ export const useDatePlannerStore = create<DatePlannerState>((set) => ({
   
   closeModal: () => set({ isModalOpen: false }),
 
-  // 결과 확인하기 버튼용 (오버레이 알림에서 모달을 열 때)
+  // Opens the result modal from the floating overlay notification
   openResultModal: () => set({ isModalOpen: true }),
 
   generate: async (coupleId, date) => {
-    // 백그라운드 시작 시, 로딩 표시하고 기존 결과 초기화
+    // Start background generation: show loading state and clear prior result
     set({ isGenerating: true, targetDate: date, result: null, isVerified: false, isModalOpen: false })
     
     try {
