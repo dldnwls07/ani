@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { Link } from 'expo-router'
 import { addDays, format, formatDistanceToNowStrict, parseISO, startOfDay } from 'date-fns'
 import { ko } from 'date-fns/locale'
@@ -12,19 +12,21 @@ import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { getScheduleKey, getScheduleShortTime } from '@/hooks/scheduleLabels'
 import { useSchedules } from '@/hooks/useSchedules'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
+import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
 import { Icon, IconName } from '../../ui/Icon'
-import { Badge, Button, Card, Chip, IconButton, Notice, Txt } from '../../ui/primitives'
+import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
 import { Sheet, useSheetBottomPadding } from '../../ui/Sheet'
 import { colors, radius, space } from '../../ui/theme'
+import { Touchable } from '../../ui/Touchable'
 
-const STATUS_OPTIONS: { label: string; icon: IconName }[] = [
-  { label: '카페', icon: 'local_cafe' },
-  { label: '일하는 중', icon: 'work' },
-  { label: '이동 중', icon: 'directions_walk' },
-  { label: '식사 중', icon: 'restaurant' },
-  { label: '집에서 휴식', icon: 'home' },
-]
+const STATUS_ICONS: Record<StatusLabel, IconName> = {
+  카페: 'local_cafe',
+  '일하는 중': 'work',
+  '이동 중': 'directions_walk',
+  '식사 중': 'restaurant',
+  '집에서 휴식': 'home',
+}
 
 export default function HomeScreen() {
   const user = useAuthStore((s) => s.user)
@@ -119,7 +121,7 @@ function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
 }
 
 function StatusCard({ partner }: { partner: User | null }) {
-  const { status, updating, error, updateStatus } = useMyStatus()
+  const { status, pendingStatus, error, updateStatus } = useMyStatus()
   return (
     <Card>
       <Txt>
@@ -145,17 +147,18 @@ function StatusCard({ partner }: { partner: User | null }) {
         style={styles.statuses}
         contentContainerStyle={styles.statusesContent}
       >
-        {STATUS_OPTIONS.map(({ label, icon }) => {
+        {STATUS_LABELS.map((label) => {
           const selected = status === label
           return (
             <Chip
               key={label}
               label={label}
-              icon={icon}
+              icon={STATUS_ICONS[label]}
               kind={selected ? 'tint' : 'track'}
               textVariant="labelSm"
               selected={selected}
-              disabled={updating}
+              loading={pendingStatus === label}
+              disabled={pendingStatus !== null}
               onPress={() => void updateStatus(label)}
               style={styles.status}
             />
@@ -168,7 +171,7 @@ function StatusCard({ partner }: { partner: User | null }) {
 
 function TodayCard() {
   const today = new Date()
-  const { schedules, error, isLoaded } = useSchedules({
+  const { schedules, error, isLoaded, retry } = useSchedules({
     start: startOfDay(today),
     end: addDays(startOfDay(today), 1),
   })
@@ -181,14 +184,15 @@ function TodayCard() {
           오늘의 일정
         </Txt>
         <Link href="/calendar" asChild>
-          <Pressable accessibilityRole="link" hitSlop={12}>
+          <Touchable accessibilityRole="link" hitSlop={12}>
             <Txt variant="labelMd" color={colors.inkSoft}>
               달력 보기 →
             </Txt>
-          </Pressable>
+          </Touchable>
         </Link>
       </View>
-      <Notice message={error} />
+      <Notice message={error} onRetry={retry} />
+      {!isLoaded && todays.length === 0 && <LoadingRow label="일정을 불러오고 있어요" />}
       {isLoaded && !error && todays.length === 0 && (
         <Txt variant="bodySm" color={colors.inkSoft}>
           오늘은 등록된 일정이 없어요

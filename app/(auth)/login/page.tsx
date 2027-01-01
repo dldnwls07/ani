@@ -21,6 +21,7 @@ export default function AuthPage() {
     nickname,
     setNickname,
     loading,
+    pending,
     error,
     notice,
     submit,
@@ -129,9 +130,10 @@ export default function AuthPage() {
             id="submit-btn"
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 active:scale-[98%] transition-all shadow-md disabled:opacity-60"
+            aria-busy={pending === 'email'}
+            className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 active:scale-[98%] transition-all shadow-md"
           >
-            {loading ? (
+            {pending === 'email' ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <>
@@ -146,7 +148,7 @@ export default function AuthPage() {
           type="button"
           disabled={loading}
           onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
-          className="w-full mt-3 py-2 text-xs text-gray-500 hover:text-gray-700 active:opacity-60 disabled:opacity-60"
+          className="w-full mt-3 py-2 text-xs text-gray-500 hover:text-gray-700 active:opacity-60"
         >
           {mode === 'login' ? '처음이신가요?' : '이미 계정이 있나요?'}{' '}
           <span className="font-semibold text-rose-600">
@@ -165,20 +167,30 @@ export default function AuthPage() {
             id="kakao-login-btn"
             type="button"
             disabled={loading}
+            aria-busy={pending === 'kakao'}
             onClick={() => void signInWithProvider('kakao')}
-            className="w-full py-3 bg-[#FEE500] rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-black/85 hover:brightness-95 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
+            className="w-full py-3 bg-[#FEE500] rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-black/85 hover:brightness-95 active:scale-[98%] transition-all shadow-sm"
           >
-            <Image src={kakaoSymbol} alt="" className="w-[19px] h-[18px]" />
+            {pending === 'kakao' ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <Image src={kakaoSymbol} alt="" className="w-[19px] h-[18px]" />
+            )}
             <span>카카오 로그인</span>
           </button>
           <button
             id="google-login-btn"
             type="button"
             disabled={loading}
+            aria-busy={pending === 'google'}
             onClick={() => void signInWithProvider('google')}
-            className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-[98%] transition-all shadow-sm disabled:opacity-60"
+            className="w-full py-3 bg-white border border-gray-200 rounded-xl flex items-center justify-center space-x-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-[98%] transition-all shadow-sm"
           >
-            <Image src={googleLogo} alt="" className="w-5 h-5" />
+            {pending === 'google' ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <Image src={googleLogo} alt="" className="w-5 h-5" />
+            )}
             <span>Google로 계속하기</span>
           </button>
         </div>

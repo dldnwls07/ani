@@ -34,8 +34,12 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.2.0",
+    "@types/jest": "30.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.18",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -43,7 +47,21 @@
     "ios": "expo start --ios",
     "android": "expo start --android",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/tests/**/*.test.tsx"
+    ],
+    "moduleNameMapper": {
+      "^react$": "<rootDir>/node_modules/react",
+      "^react/(.*)$": "<rootDir>/node_modules/react/$1",
+      "^(zustand|date-fns|@babel/runtime)$": "<rootDir>/node_modules/$1",
+      "^(zustand|date-fns|@babel/runtime)/(.*)$": "<rootDir>/node_modules/$1/$2",
+      "^@/(.*)$": "<rootDir>/../$1"
+    }
+  }
 }

@@ -43,7 +43,7 @@ export default function OnboardingPage() {
             <Heart className="w-8 h-8 text-white fill-white" />
           </div>
           <h1 className="text-2xl font-extrabold text-gray-800">커플 연결하기</h1>
-          <p className="text-sm text-gray-400 mt-1">파트너와 함께 시작하세요 💕</p>
+          <p className="text-sm text-gray-400 mt-1">파트너와 함께 시작하세요</p>
         </div>
 
         {step === 'choice' && (
@@ -96,6 +96,7 @@ export default function OnboardingPage() {
                   id="generate-code-btn"
                   onClick={() => void createCode()}
                   disabled={loading}
+                  aria-busy={loading}
                   className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 hover:opacity-90 transition-all shadow-md"
                 >
                   {loading ? (
@@ -159,9 +160,10 @@ export default function OnboardingPage() {
               id="join-btn"
               onClick={() => void joinWithCode()}
               disabled={!canJoin}
+              aria-busy={loading}
               className="w-full py-3 bg-gradient-to-r from-rose-400 to-pink-500 text-white font-semibold rounded-xl flex items-center justify-center space-x-2 disabled:opacity-40 hover:opacity-90 transition-all shadow-md"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>연결하기 💕</span>}
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>연결하기</span>}
             </button>
             {error && <p className="text-xs text-red-500 text-center">{error}</p>}
             <button onClick={() => setStep('choice')} className="w-full text-sm text-gray-400 hover:text-gray-600 transition-colors">

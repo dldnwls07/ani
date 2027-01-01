@@ -1,10 +1,11 @@
 import type { ComponentProps } from 'react'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Tabs } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon, IconName } from '../ui/Icon'
 import { Txt } from '../ui/primitives'
-import { borders, colors, MAX_CONTENT_WIDTH, motion, radius, shadows, space, TAB_BAR_HEIGHT } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
+import { borders, colors, MAX_CONTENT_WIDTH, radius, shadows, space, TAB_BAR_HEIGHT } from '../ui/theme'
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
@@ -66,22 +67,19 @@ interface TabItemProps {
 function TabItem({ label, icon, active, role, onPress }: TabItemProps) {
   const color = active ? colors.primary : colors.inkMuted
   return (
-    <Pressable
+    <Touchable
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={role === 'tab' ? { selected: active } : { expanded: active }}
-      android_ripple={
-        Platform.OS === 'android' ? { color: colors.track, borderless: true } : undefined
-      }
       onPress={onPress}
-      style={({ pressed }) => [styles.item, pressed && Platform.OS === 'ios' && styles.pressed]}
+      style={styles.item}
     >
       {active && <View style={styles.indicator} />}
       <Icon name={icon} size={22} color={color} />
       <Txt variant={active ? 'labelSmStrong' : 'labelSm'} color={color}>
         {label}
       </Txt>
-    </Pressable>
+    </Touchable>
   )
 }
 
@@ -116,5 +114,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.primary,
   },
-  pressed: { opacity: motion.iosPressOpacity },
 })

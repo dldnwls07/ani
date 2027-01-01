@@ -28,6 +28,7 @@ import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useScheduleRevision } from './useScheduleRevision'
+import { showToast } from './useToast'
 
 /** What an edit of a repeating schedule applies to. */
 export type EditScope = 'occurrence' | 'series'
@@ -77,7 +78,7 @@ export function useScheduleForm(selectedDate: Date) {
   const [loadedSeries, setLoadedSeries] = useState<Schedule | null>(null)
   const [scope, setScope] = useState<EditScope>('occurrence')
   const [fields, setFields] = useState(() => emptyFields(selectedDate))
-  const [saving, setSaving] = useState(false)
+  const [pending, setPending] = useState<'save' | 'remove' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // An answer for a schedule that was opened before this one is not used.
@@ -138,8 +139,12 @@ export function useScheduleForm(selectedDate: Date) {
   }
 
   /** Runs a change, then closes the sheet or explains what went wrong. */
-  const submit = async (failure: string, request: () => Promise<{ error: string | null }>) => {
-    setSaving(true)
+  const submit = async (
+    action: 'save' | 'remove',
+    failure: string,
+    request: () => Promise<{ error: string | null }>
+  ) => {
+    setPending(action)
     setError(null)
     try {
       const { error: requestError } = await request()
@@ -149,16 +154,17 @@ export function useScheduleForm(selectedDate: Date) {
       }
       useScheduleRevision.getState().bump()
       close()
+      showToast(action === 'save' ? '일정을 저장했어요' : '일정을 삭제했어요')
     } catch (err) {
       setError(err instanceof Error ? err.message : failure)
     } finally {
-      setSaving(false)
+      setPending(null)
     }
   }
 
   const save = async () => {
     const { range, recurrence, isAllDay, isPrivate, attendee } = fields
-    if (!fields.title.trim() || !user || !couple || saving) return
+    if (!fields.title.trim() || !user || !couple || pending) return
     const stored = toStoredRange(range, isAllDay)
     if (!stored) {
       setError('종료가 시작보다 빠릅니다. 날짜와 시간을 확인해 주세요.')
@@ -198,7 +204,7 @@ export function useScheduleForm(selectedDate: Date) {
       ...(canChangePrivacy && ({ scheduleType: isPrivate ? 'PRIVATE' : 'SHARED' } as const)),
     }
 
-    await submit(`일정 ${editing ? '수정' : '등록'}에 실패했습니다`, () => {
+    await submit('save', `일정 ${editing ? '수정' : '등록'}에 실패했습니다`, () => {
       if (!editing) {
         return scheduleUseCase.createSchedule({
           scheduleType: 'SHARED',
@@ -214,8 +220,8 @@ export function useScheduleForm(selectedDate: Date) {
   }
 
   const remove = async () => {
-    if (!editing || !user || !canDelete || saving) return
-    await submit('일정 삭제에 실패했습니다', () =>
+    if (!editing || !user || !canDelete || pending) return
+    await submit('remove', '일정 삭제에 실패했습니다', () =>
       editsOccurrence
         ? scheduleUseCase.cancelOccurrence(editing, user.id)
         : scheduleUseCase.deleteSchedule(editing.id)
@@ -237,7 +243,8 @@ export function useScheduleForm(selectedDate: Date) {
     endDate: fields.range.end,
     startTime: format(fields.range.start, 'HH:mm'),
     endTime: format(fields.range.end, 'HH:mm'),
-    saving,
+    /** Which of the two buttons is at work. */
+    pending,
     error,
     setTitle: (title: string) => change({ title }),
     setLocation: (location: string) => change({ location }),

@@ -128,6 +128,21 @@ const eslintConfig = [
     },
   },
   {
+    files: ['mobile/src/**/*.tsx'],
+    // Touchable is the wrapper itself. The sheet's backdrop is invisible, so it has no press state.
+    ignores: ['mobile/src/ui/Touchable.tsx', 'mobile/src/ui/Sheet.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "ImportDeclaration[source.value='react-native'] ImportSpecifier[imported.name=/^(Pressable|Touchable\\w+|Button)$/]",
+          message: 'Use ui/Touchable (or a control from ui/primitives) so that a press is visible.',
+        },
+      ],
+    },
+  },
+  {
     files: [
       'app/**/*.ts',
       'app/**/*.tsx',

@@ -2,6 +2,7 @@
 
 import { Inter } from 'next/font/google'
 import { Loader2 } from 'lucide-react'
+import { Toast } from '@/components/Toast'
 import { useSessionSync } from '@/hooks/useSessionSync'
 
 const inter = Inter({ subsets: ['latin'] })
@@ -23,6 +24,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           </div>
         )}
       </main>
+      <Toast />
     </body>
   )
 }

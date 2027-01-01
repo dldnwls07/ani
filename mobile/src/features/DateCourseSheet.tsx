@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type {
@@ -9,9 +9,12 @@ import type {
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { useCalendar } from '@/hooks/useCalendar'
 import { useDateCourse } from '@/hooks/useDateCourse'
+import { getPlaceCategoryLabel } from '@/hooks/wishCategories'
+import { openLink } from '../ui/openLink'
 import { Badge, Button, Card, IconButton, Notice, Txt } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { colors, radius, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
 
 export function DateCourseSheet({ onSaved }: { onSaved: () => void }) {
@@ -101,6 +104,7 @@ function DatePick({
 
   return (
     <ScrollView contentContainerStyle={[styles.pick, { paddingBottom }]}>
+      <Notice message={course.generateError} />
       <View style={styles.monthHeader}>
         <Txt variant="titleLg" tabular>
           {calendar.formatTitle()}
@@ -169,7 +173,7 @@ function TimelineItem({ item, isLast }: { item: DateCourseItem; isLast: boolean 
               {isRecommended ? '추천 장소' : '기존 일정'}
             </Txt>
             {isRecommended && Boolean(item.category) && (
-              <Badge label={item.category} style={styles.category} />
+              <Badge label={getPlaceCategoryLabel(item.category)} style={styles.category} />
             )}
           </View>
           <Txt variant="labelSm" color={colors.inkSoft} tabular>
@@ -185,15 +189,16 @@ function TimelineItem({ item, isLast }: { item: DateCourseItem; isLast: boolean 
           )}
         </View>
         {isRecommended && mapUrl && (
-          <Pressable
+          <Touchable
             accessibilityRole="link"
             hitSlop={12}
-            onPress={() => void Linking.openURL(mapUrl)}
+            onPress={() => void openLink(mapUrl)}
+            style={styles.mapLink}
           >
             <Txt variant="labelSm" color={colors.inkSoft} style={styles.link}>
               {item.source === 'naver' ? '네이버 지도' : '카카오맵'}
             </Txt>
-          </Pressable>
+          </Touchable>
         )}
       </View>
     </View>
@@ -203,6 +208,7 @@ function TimelineItem({ item, isLast }: { item: DateCourseItem; isLast: boolean 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   grow: { flex: 1 },
+  mapLink: { alignSelf: 'flex-start' },
   generating: { alignItems: 'center', gap: space.md, paddingTop: 48, paddingHorizontal: space.xl },
   pick: { gap: space.lg, padding: space.xl },
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

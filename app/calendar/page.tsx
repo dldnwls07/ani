@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ChevronLeft, ChevronRight, Plus, MapPin, Clock, Sparkles, X, CalendarDays, Sun, Edit2, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, MapPin, Clock, Sparkles, X, CalendarDays, Sun, Edit2, AlertCircle, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar } from '@/hooks/useCalendar'
@@ -40,7 +40,8 @@ export default function CalendarPage() {
   const {
     schedules,
     error: scheduleError,
-    clearError,
+    isLoaded,
+    retry,
   } = useSchedules(visibleRange)
   const form = useScheduleForm(selectedDate)
 
@@ -92,12 +93,19 @@ export default function CalendarPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{pageError}</span>
           </div>
-          <button aria-label="알림 닫기" onClick={() => {
-              clearError()
-              anniversaries.clearError()
-            }} className="text-red-400 hover:text-red-600">
-            <X className="w-4 h-4" />
-          </button>
+          {scheduleError ? (
+            <button onClick={retry} className="underline whitespace-nowrap">
+              다시 시도
+            </button>
+          ) : (
+            <button
+              aria-label="알림 닫기"
+              onClick={anniversaries.clearError}
+              className="text-red-400 hover:text-red-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       )}
 
@@ -116,9 +124,11 @@ export default function CalendarPage() {
           const today = isToday(day)
 
           return (
-            <motion.div
+            <button
+              type="button"
               key={idx}
-              whileTap={{ scale: 0.9 }}
+              aria-label={format(day, 'M월 d일')}
+              aria-pressed={selected}
               onClick={() => setSelectedDate(day)}
               className="relative aspect-square flex flex-col items-center justify-center cursor-pointer"
             >
@@ -153,7 +163,7 @@ export default function CalendarPage() {
               {today && !selected && (
                 <div className="absolute top-2.5 w-4 h-0.5 bg-rose-300/40 rounded-full" />
               )}
-            </motion.div>
+            </button>
           )
         })}
       </div>
@@ -196,7 +206,7 @@ export default function CalendarPage() {
                     initial={{ opacity: 0, x: 10 }}
                     animate={{ opacity: 1, x: 0 }}
                     onClick={() => form.openEdit(s)}
-                    className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm hover:border-rose-200 transition-colors flex items-center space-x-4 group cursor-pointer"
+                    className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm hover:border-rose-200 active:bg-rose-50 transition-colors flex items-center space-x-4 group cursor-pointer"
                   >
                     <div className="w-12 h-12 bg-rose-50 rounded-2xl flex items-center justify-center text-rose-500 font-black text-xs shrink-0">
                       {isAllDaySchedule ? (
@@ -224,7 +234,7 @@ export default function CalendarPage() {
                         )}
                       </div>
                     </div>
-                    <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-all">
+                    <div className="flex space-x-1">
                       <button
                         aria-label="일정 수정"
                         onClick={(e) => {
@@ -239,12 +249,17 @@ export default function CalendarPage() {
                   </motion.div>
                 )
               })
-            ) : (
+            ) : !isLoaded ? (
+              <p className="py-12 flex items-center justify-center gap-2 text-xs font-bold text-gray-400">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                일정을 불러오고 있어요
+              </p>
+            ) : scheduleError ? null : (
               <div className="py-12 flex flex-col items-center justify-center text-center">
                 <div className="w-16 h-16 bg-gray-100 rounded-3xl flex items-center justify-center text-gray-300 mb-4">
                   <CalendarDays className="w-8 h-8" />
                 </div>
-                <p className="text-xs font-bold text-gray-400">등록된 일정이 없어요!</p>
+                <p className="text-xs font-bold text-gray-400">등록된 일정이 없어요</p>
                 <button
                   onClick={form.openAdd}
                   className="mt-4 px-6 py-2 bg-white rounded-full border border-gray-100 text-[10px] font-black text-gray-400 hover:text-rose-400 hover:border-rose-100 transition-all"

@@ -51,6 +51,7 @@ export default function NicknamePage() {
           <button
             type="submit"
             disabled={!canSubmit}
+            aria-busy={saving}
             className="w-full py-3 bg-rose-500 text-white font-semibold rounded-xl flex items-center justify-center disabled:opacity-40 hover:bg-rose-600 transition-colors"
           >
             {saving ? <Loader2 aria-label="저장 중" className="w-5 h-5 animate-spin" /> : '계속하기'}
@@ -59,9 +60,14 @@ export default function NicknamePage() {
             type="button"
             onClick={() => void signOut()}
             disabled={signingOut}
-            className="w-full py-3 text-sm text-gray-500 hover:text-gray-700 transition-colors"
+            aria-busy={signingOut}
+            className="w-full py-3 flex justify-center text-sm text-gray-500 hover:text-gray-700 transition-colors"
           >
-            로그아웃
+            {signingOut ? (
+              <Loader2 aria-label="로그아웃 중" className="w-5 h-5 animate-spin" />
+            ) : (
+              '로그아웃'
+            )}
           </button>
         </div>
       </form>

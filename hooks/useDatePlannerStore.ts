@@ -8,6 +8,8 @@ interface DatePlannerState {
   isGenerating: boolean
   isVerified: boolean
   result: DateCourse | null
+  /** Why the last course could not be made. Kept until dismissed, as the sheet is closed by then. */
+  error: string | null
   targetDate: string | null
   isModalOpen: boolean
   
@@ -22,6 +24,7 @@ export const useDatePlannerStore = create<DatePlannerState>((set) => ({
   isGenerating: false,
   isVerified: false,
   result: null,
+  error: null,
   targetDate: null,
   isModalOpen: false,
 
@@ -37,21 +40,20 @@ export const useDatePlannerStore = create<DatePlannerState>((set) => ({
 
   generate: async (coupleId, date) => {
     // Start background generation: show loading state and clear prior result
-    set({ isGenerating: true, targetDate: date, result: null, isVerified: false, isModalOpen: false })
+    set({ isGenerating: true, targetDate: date, result: null, error: null, isVerified: false, isModalOpen: false })
     
     try {
       const { data, error } = await datePlannerUseCase.getAIRecommendation(coupleId, date)
       if (!error && data) {
         set({ isGenerating: false, result: data, isVerified: data.verified === true })
       } else {
-        set({ isGenerating: false, result: null, isVerified: false })
-        alert(error || '데이트 코스 생성에 실패했습니다.')
+        set({ isGenerating: false, error: error || '데이트 코스를 만들지 못했습니다.' })
       }
     } catch (e) {
       console.error(e)
-      set({ isGenerating: false, result: null, isVerified: false })
+      set({ isGenerating: false, error: '데이트 코스를 만들지 못했습니다.' })
     }
   },
 
-  clear: () => set({ isGenerating: false, result: null, targetDate: null, isVerified: false, isModalOpen: false })
+  clear: () => set({ isGenerating: false, result: null, error: null, targetDate: null, isVerified: false, isModalOpen: false })
 }))

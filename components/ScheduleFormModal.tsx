@@ -16,7 +16,7 @@ const DATE_INPUT_CLASS =
   'w-full px-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 outline-none'
 
 export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
-  const { isOpen, title, location, isAllDay, startTime, endTime, saving, error } = form
+  const { isOpen, title, location, isAllDay, startTime, endTime, pending, error } = form
   const isEdit = form.editing !== null
   const dateFields = [
     { label: '시작 날짜', value: form.startDate, onChange: form.setStartDate },
@@ -207,14 +207,15 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
 
             <button
               onClick={() => void form.save()}
-              disabled={!title.trim() || saving}
+              disabled={!title.trim() || pending !== null}
+              aria-busy={pending === 'save'}
               className={`w-full py-4 font-black text-lg rounded-2xl shadow-xl transition-all ${
-                title.trim() && !saving
+                title.trim()
                   ? 'bg-rose-500 text-white shadow-rose-200'
                   : 'bg-gray-100 text-gray-300 shadow-none'
               }`}
             >
-              {saving ? '저장 중...' : isEdit ? '수정하기' : '등록하기'}
+              {pending === 'save' ? '저장 중...' : isEdit ? '수정하기' : '등록하기'}
             </button>
 
             {form.canDelete && (
@@ -222,14 +223,17 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                 onClick={() => {
                   if (window.confirm('일정을 삭제하시겠습니까?')) void form.remove()
                 }}
-                disabled={saving}
+                disabled={pending !== null}
+                aria-busy={pending === 'remove'}
                 className="w-full mt-2 py-3 text-sm font-bold text-gray-500 hover:text-rose-500"
               >
-                {!form.canChooseScope
-                  ? '일정 삭제'
-                  : form.scope === 'occurrence'
-                    ? '이 일정만 삭제'
-                    : '모든 반복 삭제'}
+                {pending === 'remove'
+                  ? '삭제 중...'
+                  : !form.canChooseScope
+                    ? '일정 삭제'
+                    : form.scope === 'occurrence'
+                      ? '이 일정만 삭제'
+                      : '모든 반복 삭제'}
               </button>
             )}
           </motion.div>

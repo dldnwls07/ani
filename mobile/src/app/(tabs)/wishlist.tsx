@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Linking, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import type { WishCategory, WishItem } from '@/domain/wishlist/entities/WishItem'
@@ -8,7 +8,8 @@ import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useWishlist } from '@/hooks/useWishlist'
 import { WishSheet } from '../../features/WishSheet'
 import { WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
-import { Badge, Button, Card, Chip, IconButton, Notice, Txt } from '../../ui/primitives'
+import { openLink } from '../../ui/openLink'
+import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
 import { colors, space } from '../../ui/theme'
 
@@ -23,7 +24,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 ]
 
 export default function WishlistScreen() {
-  const { wishlist, isLoaded, reload, error, clearError, toggleAgree, form } = useWishlist()
+  const { wishlist, isLoaded, reload, retry, error, clearError, agreeingId, toggleAgree, form } =
+    useWishlist()
   const [filter, setFilter] = useState<Filter>('ALL')
   // Tabs stay mounted, so pick up the partner's changes whenever this one is shown.
   useFocusEffect(useCallback(() => reload(), [reload]))
@@ -59,11 +61,18 @@ export default function WishlistScreen() {
             />
           ))}
         </ScrollView>
-        <Notice message={error} onDismiss={clearError} />
+        {/* Nothing has loaded yet, so the error is about loading. */}
+        <Notice message={error} onDismiss={clearError} onRetry={isLoaded ? undefined : retry} />
         <View style={styles.list}>
           {visible.map((wish) => (
-            <WishCard key={wish.id} wish={wish} onToggle={() => void toggleAgree(wish)} />
+            <WishCard
+              key={wish.id}
+              wish={wish}
+              agreeing={agreeingId === wish.id}
+              onToggle={() => void toggleAgree(wish)}
+            />
           ))}
+          {!isLoaded && !error && <LoadingRow label="위시리스트를 불러오고 있어요" />}
           {isLoaded && !error && visible.length === 0 && (
             <Card>
               <Txt variant="titleMd">
@@ -83,7 +92,15 @@ export default function WishlistScreen() {
   )
 }
 
-function WishCard({ wish, onToggle }: { wish: WishItem; onToggle: () => void }) {
+function WishCard({
+  wish,
+  agreeing,
+  onToggle,
+}: {
+  wish: WishItem
+  agreeing: boolean
+  onToggle: () => void
+}) {
   const user = useAuthStore((s) => s.user)
   const partner = useCoupleStore((s) => s.partner)
   const url = sanitizeExternalUrl(wish.pioneerUrl)
@@ -108,7 +125,7 @@ function WishCard({ wish, onToggle }: { wish: WishItem; onToggle: () => void }) 
             icon="open_in_new"
             label={`${wish.title} 링크 열기`}
             color={colors.inkSoft}
-            onPress={() => void Linking.openURL(url)}
+            onPress={() => void openLink(url)}
           />
         ) : (
           <View style={styles.linkSpace} />
@@ -122,6 +139,7 @@ function WishCard({ wish, onToggle }: { wish: WishItem; onToggle: () => void }) 
           kind={agreedByMe ? 'tint' : 'track'}
           textVariant="labelSm"
           selected={agreedByMe}
+          loading={agreeing}
           onPress={onToggle}
           style={styles.agree}
         />

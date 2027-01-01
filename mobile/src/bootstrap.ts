@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Crypto from 'expo-crypto'
 import * as Linking from 'expo-linking'
-import { Alert, Platform } from 'react-native'
+import { Platform } from 'react-native'
 import { configureRuntime } from '@/infrastructure/config/runtime'
 import { secureSessionStorage } from './secureSessionStorage'
 
@@ -16,8 +16,6 @@ if (Platform.OS !== 'web') {
       subtle: { digest: Crypto.digest },
     },
   })
-  // Shared stores report background failures with alert().
-  globalThis.alert = (message?: unknown) => Alert.alert('우리사이', String(message ?? ''))
 }
 
 configureRuntime({

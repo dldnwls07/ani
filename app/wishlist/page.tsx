@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronLeft, Plus, Heart, X, ExternalLink, Utensils, Coffee, Camera, Plane, AlertCircle } from 'lucide-react'
+import { ChevronLeft, Plus, Heart, X, ExternalLink, Utensils, Coffee, Camera, Plane, AlertCircle, Loader2 } from 'lucide-react'
 import { useWishlist } from '@/hooks/useWishlist'
 import { WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 import { useAuthStore } from '@/hooks/useAuthStore'
@@ -12,7 +12,7 @@ import Link from 'next/link'
 
 export default function WishlistPage() {
   const { user } = useAuthStore()
-  const { wishlist, error: pageError, clearError, toggleAgree, form } = useWishlist()
+  const { wishlist, isLoaded, error: pageError, retry, clearError, agreeingId, toggleAgree, form } = useWishlist()
 
   const getEmoji = (category: string) => {
     switch (category) {
@@ -51,6 +51,11 @@ export default function WishlistPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{pageError}</span>
           </div>
+          {!isLoaded && (
+            <button onClick={retry} className="ml-auto underline whitespace-nowrap">
+              다시 시도
+            </button>
+          )}
           <button aria-label="알림 닫기" onClick={() => clearError()} className="text-red-400 hover:text-red-600">
             <X className="w-4 h-4" />
           </button>
@@ -95,17 +100,23 @@ export default function WishlistPage() {
                   <div className="flex -space-x-2" />
                   <button
                     onClick={() => void toggleAgree(wish)}
+                    disabled={agreeingId === wish.id}
+                    aria-busy={agreeingId === wish.id}
                     className={`px-4 py-2 rounded-2xl flex items-center space-x-2 transition-all ${
                       user && wish.agreedBy.includes(user.id)
                         ? 'bg-rose-500 text-white shadow-lg shadow-rose-200'
                         : 'bg-gray-50 text-gray-400'
                     }`}
                   >
-                    <Heart
-                      className={`w-4 h-4 ${
-                        user && wish.agreedBy.includes(user.id) ? 'fill-white' : ''
-                      }`}
-                    />
+                    {agreeingId === wish.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Heart
+                        className={`w-4 h-4 ${
+                          user && wish.agreedBy.includes(user.id) ? 'fill-white' : ''
+                        }`}
+                      />
+                    )}
                     <span className="text-xs font-black">
                       {wish.agreedBy.length > 0 ? wish.agreedBy.length : '나도 가고싶어'}
                     </span>
@@ -114,6 +125,13 @@ export default function WishlistPage() {
               </motion.div>
             )
           })
+        ) : !isLoaded ? (
+          !pageError && (
+            <div className="py-20 flex items-center justify-center gap-2 text-sm font-bold text-gray-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              위시리스트를 불러오고 있어요
+            </div>
+          )
         ) : (
           <div className="py-20 flex flex-col items-center justify-center grayscale opacity-30 text-center">
             <Heart className="w-16 h-16 text-gray-300 mb-4" />
@@ -140,7 +158,7 @@ export default function WishlistPage() {
               className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white rounded-t-[3.5rem] p-8 pb-12 z-[101] shadow-2xl"
             >
               <div className="w-12 h-1.5 bg-gray-100 rounded-full mx-auto mb-8" />
-              <h2 className="text-2xl font-black text-gray-800 mb-6">가고 싶은 곳 등록 ✨</h2>
+              <h2 className="text-2xl font-black text-gray-800 mb-6">가고 싶은 곳 등록</h2>
 
               {form.error && (
                 <div className="mb-4 flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-xs font-bold px-3 py-2.5 rounded-xl">
@@ -200,6 +218,7 @@ export default function WishlistPage() {
                 <button
                   onClick={() => void form.save()}
                   disabled={!form.title.trim() || form.saving}
+                  aria-busy={form.saving}
                   className="w-full py-5 bg-rose-500 text-white font-black text-lg rounded-[2.5rem] shadow-xl shadow-rose-200 active:scale-95 transition-transform mt-4 disabled:opacity-50"
                 >
                   {form.saving ? '저장 중...' : '기록하기'}

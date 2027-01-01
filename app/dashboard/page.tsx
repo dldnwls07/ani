@@ -2,13 +2,14 @@
 
 import { motion } from 'framer-motion'
 import { format } from 'date-fns'
-import { Calendar, Sparkles, LogOut, Bot, AlertCircle } from 'lucide-react'
+import { Calendar, Sparkles, LogOut, Bot, AlertCircle, Heart, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
+import { STATUS_LABELS } from '@/hooks/statusLabels'
 import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { BottomNav } from '@/components/BottomNav'
@@ -17,9 +18,9 @@ export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
   const { couple, partner } = useCoupleStore()
   const openModal = useDatePlannerStore((s) => s.openModal)
-  const { updating: updateStatusLoading, error: statusError, updateStatus } = useMyStatus()
+  const { pendingStatus, error: statusError, updateStatus } = useMyStatus()
 
-  const { error: signOutError, signOut } = useSignOut()
+  const { signingOut, error: signOutError, signOut } = useSignOut()
 
   useRealtimeSync()
 
@@ -48,10 +49,16 @@ export default function DashboardPage() {
         <div className="flex items-center space-x-4">
           <button
             onClick={() => void signOut()}
+            disabled={signingOut}
+            aria-busy={signingOut}
             aria-label="로그아웃"
-            className="text-gray-400 hover:text-gray-600"
+            className="p-2 -m-2 text-gray-400 hover:text-gray-600"
           >
-            <LogOut className="w-5 h-5" />
+            {signingOut ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <LogOut className="w-5 h-5" />
+            )}
           </button>
         </div>
       </header>
@@ -112,7 +119,9 @@ export default function DashboardPage() {
           <div className="w-24 h-24 rounded-full bg-pink-100 border-4 border-white shadow-inner overflow-hidden flex items-center justify-center text-4xl">
             {(() => {
               const safeAvatar = sanitizeExternalUrl(partner?.avatarUrl)
-              return safeAvatar ? <img src={safeAvatar} alt="partner" /> : '🫶'
+              return safeAvatar ? <img src={safeAvatar} alt="partner" /> : (
+                <Heart className="w-10 h-10 text-rose-400" />
+              )
             })()}
           </div>
           <motion.div
@@ -139,17 +148,20 @@ export default function DashboardPage() {
           </div>
         )}
         <div className="flex overflow-x-auto space-x-2 pb-2 no-scrollbar">
-          {['업무 중 💻', '공부 중 ✍️', '식사 중 🍱', '쉬는 중 🍰', '이동 중 🚌'].map((status) => (
+          {STATUS_LABELS.map((status) => (
             <button
               key={status}
               onClick={() => void updateStatus(status)}
-              disabled={updateStatusLoading}
-              className={`whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-bold transition-all border ${
+              disabled={pendingStatus !== null}
+              aria-busy={pendingStatus === status}
+              aria-pressed={user.statusMessage === status}
+              className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-2.5 rounded-2xl text-xs font-bold transition-all border ${
                 user.statusMessage === status
                   ? 'bg-gray-800 text-white border-gray-800 shadow-md'
                   : 'bg-white text-gray-500 border-gray-100 hover:border-rose-200'
               }`}
             >
+              {pendingStatus === status && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {status}
             </button>
           ))}

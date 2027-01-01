@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { Heart, Sparkles, Calendar, Check, X, Loader2, ArrowRight, ShieldCheck, Info, AlertCircle } from 'lucide-react'
 import { useDateCourse } from '@/hooks/useDateCourse'
+import { getPlaceCategoryLabel } from '@/hooks/wishCategories'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
@@ -13,6 +14,7 @@ export function DatePlannerModal() {
     isGenerating,
     isVerified,
     result,
+    generateError,
     localDate,
     parsedDate,
     setLocalDate,
@@ -22,9 +24,7 @@ export function DatePlannerModal() {
     addToCalendar,
     reset,
     close,
-  } = useDateCourse({
-    onSaved: () => alert('새로운 추천 일정이 캘린더에 등록되었습니다! 💕'),
-  })
+  } = useDateCourse()
 
   return (
     <AnimatePresence>
@@ -68,8 +68,20 @@ export function DatePlannerModal() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-8 overscroll-contain">
+              {isGenerating && (
+                <p className="flex items-center justify-center gap-2 py-20 text-sm font-bold text-gray-500">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  코스를 찾고 있어요. 닫아도 계속 진행돼요.
+                </p>
+              )}
               {!result && !isGenerating && (
                 <div className="max-w-md mx-auto space-y-8 py-4">
+                  {generateError && (
+                    <p role="alert" className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-xs font-bold p-4 rounded-2xl">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      {generateError}
+                    </p>
+                  )}
                   <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-gray-100">
                     <label className="text-[10px] font-black text-rose-400 uppercase tracking-[0.2em] block mb-4 px-1">
                       날짜 확인
@@ -130,7 +142,7 @@ export function DatePlannerModal() {
                       <div className="absolute top-0 right-0 bg-green-500 px-6 py-2 rounded-bl-3xl flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-white" />
                         <span className="text-[10px] font-black text-white uppercase tracking-wider">
-                          Harness Verified
+                          실제 장소 확인됨
                         </span>
                       </div>
                     )}
@@ -181,7 +193,7 @@ export function DatePlannerModal() {
                                 }`}
                               >
                                 {isAI ? <Sparkles className="w-3 h-3" /> : <Calendar className="w-3 h-3" />}
-                                {isAI ? item.category : 'OUR SCHEDULE'}
+                                {isAI ? getPlaceCategoryLabel(item.category) : '기존 일정'}
                               </span>
                             </div>
                             <h4
@@ -223,6 +235,7 @@ export function DatePlannerModal() {
               <div className="bg-white p-8 pt-6 border-t border-gray-100 shrink-0 flex gap-4">
                 <button
                   onClick={reset}
+                  disabled={saving}
                   className="flex-1 py-5 bg-gray-50 text-gray-500 font-black rounded-[2rem] hover:bg-gray-100 transition-all active:scale-[0.98]"
                 >
                   초기화
@@ -230,7 +243,8 @@ export function DatePlannerModal() {
                 <button
                   onClick={() => void addToCalendar()}
                   disabled={saving}
-                  className="flex-[2] py-5 bg-rose-500 text-white font-black rounded-[2rem] flex items-center justify-center gap-3 shadow-xl shadow-rose-200 hover:bg-rose-600 transition-all disabled:opacity-60 active:scale-[0.98]"
+                  aria-busy={saving}
+                  className="flex-[2] py-5 bg-rose-500 text-white font-black rounded-[2rem] flex items-center justify-center gap-3 shadow-xl shadow-rose-200 hover:bg-rose-600 transition-all active:scale-[0.98]"
                 >
                   {saving ? (
                     <>
