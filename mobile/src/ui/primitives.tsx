@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native'
 import { Icon, IconName } from './Icon'
-import { colors, radius, space, typography } from './theme'
+import { colors, radius, shadows, space, typography } from './theme'
 
 interface TxtProps extends TextProps {
   variant?: keyof typeof typography
@@ -44,6 +44,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 const BUTTON_COLORS = {
   primary: { background: colors.primary, text: colors.onPrimary, border: colors.primary },
   charcoal: { background: colors.charcoal, text: colors.onCharcoal, border: colors.charcoal },
+  soft: { background: colors.track, text: colors.ink, border: 'transparent' },
   outline: { background: colors.card, text: colors.ink, border: colors.hairline },
 } as const
 
@@ -76,7 +77,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
       disabled={isDisabled}
-      hitSlop={small ? 10 : undefined}
+      hitSlop={small ? 7 : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -124,8 +125,8 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      // Keeps the touch target at 44pt while the drawn button stays at the design size.
-      hitSlop={Math.max(0, (44 - size) / 2)}
+      // Keeps the touch target at 48dp/pt while the drawn button stays at the design size.
+      hitSlop={Math.max(0, (48 - size) / 2)}
       onPress={onPress}
       style={({ pressed }) => [
         styles.iconButton,
@@ -369,11 +370,10 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   card: {
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
     borderRadius: radius.lg,
     padding: space.xl,
     gap: space.md,
+    ...shadows.card,
   },
   button: {
     minHeight: 44,
@@ -387,9 +387,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   buttonSmall: {
-    minHeight: 0,
+    minHeight: 34,
     gap: space.xs,
-    paddingVertical: space.xs,
+    paddingVertical: 6,
     paddingHorizontal: space.md,
   },
   iconButton: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
@@ -440,8 +440,6 @@ const styles = StyleSheet.create({
     gap: space.xs,
     padding: space.xs,
     backgroundColor: colors.track,
-    borderWidth: 1,
-    borderColor: colors.hairline,
     borderRadius: radius.md,
   },
   segment: {
@@ -452,5 +450,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     borderRadius: radius.sm,
   },
-  segmentSelected: { backgroundColor: colors.card, borderColor: colors.hairline },
+  segmentSelected: {
+    backgroundColor: colors.card,
+    borderColor: 'transparent',
+    ...shadows.segment,
+  },
 })

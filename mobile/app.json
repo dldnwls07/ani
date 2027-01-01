@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FAF8F5",
+    "backgroundColor": "#F5F0EA",
     "ios": {
       "bundleIdentifier": "com.dldnwls07.couplecalendar",
       "supportsTablet": false,
@@ -19,7 +19,7 @@
     "android": {
       "package": "com.dldnwls07.couplecalendar",
       "adaptiveIcon": {
-        "backgroundColor": "#FAF8F5",
+        "backgroundColor": "#F5F0EA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FAF8F5"
+          "backgroundColor": "#F5F0EA"
         }
       ],
       "@react-native-community/datetimepicker"

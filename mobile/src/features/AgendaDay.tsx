@@ -19,16 +19,20 @@ interface AgendaDayProps {
   day: Date
   schedules: Schedule[]
   anniversaries: Anniversary[]
+  milestones?: string[]
   userId: string | undefined
   onEdit: (schedule: Schedule) => void
   onDeleteAnniversary: (id: string) => Promise<void>
 }
 
-/** Everything on one day: saved anniversaries first, then schedules by start time. */
+/** Everything on one day: milestones and saved anniversaries first, then schedules by start time. */
 export function AgendaDay(props: AgendaDayProps) {
-  const { day, schedules, anniversaries, userId, onEdit, onDeleteAnniversary } = props
+  const { day, schedules, anniversaries, milestones = [], userId, onEdit, onDeleteAnniversary } = props
   return (
     <>
+      {milestones.map((title) => (
+        <MilestoneRow key={title} title={title} />
+      ))}
       {anniversaries.map((anniversary) => (
         <AnniversaryRow
           key={anniversary.id}
@@ -46,6 +50,26 @@ export function AgendaDay(props: AgendaDayProps) {
         />
       ))}
     </>
+  )
+}
+
+function MilestoneRow({ title }: { title: string }) {
+  return (
+    <Card style={styles.anniversary}>
+      <View style={styles.anniversaryHeader}>
+        <View style={styles.anniversaryIcon}>
+          <Icon name="favorite_fill" size={16} color={colors.primary} />
+        </View>
+        <View style={styles.text}>
+          <Txt variant="titleMd" color={colors.onPrimaryTint}>
+            {title}
+          </Txt>
+          <Txt variant="bodySm" color={colors.onPrimaryTint}>
+            함께한 기념일
+          </Txt>
+        </View>
+      </View>
+    </Card>
   )
 }
 
@@ -121,12 +145,14 @@ function AnniversaryRow({
   return (
     <Card style={styles.anniversary}>
       <View style={styles.anniversaryHeader}>
-        <Icon name="favorite_fill" size={15} color={colors.warning} />
+        <View style={styles.anniversaryIcon}>
+          <Icon name="favorite_fill" size={16} color={colors.primary} />
+        </View>
         <View style={styles.text}>
-          <Txt variant="titleMd" color={colors.onWarningTint}>
+          <Txt variant="titleMd" color={colors.onPrimaryTint}>
             {anniversary.title}
           </Txt>
-          <Txt variant="bodySm" color={colors.onWarningTint}>
+          <Txt variant="bodySm" color={colors.onPrimaryTint}>
             {anniversary.isRecurring ? '기념일 · 매년' : '기념일'}
           </Txt>
         </View>
@@ -134,7 +160,7 @@ function AnniversaryRow({
           icon={isOpen ? 'close' : 'more_horiz'}
           label={isOpen ? `${anniversary.title} 더보기 닫기` : `${anniversary.title} 더보기`}
           iconSize={17}
-          color={colors.onWarningTint}
+          color={colors.onPrimaryTint}
           onPress={() => setIsOpen(!isOpen)}
         />
       </View>
@@ -150,6 +176,14 @@ const styles = StyleSheet.create({
   detail: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   ownerDot: { width: 7, height: 7, borderRadius: radius.full },
   more: { alignSelf: 'center' },
-  anniversary: { padding: space.lg, backgroundColor: colors.warningTint },
+  anniversary: { padding: space.lg, backgroundColor: colors.primaryTint },
+  anniversaryIcon: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.full,
+  },
   anniversaryHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 })
