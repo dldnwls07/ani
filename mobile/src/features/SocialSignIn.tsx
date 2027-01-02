@@ -11,7 +11,6 @@ import {
   Text,
   View,
 } from 'react-native'
-import appleLogo from '@/assets/social/apple.png'
 import googleLogo from '@/assets/social/google.png'
 import kakaoSymbol from '@/assets/social/kakao.png'
 import { ProviderIdToken, SocialProvider } from '@/domain/user/repositories/IAuthRepository'
@@ -49,16 +48,6 @@ const PROVIDERS: ProviderButton[] = [
     background: '#FFFFFF',
     border: '#747775',
     text: '#1F1F1F',
-  },
-  {
-    provider: 'apple',
-    label: 'Apple로 계속하기',
-    logo: appleLogo,
-    // Apple's file already contains the padding for a button of the same height.
-    logoStyle: { width: BUTTON_HEIGHT, height: BUTTON_HEIGHT, marginRight: -space.sm },
-    background: '#000000',
-    border: '#000000',
-    text: '#FFFFFF',
   },
 ]
 
@@ -108,39 +97,35 @@ export function SocialSignInButtons({
 }) {
   return (
     <View style={styles.list}>
-      {PROVIDERS.map(({ provider, label, logo, logoStyle, background, border, text }) =>
-        provider === 'apple' && Platform.OS === 'ios' ? (
-          <View
-            key={provider}
-            pointerEvents={disabled ? 'none' : 'auto'}
-            style={disabled && styles.disabled}
-          >
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={radius.md}
-              style={styles.systemButton}
-              onPress={() => onPress(provider)}
-            />
-          </View>
-        ) : (
-          <Touchable
-            key={provider}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            disabled={disabled}
-            busy={provider === pending}
-            onPress={() => onPress(provider)}
-            style={[styles.button, { backgroundColor: background, borderColor: border }]}
-          >
-            {provider === pending ? (
-              <ActivityIndicator size="small" color={text} />
-            ) : (
-              <Image source={logo} alt="" style={logoStyle} resizeMode="contain" />
-            )}
-            <Text style={[styles.label, { color: text }]}>{label}</Text>
-          </Touchable>
-        )
+      {PROVIDERS.map(({ provider, label, logo, logoStyle, background, border, text }) => (
+        <Touchable
+          key={provider}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          disabled={disabled}
+          busy={provider === pending}
+          onPress={() => onPress(provider)}
+          style={[styles.button, { backgroundColor: background, borderColor: border }]}
+        >
+          {provider === pending ? (
+            <ActivityIndicator size="small" color={text} />
+          ) : (
+            <Image source={logo} alt="" style={logoStyle} resizeMode="contain" />
+          )}
+          <Text style={[styles.label, { color: text }]}>{label}</Text>
+        </Touchable>
+      ))}
+      {/* Apple's review rules ask for it beside the others. Android has no such rule or system button. */}
+      {Platform.OS === 'ios' && (
+        <View pointerEvents={disabled ? 'none' : 'auto'} style={disabled && styles.disabled}>
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            cornerRadius={radius.md}
+            style={styles.systemButton}
+            onPress={() => onPress('apple')}
+          />
+        </View>
       )}
     </View>
   )
