@@ -3,19 +3,11 @@ import { authUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { clearSessionStores, refreshSessionStores } from './useSessionActions'
 
-/**
- * Restores the session into the stores on start and after auth events.
- * `isPaused` is for screens that complete the sign-in themselves (the OAuth callback).
- */
-export function useSessionHydration({ isPaused = false }: { isPaused?: boolean } = {}): void {
+/** Restores the session into the stores on start and after auth events. */
+export function useSessionHydration(): void {
   const isInitialized = useAuthStore((s) => s.isInitialized)
   const setInitialized = useAuthStore((s) => s.setInitialized)
   const syncSeqRef = useRef(0)
-  const isPausedRef = useRef(isPaused)
-
-  useEffect(() => {
-    isPausedRef.current = isPaused
-  }, [isPaused])
 
   const syncSession = useCallback(async () => {
     const seq = ++syncSeqRef.current
@@ -31,8 +23,8 @@ export function useSessionHydration({ isPaused = false }: { isPaused?: boolean }
   }, [setInitialized])
 
   useEffect(() => {
-    if (!isPaused && !isInitialized) void syncSession()
-  }, [isInitialized, isPaused, syncSession])
+    if (!isInitialized) void syncSession()
+  }, [isInitialized, syncSession])
 
   useEffect(() => {
     let unsubscribe: (() => void) | null = null
@@ -44,7 +36,6 @@ export function useSessionHydration({ isPaused = false }: { isPaused?: boolean }
           setInitialized(true)
           return
         }
-        if (isPausedRef.current) return
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
           void syncSession()
         }

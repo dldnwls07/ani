@@ -12,36 +12,25 @@ import { useScheduleRevision } from './useScheduleRevision'
 const savedItems = new WeakSet<DateCourseItem>()
 
 /** Date choice, generation and "add to calendar" logic of a date course. */
-export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
+export function useDateCourse() {
   const user = useAuthStore((s) => s.user)
   const couple = useCoupleStore((s) => s.couple)
   const planner = useDatePlannerStore()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [editedDate, setEditedDate] = useState<string | null>(null)
 
   const result = planner.result?.courses[planner.courseIndex] ?? null
-  const localDate = editedDate ?? planner.targetDate ?? format(new Date(), 'yyyy-MM-dd')
+  const localDate = planner.targetDate ?? format(new Date(), 'yyyy-MM-dd')
   const parsedDate = parseLocalDateString(localDate)
 
-  const resetLocalState = () => {
-    setSaveError(null)
-    setEditedDate(null)
-  }
-
-  const close = () => {
-    resetLocalState()
-    planner.closeModal()
-  }
-
   const reset = () => {
-    resetLocalState()
+    setSaveError(null)
     planner.clear()
   }
 
   const generate = () => {
     if (!couple || !parsedDate) return
-    resetLocalState()
+    setSaveError(null)
     void planner.generate(couple.id, localDate, planner.answers ?? undefined)
   }
 
@@ -101,7 +90,6 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
       }
 
       planner.markSaved(recommendation)
-      onSaved?.()
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : '일정 저장 중 오류가 발생했습니다.')
     } finally {
@@ -110,7 +98,6 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   }
 
   return {
-    isOpen: planner.isModalOpen,
     isGenerating: planner.isGenerating,
     result,
     /** Some of it is in the calendar already. Changing it now would leave the old place there. */
@@ -118,12 +105,10 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
     generateError: planner.error,
     localDate,
     parsedDate,
-    setLocalDate: setEditedDate,
     saving,
     saveError,
     generate,
     addToCalendar,
     reset,
-    close,
   }
 }

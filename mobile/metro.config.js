@@ -16,7 +16,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return context.resolveRequest(context, path.join(repoRoot, moduleName.slice(2)), platform)
   }
 
-  // Shared files sit next to the web app's node_modules (React 18). Resolve their packages
+  // Shared files sit next to the root API server's node_modules (React 18). Resolve their packages
   // from this app instead, or two copies of React end up in one bundle.
   const isShared = sharedRoots.some((root) => context.originModulePath.startsWith(root + path.sep))
   if (isShared && !moduleName.startsWith('.')) {

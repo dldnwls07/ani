@@ -19,10 +19,7 @@ export function readOAuthCode(params: OAuthReturnParams): string | null {
 
 interface AuthFormOptions {
   onAuthenticated: (hasCouple: boolean) => void
-  /**
-   * Native clients open the provider page themselves and hand back what it returned
-   * (null = closed). Web leaves this out because the browser navigates away.
-   */
+  /** Opens the provider sign-in sheet and returns its callback parameters (null = closed). */
   openOAuthPage?: (url: string) => Promise<OAuthReturnParams | null>
   /** Providers with a system dialog on this device. They skip the web page (null = cancelled). */
   idTokenSources?: Partial<Record<SocialProvider, () => Promise<ProviderIdToken | null>>>
