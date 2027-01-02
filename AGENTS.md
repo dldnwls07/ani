@@ -82,11 +82,18 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - 인증, 권한(RLS·RPC), 입력 검증, 외부 호출 API를 바꿀 때는 보안 점검을 거칩니다.
 - 작업 전 `PLAN.md`, `TODO.md`를 읽고, 끝나면 `TODO.md`를 갱신합니다.
 
+## 디자인 스킬 (모든 에이전트 공통)
+
+Claude, Gemini, Codex(GPT), Antigravity 등 어떤 에이전트든 `mobile/` 화면·컴포넌트나 UI 시안을 만들거나 고치거나 리뷰하기 **전에** 아래 파일을 읽습니다. 스킬을 자동으로 불러오지 않는 도구는 파일을 직접 엽니다.
+
+- `.agents/skills/madia-uiux/SKILL.md`: UI/UX 공통 기준과 검수 목록
+- `.claude/skills/calendar-design/SKILL.md`: 캘린더 화면을 다룰 때 추가로
+
 ## 건드리면 안 되는 것
 
 - 비밀값(`.env*`)을 커밋하지 않습니다. 저장소는 **공개**입니다.
 - 운영 Supabase에 `schema.sql`이나 Edge Function을 적용·배포하는 일은 사용자 확인 없이 하지 않습니다.
-- `.agents/skills/`는 들여온 외부 스킬입니다. 앱 작업에서 수정하지 않습니다.
+- `.agents/skills/`는 들여온 외부 스킬입니다. 앱 작업에서 수정하지 않습니다. 이 저장소에서 만든 `madia-uiux`만 예외입니다.
 - `node_modules/`를 커밋하지 않습니다.
 
 ## 알려진 문제
