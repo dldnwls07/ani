@@ -188,14 +188,14 @@
 - [x] 하루·주 시간표: 겹친 일정 나란히, 현재 시각 선, 함께 비는 시간, 빈 시간을 눌러 추가
 - [x] 끌어서 옮기기: 길게 눌러 15분 단위로 옮김. 반복 일정은 그날만 바뀜
 - [x] 검색(제목·장소·메모), 공휴일(2026~2028년), 일정별 색 점, 기념일 실시간
-- [ ] 소유자 확인: 운영 DB에 `20270103090000_schedule_color_and_anniversary_sync.sql`(적용 전에는 새 앱에서 일정이 저장되지 않음), `20270103100000_recurrence_rules.sql`(적용 전에는 새 반복 규칙만 저장되지 않음), `20270103110000_schedule_reminders.sql`(적용 전에는 알림만 쓸 수 없음), `20270103120000_external_events.sql`(적용 전에는 캘린더에 오류 안내가 뜨고 코스 추천이 실패함) 적용. **새 앱을 설치하기 전에 네 개를 모두 적용**
+- [x] 운영 DB에 `20270103090000_schedule_color_and_anniversary_sync.sql`, `20270103100000_recurrence_rules.sql`, `20270103110000_schedule_reminders.sql`, `20270103120000_external_events.sql` 적용·검증 완료 (2027-01-02, `schema_migrations` 기록 포함)
 - [ ] 2027년 중반에 2028년 월력요항이 나오면 `domain/shared/holidays.ts`와 비교. 임시공휴일이 정해지면 같은 파일에 추가
 - [x] 반복 규칙 늘리기: 요일 여러 개, 횟수, 매월 n번째 요일(다섯째 주는 "마지막")
 - [x] 일정 알림: 사람마다 따로 정하고 기기 안에서 울림. "나만 보기" 일정은 잠금 화면에 제목을 보이지 않음
 - [x] 아이폰 달력 양방향: 고른 달력은 제목·시간만 가져오고, 앱 일정은 "우리사이" 달력에만 넣음
 - [x] 일정 장소 검색
-- [ ] 소유자 확인: Cloud Run API 서버 재배포 후 실기기에서 일정 장소 검색 확인 (`/api/places/search` 추가)
-- [ ] 소유자 확인: 실기기에서 전체
+- [x] Cloud Run API 서버 재배포 완료 (2027-01-02, `couple-calendar-api-00002-nk7`, `/api/places/search` 포함 5개 API 401 가드 확인)
+- [ ] 소유자 확인: 실기기에서 일정 장소 검색 및 전체 기능 확인
 
 ### Phase 24: 캘린더 피드백 반영 (2027-01-02, 진행 중)
 - [x] `schedules(couple_id, start_datetime)` 인덱스 추가 (`20270103130000_schedule_couple_index.sql`, `schema.sql` 반영)
@@ -204,7 +204,7 @@
 - [x] 월/목록 그리드 좌우 스와이프 이동(날짜 선택기 분리, 왼쪽 가장자리 보호)
 - [x] 저장 탭 → 캘린더 "일정 잡기" 단발성 프리필(오늘 날짜로 열림, 제목·검증된 링크만 채움)
 - [x] `나만 보기` 일정의 `누구 일정` 정합성 정리(`CREATOR` 고정), 참여자 필터(`전체/함께/나/상대`), 시간표 `"공유 일정이 비는 시간"` 문구 정직화
-- [ ] 소유자 확인: 운영 DB에 `20270103130000_schedule_couple_index.sql` 적용(기존 동작을 막지 않는 성능 인덱스)
+- [x] 운영 DB에 `20270103130000_schedule_couple_index.sql` 적용·검증 완료 (2027-01-02, `schema_migrations` 기록 포함)
 - [ ] 소유자 확인: 실기기에서 스와이프, 5분 시간 피커, 오프라인 재열기, 저장 탭 일정 잡기 확인
 
 ### Phase 25: 선호 지도 설정, 코스 설문 기타 입력 및 설문 UI 개선 (2027-01-02, 진행 중)
@@ -212,8 +212,11 @@
 - [x] AI 코스 추천·장소 바꾸기·주변 장소 검색에서 선호 지도의 검증 결과를 우선 반환(미일치 시 다른 지도로 폴백)
 - [x] 코스 설문 `분위기`·`음식`·`예산`·`이동`에 `기타 (직접 쓰기)` 추가 및 저장·프롬프트 반영
 - [x] 코스 탭 설문 UI 전면 개편(진행 막대, 아이콘 히어로, 2열 타일·단일 선택 카드, 답 확인 요약 카드, 결과 지도 링크 pill)
-- [ ] 소유자 확인: 운영 DB에 `20270103140000_map_pref_and_survey_other.sql` 적용(적용 전에는 선호 지도 저장과 `기타` 답 저장이 실패함)
-- [ ] 소유자 확인: Cloud Run API 서버 재배포(`/api/date-planner`, `/api/date-planner/swap`, `/api/places/nearby` 반영) 및 실기기 확인
+- [x] 운영 DB에 `20270103140000_map_pref_and_survey_other.sql` 적용·검증 완료 (2027-01-02, `schema_migrations` 기록 포함)
+- [x] Cloud Run API 서버 재배포 완료 (2027-01-02, `couple-calendar-api-00002-nk7`, `/api/date-planner`·`/api/date-planner/swap`·`/api/places/nearby` 반영)
+- [x] 노션 14개 페이지 전체를 현재 코드(`main 2d4945e`)·운영 DB·Cloud Run 기준으로 비교·최신화 (2027-01-02)
+- [ ] Figma에 반영: Phase 23~25 신규·개편 화면 (Figma MCP 연결 환경에서 반영 필요)
+- [ ] 소유자 확인: 실기기에서 회원가입·닉네임·설정 선호 지도, 설문 탭 UI·기타 입력, 선호 지도 링크 확인
 
 ### 아키텍처·문서 정비 (완료 ✅)
 - [x] Realtime/Auth 경계 정리(`IRealtimeClient`, `AuthUseCase` 라이프사이클), ESLint 직접 Supabase 참조 차단, 코드 주석 영문 통일 및 `AGENTS.md`·`PLAN.md` 최신화 (2027-01-01)
