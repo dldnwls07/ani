@@ -14,31 +14,85 @@ interface DatePickerFieldProps {
   label: string
   value: string
   onChange: (value: string) => void
+  onOpen?: () => void
+  disabled?: boolean
   minimumDate?: Date
   maximumDate?: Date
+}
+
+interface IosDatePickerProps {
+  value: string
+  minimumDate?: Date
+  maximumDate?: Date
+  onConfirm: (value: string) => void
 }
 
 function toDateValue(value: string, fallback: Date): Date {
   return parseLocalDateString(value) ?? fallback
 }
 
+export function IosDatePicker({
+  value,
+  minimumDate,
+  maximumDate,
+  onConfirm,
+}: IosDatePickerProps) {
+  const [draftDate, setDraftDate] = useState<Date>(() => toDateValue(value, maximumDate ?? new Date()))
+  const bottomPadding = useSheetBottomPadding(space.lg)
+
+  const handleIosChange = (_event: DateTimePickerEvent, selected?: Date) => {
+    if (selected) {
+      setDraftDate(selected)
+    }
+  }
+
+  return (
+    <>
+      <View style={styles.pickerWrap}>
+        <DateTimePicker
+          value={draftDate}
+          mode="date"
+          display="spinner"
+          locale="ko-KR"
+          themeVariant="light"
+          textColor={colors.ink}
+          minimumDate={minimumDate}
+          maximumDate={maximumDate}
+          onChange={handleIosChange}
+          style={styles.iosPicker}
+        />
+      </View>
+      <View style={[styles.footer, { paddingBottom: bottomPadding }]}>
+        <Button
+          kind="charcoal"
+          label="확인"
+          onPress={() => onConfirm(formatLocalDate(draftDate))}
+          style={styles.grow}
+        />
+      </View>
+    </>
+  )
+}
+
 export function DatePickerField({
   label,
   value,
   onChange,
+  onOpen,
+  disabled,
   minimumDate,
   maximumDate,
 }: DatePickerFieldProps) {
   const [open, setOpen] = useState(false)
-  const [draftDate, setDraftDate] = useState<Date>(() => toDateValue(value, maximumDate ?? new Date()))
-  const bottomPadding = useSheetBottomPadding(space.lg)
 
   const parsed = parseLocalDateString(value)
   const displayText = parsed ? format(parsed, 'yyyy년 M월 d일', { locale: ko }) : ''
 
   const handleOpen = () => {
-    const initial = toDateValue(value, maximumDate ?? new Date())
-    setDraftDate(initial)
+    if (onOpen) {
+      onOpen()
+      return
+    }
     setOpen(true)
   }
 
@@ -49,17 +103,6 @@ export function DatePickerField({
     }
   }
 
-  const handleIosChange = (_event: DateTimePickerEvent, selected?: Date) => {
-    if (selected) {
-      setDraftDate(selected)
-    }
-  }
-
-  const handleConfirm = () => {
-    onChange(formatLocalDate(draftDate))
-    setOpen(false)
-  }
-
   return (
     <View style={styles.field}>
       <Txt variant="labelMd">{label}</Txt>
@@ -68,6 +111,7 @@ export function DatePickerField({
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityValue={{ text: displayText || '선택 안 함' }}
+          disabled={disabled}
           onPress={handleOpen}
           style={styles.trigger}
         >
@@ -83,9 +127,9 @@ export function DatePickerField({
         </Touchable>
       </View>
 
-      {Platform.OS === 'android' && open && (
+      {Platform.OS === 'android' && open && !onOpen && (
         <DateTimePicker
-          value={draftDate}
+          value={toDateValue(value, maximumDate ?? new Date())}
           mode="date"
           display="spinner"
           minimumDate={minimumDate}
@@ -94,30 +138,19 @@ export function DatePickerField({
         />
       )}
 
-      {Platform.OS === 'ios' && (
+      {Platform.OS === 'ios' && !onOpen && (
         <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
-          <View style={styles.pickerWrap}>
-            <DateTimePicker
-              value={draftDate}
-              mode="date"
-              display="spinner"
-              locale="ko-KR"
-              themeVariant="light"
-              textColor={colors.ink}
+          {open && (
+            <IosDatePicker
+              value={value}
               minimumDate={minimumDate}
               maximumDate={maximumDate}
-              onChange={handleIosChange}
-              style={styles.iosPicker}
+              onConfirm={(next) => {
+                onChange(next)
+                setOpen(false)
+              }}
             />
-          </View>
-          <View style={[styles.footer, { paddingBottom: bottomPadding }]}>
-            <Button
-              kind="charcoal"
-              label="확인"
-              onPress={handleConfirm}
-              style={styles.grow}
-            />
-          </View>
+          )}
         </Sheet>
       )}
     </View>

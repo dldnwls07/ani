@@ -17,6 +17,9 @@ export interface Couple extends BaseEntity {
   readonly isActive: boolean
 }
 
+/** How long an invite can be used. `match_couple` in the database decides with the same number. */
+export const INVITE_MINUTES = 5
+
 // Value Object: Cryptographically secure invite code generation and validation
 export class InviteCode {
   private static readonly CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'

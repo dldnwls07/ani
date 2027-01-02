@@ -1,37 +1,79 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import { canConnectCalendar } from '@/hooks/useDeviceCalendar'
-import { usePreferredMap, useSignOut } from '@/hooks/useSessionActions'
+import { useConnectionDate, usePreferredMap, useSignOut } from '@/hooks/useSessionActions'
+import { DatePickerField, IosDatePicker } from '../ui/DatePickerField'
 import { Button, Notice } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { space } from '../ui/theme'
 import { DeviceCalendarSettings } from './DeviceCalendarSettings'
 import { MapPreferenceField } from './MapPreferenceField'
 
+type SettingsPage = 'menu' | 'calendar' | 'firstDay'
+
 export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const [showsCalendar, setShowsCalendar] = useState(false)
+  const [page, setPage] = useState<SettingsPage>('menu')
+  const { connectionDate, saving: savingDate, error: dateError, changeConnectionDate } =
+    useConnectionDate()
   const close = () => {
-    setShowsCalendar(false)
+    setPage('menu')
     onClose()
   }
   return (
-    <Sheet visible={visible} onClose={close} title={showsCalendar ? '아이폰 달력' : '설정'}>
-      {showsCalendar ? (
+    <Sheet
+      visible={visible}
+      onClose={close}
+      onBack={page === 'menu' ? undefined : () => setPage('menu')}
+      title={page === 'calendar' ? '아이폰 달력' : page === 'firstDay' ? '처음 만난 날' : '설정'}
+    >
+      {page === 'calendar' ? (
         <DeviceCalendarSettings onSaved={close} />
+      ) : page === 'firstDay' ? (
+        <IosDatePicker
+          value={connectionDate}
+          maximumDate={new Date()}
+          onConfirm={(date) => {
+            setPage('menu')
+            void changeConnectionDate(date)
+          }}
+        />
       ) : (
-        <Menu onOpenCalendar={() => setShowsCalendar(true)} />
+        <Menu
+          connectionDate={connectionDate}
+          savingDate={savingDate}
+          dateError={dateError}
+          onChangeDate={(date) => void changeConnectionDate(date)}
+          onOpenFirstDay={Platform.OS === 'ios' ? () => setPage('firstDay') : undefined}
+          onOpenCalendar={() => setPage('calendar')}
+        />
       )}
     </Sheet>
   )
 }
 
-function Menu({ onOpenCalendar }: { onOpenCalendar: () => void }) {
+interface MenuProps {
+  connectionDate: string
+  savingDate: boolean
+  dateError: string | null
+  onChangeDate: (date: string) => void
+  onOpenFirstDay?: () => void
+  onOpenCalendar: () => void
+}
+
+function Menu({
+  connectionDate,
+  savingDate,
+  dateError,
+  onChangeDate,
+  onOpenFirstDay,
+  onOpenCalendar,
+}: MenuProps) {
   const paddingBottom = useSheetBottomPadding()
   const { preferredMap, error: mapError, updatePreferredMap } = usePreferredMap()
   const { signingOut, error, signOut } = useSignOut()
   return (
     <View style={[styles.menu, { paddingBottom }]}>
-      <Notice message={error ?? mapError} />
+      <Notice message={error ?? mapError ?? dateError} />
       <MapPreferenceField
         value={preferredMap}
         hint={
@@ -40,6 +82,14 @@ function Menu({ onOpenCalendar }: { onOpenCalendar: () => void }) {
             : undefined
         }
         onChange={(map) => void updatePreferredMap(map)}
+      />
+      <DatePickerField
+        label="처음 만난 날"
+        maximumDate={new Date()}
+        value={connectionDate}
+        disabled={savingDate}
+        onOpen={onOpenFirstDay}
+        onChange={onChangeDate}
       />
       {canConnectCalendar() && (
         <Button kind="outline" label="아이폰 달력 연결" onPress={onOpenCalendar} />

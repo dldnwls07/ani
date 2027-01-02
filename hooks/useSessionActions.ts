@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import type { MapProvider } from '@/domain/user/entities/User'
 import {
   authUseCase,
+  coupleUseCase,
   deviceCalendarUseCase,
   reminderUseCase,
   scheduleCacheUseCase,
@@ -186,4 +187,33 @@ export function usePreferredMap() {
   )
 
   return { preferredMap, saving, error, updatePreferredMap }
+}
+
+/** The couple's first day, which either partner can correct. */
+export function useConnectionDate() {
+  const coupleId = useCoupleStore((s) => s.couple?.id)
+  const connectionDate = useCoupleStore((s) => s.couple?.connectionDate ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const changeConnectionDate = async (date: string) => {
+    if (!coupleId || saving || date === connectionDate) return
+    setSaving(true)
+    setError(null)
+    const { error: changeError } = await attempt(
+      () => coupleUseCase.changeConnectionDate(coupleId, date),
+      '잠시 후 다시 시도해 주세요.'
+    )
+    setSaving(false)
+    if (changeError !== null) {
+      setError(`처음 만난 날을 바꾸지 못했습니다: ${changeError}`)
+      return
+    }
+    const { couple, setCouple } = useCoupleStore.getState()
+    if (couple?.id !== coupleId) return
+    setCouple({ ...couple, connectionDate: date })
+    showToast('처음 만난 날을 바꿨어요')
+  }
+
+  return { connectionDate, saving, error, changeConnectionDate }
 }

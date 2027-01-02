@@ -1,40 +1,55 @@
 // ============================================================
 // CoupleUseCase - Couple creation and matching use cases (Pure Application layer)
 // ============================================================
-import { InviteCode } from '@/domain/couple/entities/Couple'
+import { subMinutes } from 'date-fns'
+import { Couple, INVITE_MINUTES, InviteCode } from '@/domain/couple/entities/Couple'
 import { ICoupleRepository } from '@/domain/couple/repositories/ICoupleRepository'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import { UUID, Result } from '@/domain/shared/types'
 
+function findDateProblem(connectionDate: string): string | null {
+  const date = parseLocalDateString(connectionDate)
+  if (!date) return '처음 만난 날을 골라 주세요.'
+  return date > new Date() ? '처음 만난 날은 오늘이나 지난 날로 골라 주세요.' : null
+}
+
 export class CoupleUseCase {
   constructor(private readonly coupleRepository: ICoupleRepository) {}
 
-  async createCouple(
-    partner1Id: UUID,
-    connectionDate: string
-  ): Promise<Result<{ coupleId: UUID; inviteCode: string }>> {
-    if (!parseLocalDateString(connectionDate)) {
-      return { data: null, error: '처음 만난 날을 골라 주세요.' }
-    }
-    const code = InviteCode.generate()
+  /** An invite made earlier that can still be used. */
+  async getInvite(creatorId: UUID): Promise<Result<Couple | null>> {
+    return this.coupleRepository.findUnusedInvite(creatorId, subMinutes(new Date(), INVITE_MINUTES))
+  }
 
-    const { data, error } = await this.coupleRepository.create({
-      inviteCode: code,
-      partner1Id,
+  async createInvite(creatorId: UUID, connectionDate: string): Promise<Result<Couple>> {
+    const problem = findDateProblem(connectionDate)
+    if (problem !== null) return { data: null, error: problem }
+
+    // A person can own one couple row, so an expired invite would block the new one.
+    const cleared = await this.coupleRepository.deleteUnusedInvites(creatorId)
+    if (cleared.error !== null) return cleared
+
+    return this.coupleRepository.create({
+      inviteCode: InviteCode.generate(),
+      partner1Id: creatorId,
       connectionDate,
       themePreference: { primary: '#FF6B6B', secondary: '#4ECDC4' },
       isActive: true,
     })
-
-    if (error !== null) return { data: null, error }
-    return { data: { coupleId: data.id, inviteCode: data.inviteCode }, error: null }
   }
 
-  async matchCouple(inviteCode: string): Promise<Result<UUID>> {
+  async changeConnectionDate(coupleId: UUID, connectionDate: string): Promise<Result<void>> {
+    const problem = findDateProblem(connectionDate)
+    if (problem !== null) return { data: null, error: problem }
+    return this.coupleRepository.updateConnectionDate(coupleId, connectionDate)
+  }
+
+  async matchCouple(inviteCode: string, connectionDate: string): Promise<Result<UUID>> {
     if (!InviteCode.isValid(inviteCode)) {
       return { data: null, error: '초대 코드 형식이 올바르지 않습니다.' }
     }
-
-    return this.coupleRepository.matchPartner(inviteCode)
+    const problem = findDateProblem(connectionDate)
+    if (problem !== null) return { data: null, error: problem }
+    return this.coupleRepository.matchPartner(inviteCode, connectionDate)
   }
 }

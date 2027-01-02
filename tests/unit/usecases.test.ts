@@ -110,26 +110,42 @@ describe('AuthUseCase', () => {
 
 describe('CoupleUseCase', () => {
   it('creates an active couple, validates invite code, and matches an existing code', async () => {
+    const ALICE = '00000000-0000-0000-0000-000000000003'
     const useCase = new CoupleUseCase(new MockCoupleRepository())
 
-    const created = await useCase.createCouple('00000000-0000-0000-0000-000000000001', '2026-01-01')
+    const created = await useCase.createInvite(ALICE, '2026-01-01')
     expect(created.error).toBeNull()
     expect(created.data?.inviteCode).toMatch(/^[A-Z0-9]{6}$/)
     expect(InviteCode.isValid(created.data!.inviteCode)).toBe(true)
 
-    const matched = await useCase.matchCouple(created.data!.inviteCode)
+    const matched = await useCase.matchCouple(created.data!.inviteCode, '2026-01-01')
     expect(matched.error).toBeNull()
-    expect(matched.data).toBe(created.data!.coupleId)
+    expect(matched.data).toBe(created.data!.id)
 
-    for (const date of ['', '2026-02-30']) {
-      const undated = await useCase.createCouple('00000000-0000-0000-0000-000000000002', date)
+    for (const date of ['', '2026-02-30', '2999-01-01']) {
+      const undated = await useCase.createInvite('00000000-0000-0000-0000-000000000002', date)
       expect(undated.data).toBeNull()
       expect(undated.error).toBeTruthy()
     }
 
-    const invalid = await useCase.matchCouple('bad')
+    const invalid = await useCase.matchCouple('bad', '2026-01-01')
     expect(invalid.data).toBeNull()
     expect(invalid.error).toBeTruthy()
+  })
+
+  it('lets the creator correct the first day and replace the code', async () => {
+    const ALICE = '00000000-0000-0000-0000-000000000003'
+    const useCase = new CoupleUseCase(new MockCoupleRepository())
+    const first = (await useCase.createInvite(ALICE, '2026-01-01')).data!
+    expect((await useCase.matchCouple(first.inviteCode, '2026-01-02')).error).toBeTruthy()
+
+    expect((await useCase.changeConnectionDate(first.id, '2026-01-02')).error).toBeNull()
+    expect((await useCase.getInvite(ALICE)).data).toMatchObject({ id: first.id, connectionDate: '2026-01-02' })
+    expect((await useCase.matchCouple(first.inviteCode, '2026-01-02')).error).toBeNull()
+
+    const second = (await useCase.createInvite(ALICE, '2026-01-02')).data!
+    expect((await useCase.getInvite(ALICE)).data?.id).toBe(second.id)
+    expect((await useCase.matchCouple(first.inviteCode, '2026-01-02')).error).toBeTruthy()
   })
 })
 
