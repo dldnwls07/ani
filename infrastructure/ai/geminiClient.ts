@@ -1,11 +1,11 @@
-import { ApiError, GoogleGenAI } from '@google/genai'
+import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { withTimeout } from '@/infrastructure/http/withTimeout'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
 export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 /** Share of a call's time budget the primary model may use before the fallback takes over. */
-const PRIMARY_TIMEOUT_SHARE = 0.6
+const PRIMARY_TIMEOUT_SHARE = 0.7
 const PRIMARY_COOLDOWN_MS = 5 * 60_000
 
 export class GeminiClientError extends Error {
@@ -60,6 +60,11 @@ async function callModel(
           temperature: 0.7,
           topP: 0.8,
           topK: 40,
+          // By default this model thinks for 25 to 55 seconds over a course, past any limit here.
+          // Other models may not know the setting.
+          ...(model === DEFAULT_GEMINI_MODEL && {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          }),
         },
       })
       return response.text ?? ''
@@ -102,7 +107,7 @@ export function createGeminiClient(): GeminiClient {
         primaryUnavailableUntil = Date.now() + PRIMARY_COOLDOWN_MS
         const remainingMs = options.timeoutMs - (Date.now() - startedAt)
         if (remainingMs <= 0) throw err
-        console.warn(`[GeminiClient] ${primary} unavailable, falling back to ${FALLBACK_GEMINI_MODEL}`)
+        console.warn(`[GeminiClient] ${primary} unavailable (${err.statusCode}), falling back to ${FALLBACK_GEMINI_MODEL}`)
         return callModel(ai, FALLBACK_GEMINI_MODEL, options, remainingMs)
       }
     },

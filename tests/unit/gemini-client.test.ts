@@ -56,6 +56,16 @@ describe('Gemini model fallback', () => {
     expect(calls.slice(3)).toEqual(['primary', 'fallback'])
   })
 
+  it('limits the thinking of the primary only, which is too slow without it', async () => {
+    const thinking: unknown[] = []
+    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
+      thinking.push(JSON.parse(String(init?.body)).generationConfig.thinkingConfig)
+      return thinking.length === 1 ? fail(503) : ok()
+    })
+    await generate()
+    expect(thinking).toEqual([{ thinkingLevel: 'LOW' }, undefined])
+  })
+
   it('falls back when the primary hangs, before the whole budget is spent', async () => {
     stubModels(
       (init) =>
@@ -64,7 +74,7 @@ describe('Gemini model fallback', () => {
         })
     )
     const result = generate()
-    await vi.advanceTimersByTimeAsync(9_000)
+    await vi.advanceTimersByTimeAsync(10_500)
     await expect(result).resolves.toBe('hi')
     expect(calls).toEqual(['primary', 'fallback'])
   })
