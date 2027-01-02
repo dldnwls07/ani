@@ -246,6 +246,7 @@
 - [x] Android 기기(Galaxy S10 5G, Android 12)에서 바뀐 화면 확인(가짜 데이터)
 - [x] Android 확인에서 나온 결함 수정: 폰이 다크 모드일 때 하단 시스템 버튼 줄이 회색 띠가 되던 것, 눌리지 않는 버튼의 테두리 번짐, 큰 글자에서 달력 막대 글자 잘림과 `오늘의 일정` 시각 줄바꿈
 - [x] Android 로그인 화면에서 Apple 버튼 제거(iPhone에만 표시)
+- [x] 처음 만난 날을 골라야 초대 코드를 만들 수 있게 변경
 
 ### 아키텍처·문서 정비 (완료 ✅)
 - [x] Realtime/Auth 경계 정리(`IRealtimeClient`, `AuthUseCase` 라이프사이클), ESLint 직접 Supabase 참조 차단, 코드 주석 영문 통일 및 `AGENTS.md`·`PLAN.md` 최신화 (2027-01-01)

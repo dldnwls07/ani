@@ -3,6 +3,7 @@
 // ============================================================
 import { InviteCode } from '@/domain/couple/entities/Couple'
 import { ICoupleRepository } from '@/domain/couple/repositories/ICoupleRepository'
+import { parseLocalDateString } from '@/domain/shared/localDate'
 import { UUID, Result } from '@/domain/shared/types'
 
 export class CoupleUseCase {
@@ -10,14 +11,17 @@ export class CoupleUseCase {
 
   async createCouple(
     partner1Id: UUID,
-    connectionDate?: string
+    connectionDate: string
   ): Promise<Result<{ coupleId: UUID; inviteCode: string }>> {
+    if (!parseLocalDateString(connectionDate)) {
+      return { data: null, error: '처음 만난 날을 골라 주세요.' }
+    }
     const code = InviteCode.generate()
 
     const { data, error } = await this.coupleRepository.create({
       inviteCode: code,
       partner1Id,
-      connectionDate: connectionDate ?? undefined,
+      connectionDate,
       themePreference: { primary: '#FF6B6B', secondary: '#4ECDC4' },
       isActive: true,
     })

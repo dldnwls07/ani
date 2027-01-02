@@ -34,7 +34,7 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
   const createCode = () =>
     run('초대 코드 생성 중 오류가 발생했습니다.', async () => {
       if (!userId) return { data: null, error: '로그인이 필요합니다.' }
-      const created = await coupleUseCase.createCouple(userId, connectionDate || undefined)
+      const created = await coupleUseCase.createCouple(userId, connectionDate)
       if (created.error !== null) return created
       setGeneratedCode(created.data.inviteCode)
       return { data: undefined, error: null }
@@ -71,6 +71,7 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
     inviteCode,
     setInviteCode: (value: string) => setInviteCode(value.trim().toUpperCase()),
     canJoin: InviteCode.isValid(inviteCode) && !loading,
+    canCreate: connectionDate !== '',
     generatedCode,
     connectionDate,
     setConnectionDate,
