@@ -165,7 +165,7 @@
 - [x] API 라우트를 `infrastructure/api/handlers`와 `infrastructure/di/server.ts`로 분리, `*ForTesting` 함수 제거
 - [x] 화면에서 `@/infrastructure/*`를 직접 가져오지 못하도록 ESLint로 차단
 - [x] 저장소, API 보호, 세션 암호화 저장, 일정 입력, 우리 탭 테스트 추가
-- [ ] 소유자 승인 필요: 운영 DB에 `20270102180000_occurrence_parent.sql`, `20270102210000_value_constraints.sql` 적용(형식이 잘못된 초대 코드가 있으면 두 번째가 실패하므로 먼저 조회)
+- [x] 운영 DB에 `20270102180000_occurrence_parent.sql`, `20270102210000_value_constraints.sql` 적용 (2027-01-02, 백업 후 적용, 기존 행은 그대로)
 - [ ] 소유자 승인 필요: `zapier-webhook` Edge Function 배포(POST만 허용, 잘못된 요청은 400, `start_date` 추가)
 
 ### 아키텍처·문서 정비 (완료 ✅)
