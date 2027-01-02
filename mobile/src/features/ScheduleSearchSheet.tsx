@@ -14,9 +14,8 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useScheduleSearch } from '@/hooks/useScheduleSearch'
 import { Field, LoadingRow, Notice, Txt } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
-import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
+import { borders, colors, radius, resolveScheduleTone, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
-import { ColorDot } from './ColorDot'
 
 interface ScheduleSearchSheetProps {
   visible: boolean
@@ -93,6 +92,7 @@ function ResultRow({ schedule, userId, onPress }: {
   onPress: () => void
 }) {
   const owner = getScheduleOwner(schedule, userId)
+  const tone = resolveScheduleTone(schedule.color, owner)
   const day = new Date(schedule.startDatetime)
   const when = [
     format(day, 'yyyy년 M월 d일 (EEEEE)', { locale: ko }),
@@ -112,10 +112,9 @@ function ResultRow({ schedule, userId, onPress }: {
       onPress={onPress}
       style={styles.row}
     >
-      <View style={[styles.ribbon, { backgroundColor: ownerMeta[owner].dot }]} />
+      <View style={[styles.ribbon, { backgroundColor: tone.dot }]} />
       <View style={styles.text}>
         <Txt variant="titleMd" numberOfLines={2}>
-          <ColorDot color={schedule.color} />
           {schedule.title}
         </Txt>
         <Txt variant="bodySm" color={colors.inkMuted} tabular>

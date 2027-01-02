@@ -10,6 +10,7 @@ import {
   StoredExport,
 } from '@/domain/schedule/ports/IDeviceCalendar'
 import { getScheduleKey } from '@/domain/schedule/utils/recurrence'
+import { type HexColor, normalizeHexColor } from '@/domain/schedule/utils/scheduleColor'
 import { DateRange, UUID } from '@/domain/shared/types'
 
 const PAST_DAYS = 30
@@ -33,14 +34,25 @@ export function toExclusiveDayEnd(start: Date, end: Date): Date {
 }
 
 /** What is stored of phone events: the coming ones first, if there are too many. */
-export function toCopiedEvents(events: readonly DeviceEvent[], now: Date): DeviceEvent[] {
+export function toCopiedEvents(
+  events: readonly DeviceEvent[],
+  now: Date,
+  calendarColors?: Readonly<Record<string, HexColor>>
+): DeviceEvent[] {
   const isOver = ({ endDatetime }: DeviceEvent) => Number(new Date(endDatetime) < now)
   return events
-    .map((event) => ({
-      ...event,
-      // Cutting by code points keeps an emoji whole.
-      title: [...event.title.trim()].slice(0, MAX_TITLE_LENGTH).join('') || UNTITLED,
-    }))
+    .map((event) => {
+      const override = event.calendarId ? calendarColors?.[event.calendarId] : undefined
+      const color = normalizeHexColor(override ?? event.color)
+      return {
+        // Cutting by code points keeps an emoji whole.
+        title: [...event.title.trim()].slice(0, MAX_TITLE_LENGTH).join('') || UNTITLED,
+        startDatetime: event.startDatetime,
+        endDatetime: event.endDatetime,
+        isAllDay: event.isAllDay,
+        ...(color && { color }),
+      }
+    })
     .sort((a, b) => isOver(a) - isOver(b) || Date.parse(a.startDatetime) - Date.parse(b.startDatetime))
     .slice(0, MAX_EVENTS)
 }

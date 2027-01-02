@@ -15,9 +15,8 @@ import {
   getScheduleTimeLabel,
 } from '@/hooks/scheduleLabels'
 import { Txt } from '../ui/primitives'
-import { borders, ownerMeta, radius, shadows } from '../ui/theme'
+import { borders, radius, resolveScheduleTone, shadows } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
-import { ColorDot } from './ColorDot'
 import { useBlockDrag } from './useBlockDrag'
 
 export const HOUR_HEIGHT = 56
@@ -50,7 +49,7 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
   const { block, day, userId, showsTime, onPress, onMove, onDragChange } = props
   const { schedule, minutes, left, width } = block
   const owner = getScheduleOwner(schedule, userId)
-  const { tint, dot, text } = ownerMeta[owner]
+  const { tint, dot, text } = resolveScheduleTone(schedule.color, owner)
   const time = getScheduleTimeLabel(schedule, day)
 
   const startsAt = new Date(schedule.startDatetime)
@@ -127,7 +126,6 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
           numberOfLines={length < TWO_LINES_MINUTES ? 1 : showsTime ? 2 : undefined}
           maxFontSizeMultiplier={1.2}
         >
-          <ColorDot color={schedule.color} />
           {schedule.title}
         </Txt>
         {showsTime && !isLifted && length >= TWO_LINES_MINUTES && (

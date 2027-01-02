@@ -15,6 +15,7 @@ import {
 import { Platform } from 'react-native'
 import type { DeviceEvent, ExportedEvent, IDeviceCalendar } from '@/domain/schedule/ports/IDeviceCalendar'
 import { toExclusiveDayEnd } from '@/domain/schedule/utils/deviceCalendar'
+import { normalizeHexColor } from '@/domain/schedule/utils/scheduleColor'
 import { colors } from './ui/theme'
 
 const EXPORT_TITLE = '우리사이'
@@ -92,17 +93,26 @@ const iosCalendar: IDeviceCalendar = {
 
   async listCalendars() {
     const calendars = await getCalendars(EntityTypes.EVENT)
-    return calendars.map(({ id, title }) => ({ id, title }))
+    return calendars.map(({ id, title, color }) => ({
+      id,
+      title,
+      color: normalizeHexColor(color),
+    }))
   },
 
   async readEvents(calendarIds, { start, end }) {
     const calendars = await getCalendars(EntityTypes.EVENT)
     const chosen = calendars.filter(({ id }) => calendarIds.includes(id))
     if (chosen.length === 0) return []
+    const colorById = new Map(chosen.map(({ id, color }) => [id, normalizeHexColor(color)]))
     const events = await listEvents(chosen, start, end)
     return events
       .filter((event) => !isMarked(event) && event.status !== EventStatus.CANCELED)
-      .map(toDeviceEvent)
+      .map((event) => ({
+        ...toDeviceEvent(event),
+        calendarId: event.calendarId,
+        color: colorById.get(event.calendarId) ?? null,
+      }))
   },
 
   async openExport(owner) {

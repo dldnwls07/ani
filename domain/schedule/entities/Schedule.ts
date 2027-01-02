@@ -1,15 +1,20 @@
 // ============================================================
 // Schedule domain entity
 // ============================================================
+import {
+  PRESET_SCHEDULE_COLORS,
+  type PresetScheduleColor,
+  type ScheduleColor,
+} from '@/domain/schedule/utils/scheduleColor'
 import { BaseEntity, UUID } from '@/domain/shared/types'
 
 export type ScheduleType = 'SHARED' | 'PRIVATE' | 'HIDDEN'
 
 export type ScheduleAttendee = 'CREATOR' | 'PARTNER' | 'BOTH'
 
-export const SCHEDULE_COLORS = ['ORANGE', 'YELLOW', 'GREEN', 'BLUE', 'PURPLE', 'PINK'] as const
+export const SCHEDULE_COLORS = PRESET_SCHEDULE_COLORS
 
-export type ScheduleColor = (typeof SCHEDULE_COLORS)[number]
+export type { PresetScheduleColor, ScheduleColor }
 
 export interface LocationData {
   readonly name: string

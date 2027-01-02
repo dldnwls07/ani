@@ -13,6 +13,11 @@ import {
   startSeries,
 } from '@/domain/schedule/utils/recurrence'
 import {
+  isValidScheduleColor,
+  normalizeHexColor,
+  isPresetScheduleColor,
+} from '@/domain/schedule/utils/scheduleColor'
+import {
   toEditableRange,
   toStoredRange,
 } from '@/domain/schedule/utils/scheduleDate'
@@ -124,6 +129,16 @@ export function toChanges(
       ? 'CREATOR'
       : attendee && toStoredAttendee(attendee, isCreator)
 
+  const normalizedColor =
+    fields.color === null
+      ? null
+      : isPresetScheduleColor(fields.color)
+        ? fields.color
+        : normalizeHexColor(fields.color)
+  if (fields.color !== null && !isValidScheduleColor(normalizedColor)) {
+    return { data: null, error: '올바른 색상 코드(#RRGGBB)를 입력해 주세요.' }
+  }
+
   return {
     data: {
       title: fields.title.trim(),
@@ -133,7 +148,7 @@ export function toChanges(
       isAllDay,
       locationData: fields.location.trim() ? { name: fields.location.trim() } : null,
       attendee: storedAttendee,
-      color: fields.color,
+      color: normalizedColor,
       timeZone,
       ...(!editsOccurrence && { recurrenceRule: series && formatRecurrenceRule(series.rule) }),
       ...(nextScheduleType !== undefined && { scheduleType: nextScheduleType }),

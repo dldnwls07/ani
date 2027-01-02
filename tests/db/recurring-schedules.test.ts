@@ -67,7 +67,11 @@ describe('recurring schedules', () => {
     const paint = (color: string) =>
       runAs(db, USER_B, `UPDATE schedules SET color = '${color}' WHERE id = '${SERIES}' RETURNING color`)
     expect(await paint('BLUE')).toMatchObject({ ok: true, rows: [{ color: 'BLUE' }] })
-    expect(await paint('#123456')).toMatchObject({ ok: false })
+    expect(await paint('#123456')).toMatchObject({ ok: true, rows: [{ color: '#123456' }] })
+    expect(await paint('#FF3B30')).toMatchObject({ ok: true, rows: [{ color: '#FF3B30' }] })
+    for (const invalid of ['RED', '#123', '#12345a', '#GGGGGG', '#12345678']) {
+      expect(await paint(invalid)).toMatchObject({ ok: false })
+    }
   })
 
   it('accepts exactly the rules the app can read', async () => {

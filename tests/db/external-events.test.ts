@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createTestDb, runAs, SCHEMA_SQL, USER_A, USER_B, USER_X } from './testDb'
 
 const COUPLE = '10000000-0000-0000-0000-000000000001'
-const event = (title: string, day = 5) => ({
+const event = (title: string, day = 5, extra: object = {}) => ({
   title,
   start_datetime: `2027-01-0${day}T09:00:00Z`,
   end_datetime: `2027-01-0${day}T10:00:00Z`,
   is_all_day: false,
+  ...extra,
 })
 const holiday = (dates: object = { start_date: '2027-01-05', end_date: '2027-01-06' }) => ({
   ...event('holiday'),
@@ -91,6 +92,40 @@ describe('events copied from a phone', () => {
       expect(await attempt).toMatchObject({ ok: false })
     }
     expect(await runAs(db, USER_B, 'DELETE FROM external_events')).toMatchObject({ affected: 0 })
+  })
+
+  it('stores calendar colors, updates when color changes, and rejects invalid hex values', async () => {
+    await runAs(db, USER_A, replace(USER_A, [event('work', 5, { color: '#34C759' })]))
+    const first = await runAs<{ id: string; color: string | null }>(
+      db,
+      USER_B,
+      'SELECT id, color FROM external_events'
+    )
+    expect(first).toMatchObject({ ok: true, rows: [{ color: '#34C759' }] })
+
+    // Re-syncing the exact same color preserves the row id.
+    await runAs(db, USER_A, replace(USER_A, [event('work', 5, { color: '#34C759' })]))
+    const same = await runAs<{ id: string; color: string | null }>(
+      db,
+      USER_B,
+      'SELECT id, color FROM external_events'
+    )
+    expect(same).toEqual(first)
+
+    // Changing the color replaces the row with the new hex without needing UPDATE privileges.
+    await runAs(db, USER_A, replace(USER_A, [event('work', 5, { color: '#7C3AED' })]))
+    const changed = await runAs<{ id: string; color: string | null }>(
+      db,
+      USER_B,
+      'SELECT id, color FROM external_events'
+    )
+    expect(changed).toMatchObject({ ok: true, rows: [{ color: '#7C3AED' }] })
+
+    for (const badColor of ['BLUE', '#123', '#34c759', '#ZZZZZZ']) {
+      expect(
+        await runAs(db, USER_A, replace(USER_A, [event('bad', 5, { color: badColor })]))
+      ).toMatchObject({ ok: false })
+    }
   })
 
   it('keep what was there when one of them is not valid', async () => {

@@ -4,6 +4,7 @@ import {
   CALENDAR_ACCESS_DENIED,
   DeviceCalendarOptions,
 } from '@/application/schedule/usecases/DeviceCalendarUseCase'
+import type { HexColor } from '@/domain/schedule/utils/scheduleColor'
 import { deviceCalendarUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
@@ -47,6 +48,15 @@ export function useDeviceCalendar(onSaved: () => void) {
         }
     )
 
+  const setCalendarColor = (id: string, color: HexColor | null) =>
+    setOptions((now) => {
+      if (!now) return now
+      const next = { ...(now.calendarColors ?? {}) }
+      if (color === null) delete next[id]
+      else next[id] = color
+      return { ...now, calendarColors: next }
+    })
+
   const save = async () => {
     if (!options || !userId || !coupleId || isSaving) return
     setIsSaving(true)
@@ -75,6 +85,7 @@ export function useDeviceCalendar(onSaved: () => void) {
     isSaving,
     load,
     toggleImport,
+    setCalendarColor,
     toggleExport: () => setOptions((now) => now && { ...now, isExporting: !now.isExporting }),
     save,
   }

@@ -16,6 +16,7 @@ export class MockExternalEventRepository implements IExternalEventRepository {
         creatorId: 'me',
         scheduleType: 'SHARED' as const,
         attendee: 'CREATOR' as const,
+        color: event.color ?? null,
         isExternal: true,
         createdAt: event.startDatetime,
       }))

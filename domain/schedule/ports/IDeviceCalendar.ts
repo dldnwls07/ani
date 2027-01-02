@@ -1,9 +1,12 @@
 // IDeviceCalendar - Port for the calendar app of the phone (Dependency Inversion)
+import type { HexColor } from '@/domain/schedule/utils/scheduleColor'
 import { DateRange } from '@/domain/shared/types'
 
 export interface DeviceCalendar {
   readonly id: string
   readonly title: string
+  /** Normalized #RRGGBB color from the phone calendar, if available. */
+  readonly color?: HexColor | null
 }
 
 /** Instants are ISO strings and ends are exclusive, as in `Schedule`. */
@@ -12,6 +15,10 @@ export interface DeviceEvent {
   readonly startDatetime: string
   readonly endDatetime: string
   readonly isAllDay: boolean
+  /** Source calendar ID on the phone (used to apply per-calendar color overrides). */
+  readonly calendarId?: string
+  /** Normalized #RRGGBB color of the source calendar or user override. */
+  readonly color?: HexColor | null
 }
 
 /** An event this app writes into its own calendar on the phone. */
