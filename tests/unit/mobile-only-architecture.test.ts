@@ -71,6 +71,15 @@ describe('Mobile-only architecture guardrails', () => {
     expect(appJson.expo?.web).toBeUndefined()
   })
 
+  // Without these packages Android silently ignores the setting and follows the phone's dark mode.
+  it('keeps the light appearance on Android phones in dark mode', () => {
+    const { expo } = readJson<{ expo: { userInterfaceStyle?: string; plugins: unknown[] } }>('mobile/app.json')
+    const { dependencies } = readJson<{ dependencies: Record<string, string> }>('mobile/package.json')
+    expect(expo.userInterfaceStyle).toBe('light')
+    expect(dependencies).toHaveProperty('expo-system-ui')
+    expect(expo.plugins).toContainEqual(['expo-navigation-bar', { style: 'dark', enforceContrast: false }])
+  })
+
   // A placeholder looks like a filled-in value and disappears while typing (docs/ux-principles.md).
   it('uses placeholders only for examples', () => {
     const allowed = [/^예: /, /^상대방에게 보일 이름$/]
