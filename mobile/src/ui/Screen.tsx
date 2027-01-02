@@ -1,5 +1,6 @@
-import { ReactNode, useRef } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,7 +16,7 @@ interface ScreenProps {
   children: ReactNode
   /** Stays below the scrolling content and moves up with the keyboard. */
   footer?: ReactNode
-  /** Keeps the newest content in view as it grows, for conversations. */
+  /** Keeps the newest content in view as it grows or the keyboard opens, for conversations. */
   stickToEnd?: boolean
 }
 
@@ -23,9 +24,21 @@ interface ScreenProps {
 export function Screen({ header, children, footer, stickToEnd = false }: ScreenProps) {
   const insets = useSafeAreaInsets()
   const scrollRef = useRef<ScrollViewInstance>(null)
+  const scrollToEnd = () => scrollRef.current?.scrollToEnd({ animated: false })
+
+  // The keyboard makes the page shorter without changing its content. On iOS the new height only
+  // counts once the keyboard has finished moving. Android lays out after this event, see onLayout.
+  useEffect(() => {
+    if (!stickToEnd) return
+    const subscription = Keyboard.addListener('keyboardDidShow', () =>
+      scrollRef.current?.scrollToEnd({ animated: false })
+    )
+    return () => subscription.remove()
+  }, [stickToEnd])
+
   return (
     <KeyboardAvoidingView
-      // Android already shrinks the window for the keyboard. Adjusting twice hides the footer.
+      // Android already shrinks the page for the keyboard. Adjusting twice hides the footer.
       enabled={footer !== undefined && Platform.OS === 'ios'}
       behavior="padding"
       style={styles.screen}
@@ -39,9 +52,8 @@ export function Screen({ header, children, footer, stickToEnd = false }: ScreenP
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.column, styles.content]}
-        onContentSizeChange={
-          stickToEnd ? () => scrollRef.current?.scrollToEnd({ animated: false }) : undefined
-        }
+        onContentSizeChange={stickToEnd ? scrollToEnd : undefined}
+        onLayout={stickToEnd ? scrollToEnd : undefined}
       >
         {children}
       </ScrollView>

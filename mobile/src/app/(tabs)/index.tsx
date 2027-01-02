@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { AppState, StyleSheet, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
@@ -25,15 +25,24 @@ export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
   const openPlannerModal = useDatePlannerStore((s) => s.openModal)
   const calendar = useCalendar()
-  const { selectedDate, view, calendarDays } = calendar
+  const { selectedDate, view, calendarDays, followToday } = calendar
   const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
 
-  // The partner's anniversaries are not delivered live, so they load when the screen opens.
+  // The partner's anniversaries are not delivered live, so they load when the screen opens
+  // and when the app returns to it.
   const { reload } = anniversaries
   useFocusEffect(useCallback(() => reload(), [reload]))
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return
+      followToday()
+      reload()
+    })
+    return () => subscription.remove()
+  }, [followToday, reload])
 
   const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
   const agendaDays =
@@ -64,7 +73,17 @@ export default function CalendarScreen() {
         header={
           <>
             <View style={styles.masthead}>
-              <Txt variant="overline" color={colors.inkMuted} tabular>
+              <Txt
+                variant="overline"
+                color={colors.inkMuted}
+                tabular
+                accessibilityRole="header"
+                accessibilityLabel={
+                  isWeek
+                    ? `${overlineLabel}, ${titleLabel}`
+                    : format(selectedDate, 'yyyy년 M월', { locale: ko })
+                }
+              >
                 {overlineLabel}
               </Txt>
               <Touchable

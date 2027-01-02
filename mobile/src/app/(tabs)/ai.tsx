@@ -3,7 +3,7 @@ import { MAX_CHAT_MESSAGE_LENGTH, useAssistantChat } from '@/hooks/useAssistantC
 import { ChipRow } from '../../ui/ChipRow'
 import { Chip, IconButton, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
-import { colors, MIN_TOUCH_TARGET, radius, space, typography } from '../../ui/theme'
+import { colors, MAX_CONTENT_WIDTH, MIN_TOUCH_TARGET, radius, space, typography } from '../../ui/theme'
 
 const WELCOME_MESSAGE =
   '안녕하세요. 두 분의 일정과 데이트를 돕는 우리사이 AI예요. 무엇이든 물어보세요.'
@@ -33,30 +33,32 @@ export default function AiScreen() {
       }
       footer={
         <View style={styles.footer}>
-          <TextInput
-            autoComplete="off"
-            accessibilityLabel="질문 입력"
-            placeholder="무엇이든 물어보세요"
-            placeholderTextColor={colors.inkMuted}
-            selectionColor={colors.primary}
-            maxLength={MAX_CHAT_MESSAGE_LENGTH}
-            returnKeyType="send"
-            submitBehavior="submit"
-            value={input}
-            onChangeText={setInput}
-            onSubmitEditing={() => void send()}
-            style={styles.input}
-          />
-          <IconButton
-            icon="arrow_upward"
-            label="전송"
-            size={40}
-            iconSize={17}
-            color={colors.onCharcoal}
-            disabled={!input.trim() || isTyping}
-            onPress={() => void send()}
-            style={styles.send}
-          />
+          <View style={styles.composer}>
+            <TextInput
+              autoComplete="off"
+              accessibilityLabel="질문 입력"
+              placeholder="무엇이든 물어보세요"
+              placeholderTextColor={colors.inkMuted}
+              selectionColor={colors.primary}
+              maxLength={MAX_CHAT_MESSAGE_LENGTH}
+              returnKeyType="send"
+              submitBehavior="submit"
+              value={input}
+              onChangeText={setInput}
+              onSubmitEditing={() => void send()}
+              style={styles.input}
+            />
+            <IconButton
+              icon="arrow_upward"
+              label="전송"
+              size={40}
+              iconSize={17}
+              color={colors.onCharcoal}
+              disabled={!input.trim() || isTyping}
+              onPress={() => void send()}
+              style={styles.send}
+            />
+          </View>
         </View>
       }
     >
@@ -132,15 +134,16 @@ const styles = StyleSheet.create({
   },
   error: { backgroundColor: colors.primaryTint },
   typing: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
-  footer: {
+  footer: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.hairline },
+  composer: {
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.xl,
     paddingVertical: space.md,
-    backgroundColor: colors.card,
-    borderTopWidth: 1,
-    borderTopColor: colors.hairline,
   },
   input: {
     ...typography.bodyMd,
