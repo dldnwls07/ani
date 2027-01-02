@@ -1,7 +1,7 @@
 // ============================================================
 // IAuthRepository - Auth repository interface (Domain layer)
 // ============================================================
-import { User } from '@/domain/user/entities/User'
+import { MapProvider, User } from '@/domain/user/entities/User'
 import { Result, UUID } from '@/domain/shared/types'
 
 export interface AuthSession {
@@ -38,7 +38,12 @@ export interface OAuthRedirectResult {
 
 export interface IAuthRepository {
   signIn(email: string, password: string): Promise<Result<User>>
-  signUp(email: string, password: string, nickname: string): Promise<Result<User>>
+  signUp(
+    email: string,
+    password: string,
+    nickname: string,
+    preferredMap?: MapProvider
+  ): Promise<Result<User>>
   /** Fails when the server cannot be reached, and the session stays. */
   signOut(): Promise<Result<void>>
   /** Removes the session from this device even when the server cannot be told. */

@@ -9,7 +9,7 @@ import {
   ProviderIdToken,
   SocialProvider,
 } from '@/domain/user/repositories/IAuthRepository'
-import { User } from '@/domain/user/entities/User'
+import { MapProvider, User } from '@/domain/user/entities/User'
 import { Result } from '@/domain/shared/types'
 
 export class AuthUseCase {
@@ -19,8 +19,13 @@ export class AuthUseCase {
     return this.authRepository.signIn(email, password)
   }
 
-  async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
-    return this.authRepository.signUp(email, password, nickname)
+  async signUp(
+    email: string,
+    password: string,
+    nickname: string,
+    preferredMap?: MapProvider
+  ): Promise<Result<User>> {
+    return this.authRepository.signUp(email, password, nickname, preferredMap)
   }
 
   async signOut(): Promise<Result<void>> {

@@ -105,6 +105,25 @@ describe('creating a profile', () => {
     const result = await new SupabaseUserRepository(client).ensureProfile(input)
     expect(result).toEqual({ data: null, error: '이 작업을 할 수 있는 권한이 없습니다.' })
   })
+
+  it('saves and reads preferredMap on profiles', async () => {
+    const { client, sent } = clientWith(({ method, body }) => {
+      if (method === 'GET') return Response.json([])
+      return Response.json(
+        method === 'POST'
+          ? { ...PROFILE, preferred_map: body?.preferred_map }
+          : [{ id: 'me' }]
+      )
+    })
+    const repo = new SupabaseUserRepository(client)
+    const created = await repo.ensureProfile({ ...input, preferredMap: 'KAKAO' })
+    expect(created.data?.preferredMap).toBe('KAKAO')
+    expect(sent('POST')[0].body).toMatchObject({ preferred_map: 'KAKAO' })
+
+    const updated = await repo.updatePreferredMap('me', 'NAVER')
+    expect(updated).toEqual({ data: undefined, error: null })
+    expect(sent('PATCH')[0].body).toMatchObject({ preferred_map: 'NAVER' })
+  })
 })
 
 describe('schedules', () => {

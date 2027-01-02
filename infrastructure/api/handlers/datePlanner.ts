@@ -10,7 +10,12 @@ import { runDatePlannerHarness } from '@/infrastructure/ai/datePlannerHarness'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { assertPlannerConfigured, PlannerModel } from '@/infrastructure/ai/plannerModel'
 import { CourseQuota, throwQuotaUnavailable } from '@/infrastructure/api/courseQuota'
-import { badRequest, createHandler, GuardDeps } from '@/infrastructure/api/createHandler'
+import {
+  badRequest,
+  createHandler,
+  GuardDeps,
+  parsePreferredSource,
+} from '@/infrastructure/api/createHandler'
 
 const MAX_SCHEDULES = 50
 const MAX_WISHLISTS = 30
@@ -78,6 +83,7 @@ export const createDatePlannerHandler = ({ quota, model, ...guards }: CourseDeps
       const timezoneOffset = parseTimezoneOffset(body.timezoneOffset)
       const answers = parseCourseAnswers(body.answers)
       if (!answers) throw badRequest('질문의 답이 올바르지 않습니다.')
+      const preferredSource = parsePreferredSource(body.preferredMap)
 
       const dayStart = Date.parse(`${targetDate}T00:00:00Z`) + timezoneOffset * MINUTE_MS
       const toDayMinute = (time: number) =>
@@ -113,6 +119,7 @@ export const createDatePlannerHandler = ({ quota, model, ...guards }: CourseDeps
           scheduleHints,
           savedPlaces,
           answers,
+          preferredSource,
         })),
       }
     },

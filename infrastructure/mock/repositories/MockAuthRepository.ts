@@ -1,4 +1,4 @@
-import { User } from '@/domain/user/entities/User'
+import { MapProvider, User } from '@/domain/user/entities/User'
 import {
   AuthSession,
   AuthStateChangeEvent,
@@ -28,12 +28,18 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: this.currentUser, error: null }
   }
 
-  async signUp(email: string, _password: string, nickname: string): Promise<Result<User>> {
+  async signUp(
+    email: string,
+    _password: string,
+    nickname: string,
+    preferredMap?: MapProvider
+  ): Promise<Result<User>> {
     const now = new Date().toISOString()
     this.currentUser = {
       id: '00000000-0000-0000-0000-000000000001' as UUID,
       email,
       nickname,
+      ...(preferredMap && { preferredMap }),
       statusMessage: '온라인',
       statusUpdatedAt: now,
       createdAt: now,

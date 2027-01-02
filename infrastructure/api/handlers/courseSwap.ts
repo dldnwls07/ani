@@ -18,7 +18,7 @@ import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { assertPlannerConfigured } from '@/infrastructure/ai/plannerModel'
 import { CourseStop, swapStop } from '@/infrastructure/ai/stopSwap'
 import { throwQuotaUnavailable } from '@/infrastructure/api/courseQuota'
-import { badRequest, createHandler } from '@/infrastructure/api/createHandler'
+import { badRequest, createHandler, parsePreferredSource } from '@/infrastructure/api/createHandler'
 import type { CourseDeps } from '@/infrastructure/api/handlers/datePlanner'
 
 const MAX_STOPS = 6
@@ -76,6 +76,7 @@ export const createCourseSwapHandler = ({ quota, model, ...guards }: CourseDeps)
       if (!id || area === undefined || !answers || !target || !rawOthers) {
         throw badRequest('바꿀 장소의 정보가 올바르지 않습니다.')
       }
+      const preferredSource = parsePreferredSource(body.preferredMap)
       if (!wish) throw badRequest('어떻게 바꾸고 싶은지 알려 주세요.')
       if (UNKNOWABLE.test(wish.text)) {
         throw badRequest(
@@ -93,7 +94,7 @@ export const createCourseSwapHandler = ({ quota, model, ...guards }: CourseDeps)
 
       // Counted from here on, so a failure also tells how many are left.
       try {
-        const item = await swapStop(model, { area, target, others, wish, answers })
+        const item = await swapStop(model, { area, target, others, wish, answers, preferredSource })
         return { item, message: null, swapsLeft }
       } catch (error: unknown) {
         if (!(error instanceof PlannerError)) throw error

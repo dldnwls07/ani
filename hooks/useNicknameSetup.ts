@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DEFAULT_MAP_PROVIDER, MapProvider } from '@/domain/user/entities/User'
 import { sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
@@ -9,7 +10,9 @@ const SAVE_FAILED = '닉네임을 저장하지 못했습니다. 잠시 후 다�
 /** The step after a social sign-up. Saving clears `needsNickname`, which opens the next screen. */
 export function useNicknameSetup() {
   const userId = useAuthStore((s) => s.user?.id)
+  const storedMap = useAuthStore((s) => s.user?.preferredMap)
   const [nickname, setNickname] = useState('')
+  const [preferredMap, setPreferredMap] = useState<MapProvider>(storedMap ?? DEFAULT_MAP_PROVIDER)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const canSubmit = nickname.trim().length > 0 && !saving
@@ -19,7 +22,7 @@ export function useNicknameSetup() {
     setSaving(true)
     setError(null)
     const { data, error: saveError } = await attempt(
-      () => sessionBootstrapUseCase.chooseNickname(userId, nickname),
+      () => sessionBootstrapUseCase.chooseNickname(userId, nickname, preferredMap),
       SAVE_FAILED
     )
     setSaving(false)
@@ -29,9 +32,9 @@ export function useNicknameSetup() {
     }
     discardPendingRefreshes()
     const { user, setUser, setNeedsNickname } = useAuthStore.getState()
-    if (user) setUser({ ...user, nickname: data })
+    if (user) setUser({ ...user, nickname: data, preferredMap })
     setNeedsNickname(false)
   }
 
-  return { nickname, setNickname, canSubmit, saving, error, submit }
+  return { nickname, setNickname, preferredMap, setPreferredMap, canSubmit, saving, error, submit }
 }

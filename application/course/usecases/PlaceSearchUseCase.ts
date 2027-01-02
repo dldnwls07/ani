@@ -5,12 +5,23 @@ import type { CourseFood } from '@/domain/course/entities/CourseAnswers'
 import { MAX_PLACE_QUERY_LENGTH, type Place, type PlaceKind } from '@/domain/course/entities/DateCourse'
 import type { IApiClient } from '@/domain/shared/ports/IApiClient'
 import type { Result } from '@/domain/shared/types'
+import type { MapProvider } from '@/domain/user/entities/User'
 
 export class PlaceSearchUseCase {
   constructor(private readonly apiClient: IApiClient) {}
 
-  findNearby(area: string, kind: PlaceKind, foods: readonly CourseFood[]): Promise<Result<readonly Place[]>> {
-    return this.request('/api/places/nearby', { area, kind, foods })
+  findNearby(
+    area: string,
+    kind: PlaceKind,
+    foods: readonly CourseFood[],
+    preferredMap?: MapProvider
+  ): Promise<Result<readonly Place[]>> {
+    return this.request('/api/places/nearby', {
+      area,
+      kind,
+      foods,
+      ...(preferredMap && { preferredMap }),
+    })
   }
 
   search(query: string): Promise<Result<readonly Place[]>> {

@@ -30,6 +30,7 @@ export interface CoursePromptInput {
   scheduleHints: string[]
   savedPlaces: string[]
   answers: CourseAnswers
+  preferredSource?: 'naver' | 'kakao'
 }
 
 export function buildCoursePrompt(input: CoursePromptInput, feedback: string): string {
@@ -42,11 +43,20 @@ export function buildCoursePrompt(input: CoursePromptInput, feedback: string): s
     날짜: `${targetDate} ${weekday}`,
     비어_있는_시간: freeRanges.map((r) => `${formatMinutes(r.start)}~${formatMinutes(r.end)}`),
     지역: answers.area || null,
-    분위기: answers.moods.map((mood) => COURSE_LABELS.moods[mood]),
-    먹고_싶은_것: answers.foods.map((food) => COURSE_LABELS.foods[food]),
+    분위기: [...answers.moods.map((mood) => COURSE_LABELS.moods[mood]), answers.moodOther].filter(
+      Boolean
+    ),
+    먹고_싶은_것: [
+      ...answers.foods.map((food) => COURSE_LABELS.foods[food]),
+      answers.foodOther,
+    ].filter(Boolean),
     피할_것: avoid,
-    둘이_합친_예산: answers.budget && COURSE_LABELS.budget[answers.budget],
-    이동: answers.transport && COURSE_LABELS.transport[answers.transport],
+    둘이_합친_예산: answers.budget
+      ? COURSE_LABELS.budget[answers.budget]
+      : answers.budgetOther || null,
+    이동: answers.transport
+      ? COURSE_LABELS.transport[answers.transport]
+      : answers.transportOther || null,
     그날의_일정: input.scheduleHints,
     저장한_장소: input.savedPlaces,
   }

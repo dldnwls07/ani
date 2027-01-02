@@ -45,13 +45,15 @@ function collectPlaces(answers: readonly (ProviderSearchOutcome | null)[]): Plac
 export async function findNearbyPlaces(
   area: string,
   kind: PlaceKind,
-  foods: CourseFood[]
+  foods: CourseFood[],
+  preferredSource?: 'naver' | 'kakao'
 ): Promise<Place[] | null> {
   const answers = await Promise.all(
-    getKeywords(kind, foods).flatMap((keyword) => [
-      searchNaver(keyword, area),
-      searchKakao(keyword, area),
-    ])
+    getKeywords(kind, foods).flatMap((keyword) =>
+      preferredSource === 'kakao'
+        ? [searchKakao(keyword, area), searchNaver(keyword, area)]
+        : [searchNaver(keyword, area), searchKakao(keyword, area)]
+    )
   )
   const found = collectPlaces(answers)
   if (found === null) return null

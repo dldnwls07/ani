@@ -171,6 +171,29 @@ describe('findPlacesNamed', () => {
     expect(matches.map(({ source }) => source)).toEqual(['kakao', 'naver'])
   })
 
+  it('prefers the chosen map inside the requested area and falls back when only the other matched', async () => {
+    stubServices({
+      naver: [{ title: '공차', address: '부산 해운대구 우동' }],
+      kakao: [{ place_name: '공차 성수점', address_name: SEOUL }],
+    })
+    const { matches: wrongArea } = await findPlacesNamed('공차', '성수동', 6000, 'naver')
+    expect(wrongArea.map(({ source }) => source)).toEqual(['kakao', 'naver'])
+
+    stubServices({
+      naver: [{ title: '공차 성수점', address: SEOUL }],
+      kakao: [{ place_name: '공차', address_name: SEOUL }],
+    })
+    const { matches: preferNaver } = await findPlacesNamed('공차', '성수동', 6000, 'naver')
+    expect(preferNaver[0].source).toBe('naver')
+
+    const { matches: preferKakao } = await findPlacesNamed('공차', '성수동', 6000, 'kakao')
+    expect(preferKakao[0].source).toBe('kakao')
+
+    stubServices({ naver: [], kakao: [{ place_name: '서울숲', address_name: SEOUL }] })
+    const { matches: fallback } = await findPlacesNamed('서울숲', '성수동', 6000, 'naver')
+    expect(fallback[0].source).toBe('kakao')
+  })
+
   it('lists a place both services know once', () => {
     const at = (name: string, source: 'naver' | 'kakao') => ({ name, address: SEOUL, source })
     expect(

@@ -3,6 +3,7 @@ import { CourseSurveyUseCase } from '@/application/course/usecases/CourseSurveyU
 import {
   EMPTY_ANSWERS,
   EMPTY_PREFERENCES,
+  hasPreferences,
   parseCourseAnswers,
   SavedDatePreferences,
 } from '@/domain/course/entities/CourseAnswers'
@@ -44,6 +45,31 @@ describe('parseCourseAnswers', () => {
   it('accepts skipped questions and tidies text', () => {
     expect(parseCourseAnswers(undefined)).toEqual(EMPTY_ANSWERS)
     expect(parseCourseAnswers({ area: '  성수동\n\n카페  ' })?.area).toBe('성수동 카페')
+  })
+
+  it('parses custom other fields, clears single-choice other when preset is picked, and counts them in hasPreferences', () => {
+    const custom = parseCourseAnswers({
+      moodOther: '  빈티지한  ',
+      foodOther: '브런치',
+      budgetOther: '3만 원 안쪽',
+      transportOther: '자전거',
+    })
+    expect(custom).toMatchObject({
+      moodOther: '빈티지한',
+      foodOther: '브런치',
+      budgetOther: '3만 원 안쪽',
+      transportOther: '자전거',
+    })
+    expect(hasPreferences({ ...EMPTY_PREFERENCES, moodOther: '빈티지한' })).toBe(true)
+
+    const withPreset = parseCourseAnswers({
+      budget: 'UNDER_50K',
+      budgetOther: '3만 원 안쪽',
+      transport: 'WALK',
+      transportOther: '자전거',
+    })
+    expect(withPreset).toMatchObject({ budgetOther: '', transportOther: '' })
+    expect(parseCourseAnswers({ moodOther: '가'.repeat(41) })).toBeNull()
   })
 })
 

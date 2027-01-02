@@ -114,4 +114,33 @@ describe('date course survey', () => {
     expect(await runAs(db, null, CONSUME)).toMatchObject({ ok: false })
     expect(await runAs(db, null, CONSUME, 'anon')).toMatchObject({ ok: false })
   })
+
+  it('stores custom other answers within 40 characters', async () => {
+    expect(
+      await runAs(
+        db,
+        USER_A,
+        `INSERT INTO date_preferences(user_id, mood_other, food_other, budget_other, transport_other)
+         VALUES ('${USER_A}', '빈티지한', '브런치', '3만 원 안쪽', '자전거')
+         RETURNING mood_other, food_other, budget_other, transport_other`
+      )
+    ).toMatchObject({
+      ok: true,
+      rows: [
+        {
+          mood_other: '빈티지한',
+          food_other: '브런치',
+          budget_other: '3만 원 안쪽',
+          transport_other: '자전거',
+        },
+      ],
+    })
+    expect(
+      await runAs(
+        db,
+        USER_A,
+        `UPDATE date_preferences SET mood_other = '${'가'.repeat(41)}' WHERE user_id = '${USER_A}'`
+      )
+    ).toMatchObject({ ok: false })
+  })
 })

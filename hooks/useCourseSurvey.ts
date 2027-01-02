@@ -21,17 +21,33 @@ const NOT_KEPT = '답을 저장하지 못했어요. 다음에 다시 골라 주�
 
 /** One line per question. Empty when it was skipped. */
 function summarize(date: Date, answers: CourseAnswers): Record<SurveyStep, string> {
-  const { timeSlot, area, moods, foods, avoid, budget, transport } = answers
-  const wanted = foods.map((food) => COURSE_LABELS.foods[food]).join(', ')
+  const {
+    timeSlot,
+    area,
+    moods,
+    moodOther,
+    foods,
+    foodOther,
+    avoid,
+    budget,
+    budgetOther,
+    transport,
+    transportOther,
+  } = answers
+  const wanted = [...foods.map((food) => COURSE_LABELS.foods[food]), foodOther.trim()]
+    .filter(Boolean)
+    .join(', ')
   return {
     date: [format(date, 'M월 d일 (EEE)', { locale: ko }), timeSlot && COURSE_LABELS.timeSlot[timeSlot]]
       .filter(Boolean)
       .join(' · '),
     area: area.trim(),
-    mood: moods.map((mood) => COURSE_LABELS.moods[mood]).join(', '),
+    mood: [...moods.map((mood) => COURSE_LABELS.moods[mood]), moodOther.trim()]
+      .filter(Boolean)
+      .join(', '),
     food: [wanted, avoid.trim() && `${avoid.trim()} 빼고`].filter(Boolean).join(' · '),
-    budget: budget ? COURSE_LABELS.budget[budget] : '',
-    transport: transport ? COURSE_LABELS.transport[transport] : '',
+    budget: budget ? COURSE_LABELS.budget[budget] : budgetOther.trim(),
+    transport: transport ? COURSE_LABELS.transport[transport] : transportOther.trim(),
   }
 }
 

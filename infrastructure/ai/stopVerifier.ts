@@ -53,7 +53,10 @@ export function pickFittingStops(
 export type PlaceLookup = (place: string, area: string) => Promise<PlaceCheck>
 
 /** Asks the map services once for each name in an area, however many courses mention it. */
-export function createPlaceLookup(deadlineMs: number): PlaceLookup {
+export function createPlaceLookup(
+  deadlineMs: number,
+  preferredSource?: 'naver' | 'kakao'
+): PlaceLookup {
   const checks = new Map<string, Promise<PlaceCheck>>()
   return (place, area) => {
     const key = `${area}\n${place}`
@@ -62,7 +65,7 @@ export function createPlaceLookup(deadlineMs: number): PlaceLookup {
     const check =
       checks.get(key) ??
       (timeoutMs > 0
-        ? verifySinglePlace(place, area, timeoutMs)
+        ? verifySinglePlace(place, area, timeoutMs, preferredSource)
         : Promise.resolve({ ...NOT_FOUND, allProvidersFailed: true }))
     checks.set(key, check)
     return check

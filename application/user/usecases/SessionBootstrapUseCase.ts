@@ -5,7 +5,7 @@
 import { Couple } from '@/domain/couple/entities/Couple'
 import { ICoupleRepository } from '@/domain/couple/repositories/ICoupleRepository'
 import { Result, UUID } from '@/domain/shared/types'
-import { MAX_NICKNAME_LENGTH, User } from '@/domain/user/entities/User'
+import { isMapProvider, MapProvider, MAX_NICKNAME_LENGTH, User } from '@/domain/user/entities/User'
 import { IAuthRepository } from '@/domain/user/repositories/IAuthRepository'
 import { IUserRepository } from '@/domain/user/repositories/IUserRepository'
 
@@ -25,6 +25,10 @@ function readChosenNickname(userMetadata?: Record<string, unknown>): string | nu
   return typeof nickname === 'string' && nickname.trim()
     ? nickname.trim().slice(0, MAX_NICKNAME_LENGTH)
     : null
+}
+
+function readPreferredMap(userMetadata?: Record<string, unknown>): MapProvider | undefined {
+  return isMapProvider(userMetadata?.preferred_map) ? userMetadata.preferred_map : undefined
 }
 
 function deriveFallbackNickname(
@@ -77,6 +81,7 @@ export class SessionBootstrapUseCase {
         id: session.user.id,
         email,
         nickname,
+        preferredMap: readPreferredMap(session.user.userMetadata),
       })
       if (ensured.error !== null) return ensured
       profile = ensured.data
@@ -136,16 +141,28 @@ export class SessionBootstrapUseCase {
   }
 
   /** Returns the saved nickname. The account is marked last, so a failure asks again. */
-  async chooseNickname(userId: UUID, input: string): Promise<Result<string>> {
+  async chooseNickname(
+    userId: UUID,
+    input: string,
+    preferredMap?: MapProvider
+  ): Promise<Result<string>> {
     const nickname = input.trim()
     if (!nickname || nickname.length > MAX_NICKNAME_LENGTH) {
       return { data: null, error: `닉네임은 1~${MAX_NICKNAME_LENGTH}자로 입력해 주세요.` }
     }
     const updated = await this.userRepository.updateNickname(userId, nickname)
     if (updated.error !== null) return updated
+    if (preferredMap) {
+      const mapUpdated = await this.userRepository.updatePreferredMap(userId, preferredMap)
+      if (mapUpdated.error !== null) return mapUpdated
+    }
     const marked = await this.authRepository.saveChosenNickname(nickname)
     if (marked.error !== null) return marked
     return { data: nickname, error: null }
+  }
+
+  async updatePreferredMap(userId: UUID, preferredMap: MapProvider): Promise<Result<void>> {
+    return this.userRepository.updatePreferredMap(userId, preferredMap)
   }
 
   async updateStatus(userId: UUID, message: string): Promise<Result<void>> {

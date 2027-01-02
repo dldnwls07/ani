@@ -17,6 +17,7 @@ export type CourseTransport = (typeof COURSE_TRANSPORTS)[number]
 
 export const MAX_AREA_LENGTH = 30
 export const MAX_AVOID_LENGTH = 60
+export const MAX_OTHER_LENGTH = 40
 /** Courses one account can ask for in a day. `consume_course_quota` in the database enforces it. */
 export const DAILY_COURSE_LIMIT = 3
 /** Places the AI swaps in one recommendation. `consume_course_swap` in the database enforces it. */
@@ -25,10 +26,14 @@ export const SWAPS_PER_RECOMMENDATION = 3
 /** Lasting tastes of one person, saved and filled in the next time. */
 export interface DatePreferences {
   readonly moods: readonly CourseMood[]
+  readonly moodOther: string
   readonly foods: readonly CourseFood[]
+  readonly foodOther: string
   readonly avoid: string
   readonly budget: CourseBudget | null
+  readonly budgetOther: string
   readonly transport: CourseTransport | null
+  readonly transportOther: string
 }
 
 export interface SavedDatePreferences extends DatePreferences {
@@ -45,15 +50,37 @@ export interface CourseAnswers extends DatePreferences {
 
 export const EMPTY_PREFERENCES: DatePreferences = {
   moods: [],
+  moodOther: '',
   foods: [],
+  foodOther: '',
   avoid: '',
   budget: null,
+  budgetOther: '',
   transport: null,
+  transportOther: '',
 }
 
 /** Whether somebody has told their tastes before. */
-export const hasPreferences = ({ moods, foods, avoid, budget, transport }: DatePreferences) =>
-  moods.length > 0 || foods.length > 0 || avoid !== '' || budget !== null || transport !== null
+export const hasPreferences = ({
+  moods,
+  moodOther,
+  foods,
+  foodOther,
+  avoid,
+  budget,
+  budgetOther,
+  transport,
+  transportOther,
+}: DatePreferences) =>
+  moods.length > 0 ||
+  moodOther !== '' ||
+  foods.length > 0 ||
+  foodOther !== '' ||
+  avoid !== '' ||
+  budget !== null ||
+  budgetOther !== '' ||
+  transport !== null ||
+  transportOther !== ''
 
 export const EMPTY_ANSWERS: CourseAnswers = {
   ...EMPTY_PREFERENCES,
@@ -92,18 +119,26 @@ export function parseCourseAnswers(raw: unknown): CourseAnswers | null {
   const input = raw as Record<string, unknown>
 
   const moods = parseChoices(COURSE_MOODS, input.moods)
+  const moodOther = parseText(MAX_OTHER_LENGTH, input.moodOther)
   const foods = parseChoices(COURSE_FOODS, input.foods)
+  const foodOther = parseText(MAX_OTHER_LENGTH, input.foodOther)
   const budget = parseChoice(COURSE_BUDGETS, input.budget)
+  const budgetOther = parseText(MAX_OTHER_LENGTH, input.budgetOther)
   const transport = parseChoice(COURSE_TRANSPORTS, input.transport)
+  const transportOther = parseText(MAX_OTHER_LENGTH, input.transportOther)
   const timeSlot = parseChoice(COURSE_TIME_SLOTS, input.timeSlot)
   const area = parseText(MAX_AREA_LENGTH, input.area)
   const avoid = parseText(MAX_AVOID_LENGTH, input.avoid)
   const partnerAvoid = parseText(MAX_AVOID_LENGTH, input.partnerAvoid)
   if (
     moods === undefined ||
+    moodOther === undefined ||
     foods === undefined ||
+    foodOther === undefined ||
     budget === undefined ||
+    budgetOther === undefined ||
     transport === undefined ||
+    transportOther === undefined ||
     timeSlot === undefined ||
     area === undefined ||
     avoid === undefined ||
@@ -111,10 +146,43 @@ export function parseCourseAnswers(raw: unknown): CourseAnswers | null {
   ) {
     return null
   }
-  return { moods, foods, budget, transport, timeSlot, area, avoid, partnerAvoid }
+  return {
+    moods,
+    moodOther,
+    foods,
+    foodOther,
+    budget,
+    budgetOther: budget !== null ? '' : budgetOther,
+    transport,
+    transportOther: transport !== null ? '' : transportOther,
+    timeSlot,
+    area,
+    avoid,
+    partnerAvoid,
+  }
 }
 
 export function toPreferences(answers: DatePreferences): DatePreferences {
-  const { moods, foods, avoid, budget, transport } = answers
-  return { moods, foods, avoid, budget, transport }
+  const {
+    moods,
+    moodOther,
+    foods,
+    foodOther,
+    avoid,
+    budget,
+    budgetOther,
+    transport,
+    transportOther,
+  } = answers
+  return {
+    moods,
+    moodOther,
+    foods,
+    foodOther,
+    avoid,
+    budget,
+    budgetOther,
+    transport,
+    transportOther,
+  }
 }

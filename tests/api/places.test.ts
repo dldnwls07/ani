@@ -197,4 +197,28 @@ describe('places from the map services', () => {
     expect(blocked.status).toBe(429)
     expect(blocked.headers.get('Retry-After')).toBeTruthy()
   })
+
+  it('orders nearby place duplicates by preferredMap and rejects invalid preferredMap', async () => {
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const isKakao = new URL(String(input)).hostname.includes('kakao')
+      return Response.json(
+        isKakao
+          ? { documents: [doc('성수카페', SEOUL, '음식점 > 카페')] }
+          : { items: [{ title: '성수카페', address: SEOUL, roadAddress: SEOUL, category: '카페' }] }
+      )
+    })
+    const kakao = await read(
+      await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [], preferredMap: 'KAKAO' })
+    )
+    expect(kakao[0]?.source).toBe('kakao')
+
+    const naver = await read(
+      await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [], preferredMap: 'NAVER' })
+    )
+    expect(naver[0]?.source).toBe('naver')
+
+    expect(
+      (await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [], preferredMap: 'GOOGLE' })).status
+    ).toBe(400)
+  })
 })
