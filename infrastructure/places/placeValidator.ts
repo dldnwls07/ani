@@ -85,19 +85,54 @@ export function normalizePlaceName(name: string): string {
     .toLowerCase()
 }
 
-export function isNameMatch(proposed: string, found: string): boolean {
-  const p = normalizePlaceName(proposed)
-  const f = normalizePlaceName(found)
-  if (!p || !f) return false
-  if (p === f) return true
-  if (p.length >= 2 && f.includes(p)) return true
-  if (f.length >= Math.max(2, Math.floor(p.length * 0.5)) && p.includes(f)) return true
+/** Words that say what kind of place it is but not which one. */
+const GENERIC_NAMES = new Set(['카페', '식당', '맛집', '공원', '술집', '베이커리', '레스토랑', '갤러리'])
+const ADMIN_SUFFIX = /(특별자치시|특별자치도|특별시|광역시|시|도|군|구|읍|면|동)$/
+/** "성수점", "본점". Not 서점 or 백화점, which are kinds of shops. */
+const BRANCH = /(?<!서|백화|편의|전문|음식|면세|할인)점$/
 
-  const prefixLen = Math.floor(p.length * 0.7)
-  if (p.length >= 4 && prefixLen >= 3 && f.includes(p.slice(0, prefixLen))) {
-    return true
+/** 서울특별시 성수동2가 → 서울특별시, 서울, 성수동, 성수 */
+function getLocationWords(text: string): string[] {
+  const words = text.split(/\s+/).map((word) => normalizePlaceName(word).replace(/\d+가$/, ''))
+  return [...words, ...words.map((word) => word.replace(ADMIN_SUFFIX, ''))]
+    .filter((word) => word.length >= 2)
+    .sort((a, b) => b.length - a.length)
+}
+
+/** The name without where it is: "어니언 성수점" in 성수동 is 어니언, a branch called 성수점. */
+function splitPlaceName(name: string, locations: string[]): { core: string; branch: string } {
+  const [first, ...rest] = name.trim().split(/\s+/).map(normalizePlaceName).filter(Boolean)
+  const branch = rest.find((word) => BRANCH.test(word)) ?? ''
+  const isLocation = (word: string) => locations.includes(word.replace(/[점관]$/, ''))
+
+  let core = [first ?? '', ...rest.filter((word) => word !== branch)]
+    .filter((word) => !isLocation(word))
+    .join('')
+  for (const location of locations) {
+    if (core.startsWith(location) && core.length - location.length >= 2) {
+      core = core.slice(location.length)
+      break
+    }
   }
-  return false
+  return {
+    core: core.length < 2 || GENERIC_NAMES.has(core) ? normalizePlaceName(name) : core,
+    branch,
+  }
+}
+
+/**
+ * Whether a search result is the proposed place. A name that only contains the other is not enough:
+ * 도산공원교차로 is not 도산공원, and GS25 경의선책거리점 is not 경의선책거리.
+ */
+export function isNameMatch(proposed: string, found: string, location = ''): boolean {
+  const p = normalizePlaceName(proposed)
+  if (!p) return false
+  if (p === normalizePlaceName(found)) return true
+
+  const locations = getLocationWords(location)
+  const a = splitPlaceName(proposed, locations)
+  const b = splitPlaceName(found, locations)
+  return a.core === b.core && (!a.branch || !b.branch || a.branch === b.branch)
 }
 
 export async function searchNaver(
@@ -112,7 +147,8 @@ export async function searchNaver(
   }
 
   const query = area ? `${placeName} ${area}` : placeName
-  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=3&sort=comment&format=json`
+  // `random` is Naver's name for the order of accuracy.
+  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=5&sort=random&format=json`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -173,7 +209,7 @@ export async function searchKakao(
   }
 
   const query = area ? `${area} ${placeName}` : placeName
-  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=3`
+  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=5`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -232,7 +268,7 @@ export function deduplicatePlaceResults(
       merged.push(kakaoItem)
     }
   }
-  return merged.slice(0, 5)
+  return merged
 }
 
 export async function verifySinglePlace(
@@ -241,13 +277,12 @@ export async function verifySinglePlace(
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
 ): Promise<{
   matched: PlaceResult | null
-  alternatives: PlaceResult[]
   quotaExceeded: boolean
   allProvidersFailed: boolean
 }> {
   const status = getPlaceProviderStatus()
   if (!status.anyConfigured) {
-    return { matched: null, alternatives: [], quotaExceeded: false, allProvidersFailed: true }
+    return { matched: null, quotaExceeded: false, allProvidersFailed: true }
   }
 
   const [naver, kakao] = await Promise.all([
@@ -267,8 +302,10 @@ export async function verifySinglePlace(
   const quotaExceeded = configuredOutcomes.some((o) => o.quotaExceeded) && allProvidersFailed
 
   const allResults = deduplicatePlaceResults(naver.results, kakao.results)
-  const matched = allResults.find((r) => isNameMatch(placeName, r.name)) ?? null
-  const alternatives = allResults.filter((r) => r !== matched).slice(0, 2)
+  const matched =
+    allResults.find((r) =>
+      isNameMatch(placeName, r.name, `${area ?? ''} ${r.address} ${r.roadAddress ?? ''}`)
+    ) ?? null
 
-  return { matched, alternatives, quotaExceeded, allProvidersFailed }
+  return { matched, quotaExceeded, allProvidersFailed }
 }

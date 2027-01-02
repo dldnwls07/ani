@@ -52,8 +52,8 @@ describe('searchNaver (NAVER API HUB)', () => {
     expect(parsedUrl.origin).toBe('https://naverapihub.apigw.ntruss.com')
     expect(parsedUrl.pathname).toBe('/search/v1/local')
     expect(parsedUrl.searchParams.get('query')).toBe('어니언 성수동')
-    expect(parsedUrl.searchParams.get('display')).toBe('3')
-    expect(parsedUrl.searchParams.get('sort')).toBe('comment')
+    expect(parsedUrl.searchParams.get('display')).toBe('5')
+    expect(parsedUrl.searchParams.get('sort')).toBe('random')
     expect(parsedUrl.searchParams.get('format')).toBe('json')
 
     const headers = calledInit.headers as Record<string, string>
@@ -99,7 +99,7 @@ describe('searchNaver (NAVER API HUB)', () => {
 
     expect(results.map((place) => place.name)).toEqual(['H&M 명동', 'A&lt;B'])
     expect(results[0].mapUrl).toBe(`https://map.naver.com/p/search/${encodeURIComponent('H&M 명동')}`)
-    expect(isNameMatch('H&M', results[0].name)).toBe(true)
+    expect(isNameMatch('H&M', results[0].name, '서울 중구 명동1가')).toBe(true)
   })
 
   it('skips network call when credentials are missing', async () => {
@@ -136,5 +136,33 @@ describe('searchNaver (NAVER API HUB)', () => {
       quotaExceeded: false,
       failed: true,
     })
+  })
+})
+
+describe('isNameMatch', () => {
+  const SEONGSU = '서울 성수동 서울특별시 성동구 성수동2가'
+
+  it.each([
+    ['어니언 성수', '어니언', SEONGSU],
+    ['어니언', '어니언 성수점', SEONGSU],
+    ['대림창고', '성수동 대림창고', SEONGSU],
+    ['해운대 해수욕장', '해운대해수욕장', '부산광역시 해운대구'],
+    ['국립현대미술관 서울', '국립현대미술관 서울관', '서울 종로구'],
+    ['씨라이프 부산아쿠아리움', '씨라이프부산아쿠아리움', '부산 해운대구'],
+  ])('takes %s and %s for one place', (proposed, found, location) => {
+    expect(isNameMatch(proposed, found, location)).toBe(true)
+  })
+
+  it.each([
+    ['도산공원', '도산공원교차로', '서울 강남구 신사동'],
+    ['경의선책거리', 'GS25 경의선책거리점', '홍대 서울특별시 마포구'],
+    ['서울숲', '서울숲 카페', SEONGSU],
+    ['성수 카페', '카페 성수점', SEONGSU],
+    ['스타벅스 성수역점', '스타벅스 서울숲점', SEONGSU],
+    ['아크앤북 서점', '아크앤북', SEONGSU],
+    ['없는카페ZZZ', '카페', ''],
+    ['!!', '??', ''],
+  ])('does not take %s for %s', (proposed, found, location) => {
+    expect(isNameMatch(proposed, found, location)).toBe(false)
   })
 })

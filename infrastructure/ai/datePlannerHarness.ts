@@ -31,12 +31,17 @@ export interface VerifiedDateProposal {
   items: VerifiedDateItem[]
 }
 
-interface ProposedItem {
-  start: number
-  end: number
+interface PlaceOption {
   place: string
   recommendation: string
   category: string
+}
+
+/** A time of the day and places that could fill it, the preferred one first. */
+interface ProposedStop {
+  start: number
+  end: number
+  options: PlaceOption[]
 }
 
 export class PlannerError extends Error {
@@ -54,7 +59,8 @@ const TOTAL_BUDGET_MS = 45000
 const PER_CALL_TIMEOUT_MS = 20000
 /** Every attempt is a paid call, so there is one retry and nothing else calls the model. */
 const MAX_ATTEMPTS = 2
-const MAX_PROPOSED_ITEMS = 6
+const MAX_STOPS = 6
+const MAX_OPTIONS = 3
 const PLACE_TIMEOUT_MS = 6000
 /** With less free time than this, a single place is a fair course. */
 const SHORT_DAY_MINUTES = 180
@@ -91,7 +97,7 @@ function text(value: unknown): string {
 }
 
 /** Things no search result confirms, which the model is told to leave out but sometimes writes. */
-const UNVERIFIABLE_CLAIM = /\d\s*(만|천)?\s*원|영업|휴무|예약|할인|웨이팅|평점|별점/
+const UNVERIFIABLE_CLAIM = /\d\s*(만|천)?\s*원|영업|휴무|예약|할인|웨이팅|평점|별점|붐비|한산|한적|줄 서/
 
 function dropUnverifiableClaims(value: string): string {
   return value
@@ -107,87 +113,119 @@ function getRegion({ address, roadAddress }: PlaceResult): string {
   return long ? `${long[1][0]}${long[2]}` : first.slice(0, 2)
 }
 
-/** Keeps the proposed items whose times fit the free time and do not overlap. */
-function pickFittingItems(
+function parseOptions(raw: unknown): PlaceOption[] {
+  return (Array.isArray(raw) ? raw : [])
+    .slice(0, MAX_OPTIONS)
+    .map((option: Record<string, unknown> | null) => {
+      const category = text(option?.category).toUpperCase()
+      return {
+        place: text(option?.place),
+        recommendation: dropUnverifiableClaims(text(option?.recommendation)),
+        category: VALID_CATEGORIES.has(category) ? category : 'ETC',
+      }
+    })
+    .filter(({ place }) => place)
+}
+
+/** Keeps the proposed stops whose times fit the free time and do not overlap. */
+function pickFittingStops(
   rawItems: unknown,
   freeRanges: MinuteRange[],
   problems: string[]
-): ProposedItem[] {
-  const proposed: ProposedItem[] = []
-  for (const raw of (Array.isArray(rawItems) ? rawItems : []).slice(0, MAX_PROPOSED_ITEMS)) {
-    if (!raw || typeof raw !== 'object') continue
-    const item = raw as Record<string, unknown>
-    const place = text(item.place)
-    const start = toMinutes(text(item.time))
-    const end = toMinutes(text(item.endTime))
-    if (!place || start === null || end === null || end <= start) {
-      problems.push(`"${place || '이름 없음'}": 장소 이름이나 시간이 올바르지 않습니다.`)
+): ProposedStop[] {
+  const proposed: ProposedStop[] = []
+  for (const raw of (Array.isArray(rawItems) ? rawItems : []).slice(0, MAX_STOPS)) {
+    const item = raw as Record<string, unknown> | null
+    const start = toMinutes(text(item?.time))
+    const end = toMinutes(text(item?.endTime))
+    const options = parseOptions(item?.options)
+    if (options.length === 0 || start === null || end === null || end <= start) {
+      problems.push(`${text(item?.time) || '시간 없음'}: 장소나 시간이 올바르지 않습니다.`)
       continue
     }
-    const category = text(item.category).toUpperCase()
-    proposed.push({
-      start,
-      end,
-      place,
-      recommendation: dropUnverifiableClaims(text(item.recommendation)),
-      category: VALID_CATEGORIES.has(category) ? category : 'ETC',
-    })
+    proposed.push({ start, end, options })
   }
 
-  const fitting: ProposedItem[] = []
-  for (const item of proposed.sort((a, b) => a.start - b.start)) {
+  const fitting: ProposedStop[] = []
+  for (const stop of proposed.sort((a, b) => a.start - b.start)) {
     const previous = fitting[fitting.length - 1]
-    if (!freeRanges.some((range) => item.start >= range.start && item.end <= range.end)) {
-      problems.push(`"${item.place}": 비어 있는 시간을 벗어났습니다.`)
-    } else if (previous && item.start < previous.end) {
-      problems.push(`"${item.place}": 앞 장소와 시간이 겹칩니다.`)
+    const name = `${formatMinutes(stop.start)} "${stop.options[0].place}"`
+    if (!freeRanges.some((range) => stop.start >= range.start && stop.end <= range.end)) {
+      problems.push(`${name}: 비어 있는 시간을 벗어났습니다.`)
+    } else if (previous && stop.start < previous.end) {
+      problems.push(`${name}: 앞 순서와 시간이 겹칩니다.`)
     } else {
-      fitting.push(item)
+      fitting.push(stop)
     }
   }
   return fitting
 }
 
-/** Keeps only places a map service knows. Nothing is replaced with a different place. */
-async function verifyPlaces(
-  items: ProposedItem[],
+type PlaceCheck = Awaited<ReturnType<typeof verifySinglePlace>>
+
+/** Looks the options up in order and stops at the first one a map service knows. */
+async function findFirstOption(
+  { options }: ProposedStop,
+  area: string,
+  deadlineMs: number,
+  problems: string[]
+): Promise<{ option: PlaceOption; check: PlaceCheck }> {
+  let found = { option: options[0], check: await lookUp(options[0]) }
+  for (const option of options.slice(1)) {
+    if (found.check.matched || found.check.allProvidersFailed) break
+    // Only our own proposal goes back to the model. Kakao does not allow passing its results on.
+    problems.push(`"${found.option.place}": 지도 검색에서 찾지 못했습니다.`)
+    found = { option, check: await lookUp(option) }
+  }
+  return found
+
+  function lookUp({ place }: PlaceOption) {
+    return verifySinglePlace(place, area, Math.min(PLACE_TIMEOUT_MS, getRemainingMs(deadlineMs)))
+  }
+}
+
+/** Fills each stop with a real place. Nothing the model did not propose is put in. */
+async function verifyStops(
+  stops: ProposedStop[],
   area: string,
   deadlineMs: number,
   problems: string[]
 ): Promise<VerifiedDateItem[]> {
-  const timeoutMs = Math.min(PLACE_TIMEOUT_MS, getRemainingMs(deadlineMs))
-  const checks = await Promise.all(
-    items.map(async (item) => ({ item, check: await verifySinglePlace(item.place, area, timeoutMs) }))
+  const found = await Promise.all(
+    stops.map(async (stop) => ({
+      stop,
+      ...(await findFirstOption(stop, area, deadlineMs, problems)),
+    }))
   )
-  if (checks.length > 0 && checks.every(({ check }) => check.allProvidersFailed)) {
-    throw checks.some(({ check }) => check.quotaExceeded)
+  if (found.length > 0 && found.every(({ check }) => check.allProvidersFailed)) {
+    throw found.some(({ check }) => check.quotaExceeded)
       ? new PlannerError('장소 검색 API 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.', 429)
       : new PlannerError('장소 검증 API 호출에 실패했습니다. 잠시 후 다시 시도해 주세요.', 503)
   }
 
   const verified: VerifiedDateItem[] = []
   let region: string | null = null
-  for (const { item, check } of checks) {
+  for (const { stop, option, check } of found) {
     const { matched } = check
     if (!matched) {
-      problems.push(`"${item.place}": 지도 검색에서 찾지 못했습니다.`)
+      problems.push(`"${option.place}": 지도 검색에서 찾지 못했습니다.`)
       continue
     }
     if (verified.some(({ place }) => place === matched.name)) {
-      problems.push(`"${item.place}": 같은 장소가 두 번 나왔습니다.`)
+      problems.push(`"${option.place}": 같은 장소가 두 번 나왔습니다.`)
       continue
     }
     region ??= getRegion(matched)
     if (getRegion(matched) !== region) {
-      problems.push(`"${item.place}": 다른 장소와 너무 멉니다.`)
+      problems.push(`"${option.place}": 다른 장소와 너무 멉니다.`)
       continue
     }
     verified.push({
-      time: formatMinutes(item.start),
-      endTime: formatMinutes(item.end),
+      time: formatMinutes(stop.start),
+      endTime: formatMinutes(stop.end),
       place: matched.name,
-      recommendation: item.recommendation,
-      category: item.category,
+      recommendation: option.recommendation,
+      category: option.category,
       address: matched.roadAddress || matched.address,
       mapUrl: matched.mapUrl,
       source: matched.source,
@@ -244,7 +282,8 @@ export function assertPlannerConfigured(): void {
 
 /**
  * One model call proposes a course and code checks it: times, overlaps, real places, one region.
- * Items that fail are left out. If too few remain, the model gets the reasons and one more try.
+ * Stops that fail are left out. If too few remain, or none of the food they asked for, the model
+ * gets the reasons and one more try.
  */
 export async function runDatePlannerHarness(input: CoursePromptInput): Promise<{
   data: VerifiedDateProposal
@@ -255,29 +294,49 @@ export async function runDatePlannerHarness(input: CoursePromptInput): Promise<{
   const freeMinutes = input.freeRanges.reduce((sum, { start, end }) => sum + end - start, 0)
   const minItems = freeMinutes < SHORT_DAY_MINUTES ? 1 : 2
 
-  let feedback = ''
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const proposal = await propose(input, feedback, deadlineMs)
-    const problems: string[] = proposal ? [] : ['응답이 JSON 형식이 아닙니다.']
-    const fitting = pickFittingItems(proposal?.items, input.freeRanges, problems)
-    const area = input.answers.area || text(proposal?.area)
-    const items = await verifyPlaces(fitting, area, deadlineMs, problems)
+  const wantsMeal = input.answers.foods.some((food) => food !== 'DESSERT')
 
-    if (items.length >= minItems) {
-      return {
-        data: {
-          title: text(proposal?.title) || '추천 데이트 코스',
-          description: dropUnverifiableClaims(text(proposal?.description)),
-          reason: dropUnverifiableClaims(text(proposal?.reason)),
-          items,
-        },
-        meta: { verified: true, attempts: attempt, duration: Date.now() - startTime },
-      }
+  let feedback = ''
+  let usable: VerifiedDateProposal | null = null
+  let attempts = 0
+  while (attempts < MAX_ATTEMPTS) {
+    attempts += 1
+    let proposal: Record<string, unknown> | null
+    const problems: string[] = []
+    let items: VerifiedDateItem[]
+    try {
+      proposal = await propose(input, feedback, deadlineMs)
+      if (!proposal) problems.push('응답이 JSON 형식이 아닙니다.')
+      const fitting = pickFittingStops(proposal?.items, input.freeRanges, problems)
+      const area = input.answers.area || text(proposal?.area)
+      items = await verifyStops(fitting, area, deadlineMs, problems)
+    } catch (err: unknown) {
+      // The first course lacked a meal but is real. It beats an error the user has paid a use for.
+      if (usable) break
+      throw err
     }
-    console.warn(`[DatePlanner] attempt ${attempt} kept ${items.length} places:`, problems)
+
+    const hasMeal = items.some(({ category }) => category === 'RESTAURANT')
+    if (items.length >= minItems && (!usable || hasMeal)) {
+      usable = {
+        title: text(proposal?.title) || '추천 데이트 코스',
+        description: dropUnverifiableClaims(text(proposal?.description)),
+        reason: dropUnverifiableClaims(text(proposal?.reason)),
+        items,
+      }
+      if (hasMeal || !wantsMeal) break
+      problems.push('먹고 싶은 음식을 파는 식당이 없습니다.')
+    }
+    console.warn(`[DatePlanner] attempt ${attempts} kept ${items.length} places:`, problems)
     feedback = problems.join('\n') || '장소가 너무 적습니다.'
   }
 
+  if (usable) {
+    return {
+      data: usable,
+      meta: { verified: true, attempts, duration: Date.now() - startTime },
+    }
+  }
   throw new PlannerError(
     '지도에서 확인되는 장소로 코스를 만들지 못했어요. 지역이나 시간을 바꿔 보세요.',
     422

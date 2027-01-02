@@ -3,7 +3,6 @@ import { POST } from '@/app/api/date-planner/route'
 import { resetGeminiFallbackForTesting } from '@/infrastructure/ai/geminiClient'
 import { resetRateLimiterForTesting, setTokenVerifierForTesting } from '@/infrastructure/api/authGuard'
 import { setQuotaConsumerForTesting } from '@/infrastructure/api/courseQuota'
-import { isNameMatch } from '@/infrastructure/places/placeValidator'
 
 const SEOUL = '서울특별시 성동구 성수동'
 const TARGET_DATE = '2026-12-27'
@@ -16,13 +15,16 @@ interface ServiceOptions {
   placeStatus?: number
 }
 
-const item = (time: string, endTime: string, place: string, rest: object = {}) => ({
-  time,
-  endTime,
+const option = (place: string, rest: object = {}) => ({
   place,
   recommendation: '걸어서 갈 수 있어요.',
   category: 'CAFE',
   ...rest,
+})
+const item = (time: string, endTime: string, place: string, rest: object = {}) => ({
+  time,
+  endTime,
+  options: [option(place, rest)],
 })
 const course = (...items: unknown[]) => ({
   area: '서울 성수동',
@@ -296,9 +298,26 @@ describe('POST /api/date-planner', () => {
     expect(modelUrls[1]).toContain('gemini-3.5-flash-lite')
   })
 
-  it('does not accept a generic word as a place name match', () => {
-    expect(isNameMatch('없는카페ZZZ', '카')).toBe(false)
-    expect(isNameMatch('없는카페ZZZ', '카페')).toBe(false)
-    expect(isNameMatch('어니언 성수', '어니언 성수점')).toBe(true)
+  it('fills a stop with its second option when the first cannot be found', async () => {
+    stubServices({
+      proposals: [
+        course(
+          { time: '12:00', endTime: '13:00', options: [option('없는카페'), option('어니언 성수')] },
+          item('13:30', '15:00', '서울숲')
+        ),
+      ],
+    })
+    expect(await placesIn(await request())).toEqual(['어니언 성수', '서울숲'])
+    expect(prompts).toHaveLength(1)
+  })
+
+  it('asks again when the food they wanted is missing, but keeps the course if that fails', async () => {
+    stubServices({
+      proposals: [course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲')), 400],
+    })
+    const res = await request({ answers: { foods: ['KOREAN'] } })
+    expect(await placesIn(res)).toEqual(['어니언 성수', '서울숲'])
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1]).toContain('식당이 없습니다')
   })
 })
