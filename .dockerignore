@@ -1,0 +1,17 @@
+node_modules
+mobile
+.next
+.git
+.worktrees
+.env
+.env.*
+!.env.local.example
+backups.local
+graphify-out
+supabase
+tests
+docs
+*.md
+.agents
+.claude
+.githooks
