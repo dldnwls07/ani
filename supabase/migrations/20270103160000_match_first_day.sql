@@ -40,11 +40,6 @@ BEGIN
     RAISE EXCEPTION '본인이 생성한 코드로는 매칭할 수 없습니다.';
   END IF;
 
-  -- Never says which day the partner picked: the code alone must not reveal it
-  IF p_connection_date IS NULL OR v_connection_date IS DISTINCT FROM p_connection_date THEN
-    RAISE EXCEPTION '처음 만난 날이 상대방이 고른 날과 달라요. 함께 확인하고 다시 골라 주세요.';
-  END IF;
-
   -- Lock both profiles in deterministic UUID order to avoid deadlocks and verify both exist & are unmatched
   WITH locked_profiles AS (
     SELECT id, couple_id
@@ -65,6 +60,11 @@ BEGIN
 
   IF v_already_coupled_count > 0 THEN
     RAISE EXCEPTION '이미 커플에 연결되어 있습니다.';
+  END IF;
+
+  -- Never says which day the partner picked: the code alone must not reveal it
+  IF p_connection_date IS NULL OR v_connection_date IS DISTINCT FROM p_connection_date THEN
+    RAISE EXCEPTION '처음 만난 날이 상대방이 고른 날과 달라요. 함께 확인하고 다시 골라 주세요.';
   END IF;
 
   -- Clean up any stale pending invite created by the joining user so it cannot hijack later
@@ -100,4 +100,21 @@ CREATE POLICY "Unused invites deletable by creator"
     auth.uid() = partner_1_id
     AND partner_2_id IS NULL
     AND id IS DISTINCT FROM public.get_my_couple_id()
+  );
+
+-- Every new invite starts with a first day; existing couples are unaffected.
+DROP POLICY IF EXISTS "Couples insertable by authenticated users" ON public.couples;
+CREATE POLICY "Couples insertable by authenticated users"
+  ON public.couples FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    auth.uid() IS NOT NULL
+    AND partner_1_id = auth.uid()
+    AND partner_2_id IS NULL
+    AND connection_date IS NOT NULL
+    AND invite_code ~ '^[A-Z0-9]{6}$'
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND couple_id IS NULL
+    )
   );

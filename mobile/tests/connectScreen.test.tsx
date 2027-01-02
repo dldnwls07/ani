@@ -23,8 +23,24 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('../src/ui/DatePickerField', () => {
   const { Text } = jest.requireActual('react-native')
   return {
-    DatePickerField: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
-      <Text onPress={() => onChange('2026-01-02')}>{`처음 만난 날 ${value}`}</Text>
+    useTodayEnd: () => new Date(2027, 0, 3, 23, 59, 59, 999),
+    DatePickerField: ({
+      value,
+      disabled,
+      onChange,
+    }: {
+      value: string
+      disabled?: boolean
+      onChange: (value: string) => void
+    }) => (
+      <Text
+        accessibilityState={{ disabled: Boolean(disabled) }}
+        onPress={() => {
+          if (!disabled) onChange('2026-01-02')
+        }}
+      >
+        {`처음 만난 날 ${value}`}
+      </Text>
     ),
   }
 })
@@ -110,4 +126,54 @@ it('joins with the code and the first day, and lets a wrong day be picked again'
 
   await fireEvent.press(screen.getByText(/처음 만난 날/))
   expect(screen.queryByText('날짜가 달라요')).toBeNull()
+})
+
+it('updates an expired invite locally without hitting the deleted DB row', async () => {
+  jest
+    .mocked(coupleUseCase.getInvite)
+    .mockResolvedValue({ data: invite('2027-01-03T11:55:00Z'), error: null })
+  await render(<ConnectScreen />)
+  expect(screen.getByText('시간이 지났어요')).toBeTruthy()
+
+  await fireEvent.press(screen.getByText('처음 만난 날 2026-01-01'))
+  expect(coupleUseCase.changeConnectionDate).not.toHaveBeenCalled()
+  expect(screen.getByText('처음 만난 날 2026-01-02')).toBeTruthy()
+
+  await fireEvent.press(button('새 코드 만들기'))
+  expect(coupleUseCase.createInvite).toHaveBeenCalledWith('me', '2026-01-02')
+})
+
+it('keeps the edited first day synced when switching to the join tab', async () => {
+  jest
+    .mocked(coupleUseCase.getInvite)
+    .mockResolvedValue({ data: invite(NOW.toISOString()), error: null })
+  await render(<ConnectScreen />)
+  await fireEvent.press(screen.getByText('처음 만난 날 2026-01-01'))
+  expect(screen.getByText('처음 만난 날 2026-01-02')).toBeTruthy()
+
+  await fireEvent.press(screen.getByText('코드 입력'))
+  expect(screen.getByText('처음 만난 날 2026-01-02')).toBeTruthy()
+})
+
+it('ignores concurrent submissions while a request is already in flight', async () => {
+  let resolveCreate!: (value: { data: never; error: null }) => void
+  jest.mocked(coupleUseCase.createInvite).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveCreate = resolve
+      })
+  )
+  await render(<ConnectScreen />)
+  await fireEvent.press(screen.getByText(/처음 만난 날/))
+  const createBtn = button('초대 코드 만들기')
+  await fireEvent.press(createBtn)
+  await fireEvent.press(createBtn)
+  expect(coupleUseCase.createInvite).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('처음 만난 날 2026-01-02').props.accessibilityState).toEqual({
+    disabled: true,
+  })
+
+  await act(async () => {
+    resolveCreate({ data: invite(NOW.toISOString()), error: null })
+  })
 })

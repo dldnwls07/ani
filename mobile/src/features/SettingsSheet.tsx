@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { canConnectCalendar } from '@/hooks/useDeviceCalendar'
 import { useConnectionDate, usePreferredMap, useSignOut } from '@/hooks/useSessionActions'
-import { DatePickerField, IosDatePicker } from '../ui/DatePickerField'
+import { DatePickerField, IosDatePicker, useTodayEnd } from '../ui/DatePickerField'
 import { Button, Notice } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { space } from '../ui/theme'
@@ -13,9 +13,16 @@ type SettingsPage = 'menu' | 'calendar' | 'firstDay'
 
 export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const [page, setPage] = useState<SettingsPage>('menu')
-  const { connectionDate, saving: savingDate, error: dateError, changeConnectionDate } =
-    useConnectionDate()
+  const todayEnd = useTodayEnd()
+  const {
+    connectionDate,
+    saving: savingDate,
+    error: dateError,
+    changeConnectionDate,
+    clearError: clearDateError,
+  } = useConnectionDate()
   const close = () => {
+    clearDateError()
     setPage('menu')
     onClose()
   }
@@ -31,7 +38,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
       ) : page === 'firstDay' ? (
         <IosDatePicker
           value={connectionDate}
-          maximumDate={new Date()}
+          maximumDate={todayEnd}
           onConfirm={(date) => {
             setPage('menu')
             void changeConnectionDate(date)
@@ -40,10 +47,18 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
       ) : (
         <Menu
           connectionDate={connectionDate}
+          todayEnd={todayEnd}
           savingDate={savingDate}
           dateError={dateError}
           onChangeDate={(date) => void changeConnectionDate(date)}
-          onOpenFirstDay={Platform.OS === 'ios' ? () => setPage('firstDay') : undefined}
+          onOpenFirstDay={
+            Platform.OS === 'ios'
+              ? () => {
+                  clearDateError()
+                  setPage('firstDay')
+                }
+              : undefined
+          }
           onOpenCalendar={() => setPage('calendar')}
         />
       )}
@@ -53,6 +68,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
 
 interface MenuProps {
   connectionDate: string
+  todayEnd: Date
   savingDate: boolean
   dateError: string | null
   onChangeDate: (date: string) => void
@@ -62,6 +78,7 @@ interface MenuProps {
 
 function Menu({
   connectionDate,
+  todayEnd,
   savingDate,
   dateError,
   onChangeDate,
@@ -85,7 +102,7 @@ function Menu({
       />
       <DatePickerField
         label="처음 만난 날"
-        maximumDate={new Date()}
+        maximumDate={todayEnd}
         value={connectionDate}
         disabled={savingDate}
         onOpen={onOpenFirstDay}
