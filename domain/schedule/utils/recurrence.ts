@@ -90,11 +90,32 @@ export function getDefaultUntil(start: Date): string {
   return formatLocalDate(addMonths(start, DEFAULT_MONTHS))
 }
 
-/** Which week of its month a day of the month is in, as `monthWeek` counts. */
-export function getMonthWeek(dayOfMonth: number): number {
+export interface SeriesStart {
+  readonly weekday: number
+  readonly dayOfMonth: number
+  /** The values `monthWeek` can have for this day. The last Friday can be the fourth as well. */
+  readonly monthWeeks: readonly number[]
+}
+
+/** What a rule can take from the day a series starts on, in the zone the series follows. */
+export function getSeriesStart(instant: Date, timeZone: string): SeriesStart {
+  const start = toWallClock(instant, timeZone)
+  const dayOfMonth = start.getUTCDate()
+  const isLast = shiftWallClock(start, 7 * DAY_MS).getUTCMonth() !== start.getUTCMonth()
   const week = Math.ceil(dayOfMonth / 7)
-  // Most months have no fifth one, and a series would skip them.
-  return week > 4 ? -1 : week
+  return {
+    weekday: start.getUTCDay(),
+    dayOfMonth,
+    // Most months have no fifth week, and a series would skip them.
+    monthWeeks: [...(week <= 4 ? [week] : []), ...(isLast ? [-1] : [])],
+  }
+}
+
+/** Keeps "the second Saturday" on the day the series starts on, also after that day changed. */
+export function followStart(rule: RecurrenceRule, { weekday, monthWeeks }: SeriesStart): RecurrenceRule {
+  if (rule.monthWeek === null) return rule
+  const monthWeek = monthWeeks.includes(rule.monthWeek) ? rule.monthWeek : monthWeeks[0]
+  return { ...rule, weekdays: [weekday], monthWeek }
 }
 
 const toDay = (wallClock: WallClock) => wallClock.toISOString().slice(0, 10)
@@ -150,13 +171,12 @@ export function startSeries(
   rule: RecurrenceRule,
   timeZone: string
 ): { range: DateRange; rule: RecurrenceRule } {
-  const start = toWallClock(range.start, timeZone)
   if (rule.monthWeek !== null) {
-    const weekdays = [start.getUTCDay()]
-    return { range, rule: { ...rule, weekdays, monthWeek: getMonthWeek(start.getUTCDate()) } }
+    return { range, rule: followStart(rule, getSeriesStart(range.start, timeZone)) }
   }
   if (rule.weekdays.length === 0) return { range, rule }
 
+  const start = toWallClock(range.start, timeZone)
   const duration = toWallClock(range.end, timeZone).getTime() - start.getTime()
   const first =
     [0, 1].flatMap((n) => getStartsIn(start, { ...rule, interval: 1 }, n)).find((day) => day >= start) ??

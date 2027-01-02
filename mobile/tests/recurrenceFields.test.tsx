@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { formatRecurrenceRule, type RecurrenceRule } from '@/domain/schedule/utils/recurrence'
+import {
+  formatRecurrenceRule,
+  getSeriesStart,
+  type RecurrenceRule,
+} from '@/domain/schedule/utils/recurrence'
+import { getDeviceTimeZone } from '@/domain/shared/timeZone'
 import { RecurrenceFields } from '../src/features/RecurrenceFields'
 
 const onRule = jest.fn()
@@ -13,7 +18,8 @@ function Harness({ startDate = new Date(2027, 0, 9) }: { startDate?: Date }) {
     onRule(next)
     setRule(next)
   }
-  return <RecurrenceFields repeat={{ rule, setRule: change, startDate }} />
+  const start = getSeriesStart(startDate, getDeviceTimeZone())
+  return <RecurrenceFields repeat={{ rule, setRule: change, start, startDate }} />
 }
 
 const press = (name: string | RegExp, role: 'button' | 'tab' = 'button') =>
@@ -32,6 +38,10 @@ it('repeats on several weekdays, of which one always stays', async () => {
   expect(isChosen('토요일')).toBe(true)
   await press('토요일')
   expect(isChosen('토요일')).toBe(true)
+  await press('월요일')
+  await press('월요일')
+  // It follows the schedule to another day again.
+  expect(stored()).toBe('FREQ=WEEKLY')
 
   await press('월요일')
   await press('수요일')
@@ -49,11 +59,20 @@ it('repeats on the weekday of a month that the schedule starts on', async () => 
   const { rerender } = await render(<Harness />)
   await choose('매월')
   expect(stored()).toBe('FREQ=MONTHLY')
-  await press('둘째 토요일', 'tab')
+  await press('둘째 토요일')
+  expect(stored()).toBe('FREQ=MONTHLY;BYDAY=2SA')
+  await choose('매월')
   expect(stored()).toBe('FREQ=MONTHLY;BYDAY=2SA')
 
   await rerender(<Harness startDate={new Date(2027, 0, 29)} />)
   expect(screen.getByRole('button', { name: '반복 매월 마지막 금요일' })).toBeOnTheScreen()
+
+  // In February the last Friday is the fourth one, so either can be meant.
+  await rerender(<Harness startDate={new Date(2027, 1, 26)} />)
+  await press('넷째 금요일')
+  expect(stored()).toBe('FREQ=MONTHLY;BYDAY=4FR')
+  await press('마지막 금요일')
+  expect(stored()).toBe('FREQ=MONTHLY;BYDAY=-1FR')
 })
 
 it('ends never, on a day or after a number of times', async () => {

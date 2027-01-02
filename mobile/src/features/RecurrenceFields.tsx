@@ -3,10 +3,11 @@ import { StyleSheet, View } from 'react-native'
 import { parseISO } from 'date-fns'
 import {
   createRule,
+  followStart,
   getDefaultUntil,
-  getMonthWeek,
   MAX_COUNT,
   type RecurrenceRule,
+  type SeriesStart,
 } from '@/domain/schedule/utils/recurrence'
 import { formatLocalDate } from '@/domain/shared/localDate'
 import {
@@ -30,15 +31,13 @@ const END_OPTIONS = [
   { value: 'count', label: '횟수' },
 ] as const
 
-type RuleProps = { rule: RecurrenceRule; setRule: (rule: RecurrenceRule) => void; startDate: Date }
+type RuleProps = { rule: RecurrenceRule; setRule: (rule: RecurrenceRule) => void }
 
 /** Most schedules do not repeat, so the choices stay folded behind the current one. */
 export function RecurrenceFields({ repeat }: { repeat: NonNullable<ScheduleForm['repeat']> }) {
   const [isOpen, setIsOpen] = useState(false)
-  const { setRule, startDate } = repeat
-  const byWeek = { weekdays: [startDate.getDay()], monthWeek: getMonthWeek(startDate.getDate()) }
-  // "The second Saturday" is the day the schedule starts on, also after that day was changed.
-  const rule = repeat.rule && repeat.rule.monthWeek !== null ? { ...repeat.rule, ...byWeek } : repeat.rule
+  const { setRule, start, startDate } = repeat
+  const rule = repeat.rule && followStart(repeat.rule, start)
   const current = getFrequencyLabel(rule)
 
   return (
@@ -62,10 +61,12 @@ export function RecurrenceFields({ repeat }: { repeat: NonNullable<ScheduleForm[
               onPress={() => {
                 setRule(
                   frequency && {
-                    ...createRule(frequency, interval),
-                    until: rule?.until ?? null,
-                    count: rule?.count ?? null,
-                    weekdays: frequency === rule?.frequency && frequency === 'WEEKLY' ? rule.weekdays : [],
+                    ...createRule(frequency),
+                    ...rule,
+                    // The chosen days only make sense for the same kind of rule.
+                    ...(frequency !== rule?.frequency && { weekdays: [], monthWeek: null }),
+                    frequency,
+                    interval,
                   }
                 )
                 setIsOpen(false)
@@ -74,23 +75,28 @@ export function RecurrenceFields({ repeat }: { repeat: NonNullable<ScheduleForm[
           ))}
         </View>
       )}
-      {rule?.frequency === 'WEEKLY' && <WeekdayRow rule={rule} setRule={setRule} startDate={startDate} />}
+      {rule?.frequency === 'WEEKLY' && <WeekdayRow rule={rule} setRule={setRule} start={start} />}
       {rule?.frequency === 'MONTHLY' && (
-        <FormRow label="매월">
-          <View style={styles.segments}>
-            <Segmented
-              label="매월"
-              options={[
-                { value: 'date', label: `${startDate.getDate()}일` },
-                { value: 'week', label: getMonthWeekLabel(byWeek.monthWeek, byWeek.weekdays[0]) },
-              ]}
-              value={rule.monthWeek === null ? 'date' : 'week'}
-              onChange={(value) =>
-                setRule({ ...rule, ...(value === 'week' ? byWeek : { weekdays: [], monthWeek: null }) })
-              }
-            />
-          </View>
-        </FormRow>
+        <View style={[formRow, styles.monthDays]}>
+          {[null, ...start.monthWeeks].map((monthWeek) => {
+            const selected = monthWeek === rule.monthWeek
+            return (
+              <Chip
+                key={monthWeek}
+                label={
+                  monthWeek === null
+                    ? `${start.dayOfMonth}일`
+                    : getMonthWeekLabel(monthWeek, start.weekday)
+                }
+                kind={selected ? 'charcoal' : 'card'}
+                selected={selected}
+                onPress={() =>
+                  setRule({ ...rule, monthWeek, weekdays: monthWeek === null ? [] : [start.weekday] })
+                }
+              />
+            )
+          })}
+        </View>
       )}
       {rule && <EndRows rule={rule} setRule={setRule} startDate={startDate} />}
     </>
@@ -98,13 +104,16 @@ export function RecurrenceFields({ repeat }: { repeat: NonNullable<ScheduleForm[
 }
 
 /** Without a choice it is the weekday the schedule starts on. One always stays chosen. */
-function WeekdayRow({ rule, setRule, startDate }: RuleProps) {
-  const chosen = rule.weekdays.length > 0 ? rule.weekdays : [startDate.getDay()]
+function WeekdayRow({ rule, setRule, start }: RuleProps & { start: SeriesStart }) {
+  const chosen = rule.weekdays.length > 0 ? rule.weekdays : [start.weekday]
   const toggle = (weekday: number) => {
     const weekdays = chosen.includes(weekday)
       ? chosen.filter((item) => item !== weekday)
       : [...chosen, weekday].sort()
-    if (weekdays.length > 0) setRule({ ...rule, weekdays })
+    if (weekdays.length === 0) return
+    // Left out, it stays with the schedule when that moves to another day.
+    const isStart = weekdays.length === 1 && weekdays[0] === start.weekday
+    setRule({ ...rule, weekdays: isStart ? [] : weekdays })
   }
   return (
     <View style={[formRow, styles.weekdays]}>
@@ -135,7 +144,7 @@ function WeekdayRow({ rule, setRule, startDate }: RuleProps) {
   )
 }
 
-function EndRows({ rule, setRule, startDate }: RuleProps) {
+function EndRows({ rule, setRule, startDate }: RuleProps & { startDate: Date }) {
   const end = rule.until !== null ? 'until' : rule.count !== null ? 'count' : 'never'
   return (
     <>
@@ -186,6 +195,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingBottom: space.lg,
   },
+  monthDays: { justifyContent: 'flex-start', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.sm },
   segments: { flex: 1, paddingVertical: space.sm },
   weekdays: { paddingHorizontal: space.sm, gap: 0 },
   weekday: { flex: 1, minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },

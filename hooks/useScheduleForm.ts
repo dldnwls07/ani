@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { addHours, format } from 'date-fns'
 import { Schedule, ScheduleColor } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
-import { isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
+import { getSeriesStart, isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import {
   getDefaultRange,
   withEndDate,
@@ -13,7 +13,7 @@ import {
 import { DateRange, Result } from '@/domain/shared/types'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
-import { emptyFields, ScheduleFields, toChanges, toFields } from './scheduleFields'
+import { emptyFields, getSeriesZone, ScheduleFields, toChanges, toFields } from './scheduleFields'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useScheduleRevision } from './useScheduleRevision'
@@ -215,6 +215,8 @@ export function useScheduleForm(selectedDate: Date) {
       ? null
       : {
           rule: fields.recurrence,
+          /** Days as the series counts them, which can be others than on this device. */
+          start: getSeriesStart(fields.range.start, getSeriesZone(fields, editing)),
           setRule: (recurrence: RecurrenceRule | null) => change({ recurrence }),
           startDate: fields.range.start,
         },

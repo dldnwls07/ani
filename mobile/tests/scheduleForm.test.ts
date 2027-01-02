@@ -118,6 +118,19 @@ describe('a new schedule', () => {
     expect(useCase.createSchedule).not.toHaveBeenCalled()
   })
 
+  it('does not hold one day of a series to the rule of the others', async () => {
+    const weekly = occurrence({ recurrenceRule: 'FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270105' })
+    useCase.getSeries.mockResolvedValue({ data: weekly, error: null })
+    useCase.updateOccurrence.mockResolvedValue({ data: weekly, error: null })
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(weekly))
+    await run((f) => f.times.setStartDate(new Date(2027, 0, 6)))
+    await run((f) => f.save())
+    expect(form().error).toBeNull()
+    const changes = useCase.updateOccurrence.mock.lastCall?.[2]
+    expect(new Date(changes?.startDatetime ?? '').getDate()).toBe(6)
+  })
+
   it('begins on the first of the weekdays it repeats on', async () => {
     const { form, run } = await setup()
     await run((f) => f.openAdd())

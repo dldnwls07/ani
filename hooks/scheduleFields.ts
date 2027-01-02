@@ -73,12 +73,27 @@ function toScheduleType(isPrivate: boolean, editing: Schedule | null): Schedule[
   return editing && editing.scheduleType !== 'SHARED' ? editing.scheduleType : 'PRIVATE'
 }
 
+/** The zone a series follows once it is saved: its own, unless its times were chosen again here. */
+export function getSeriesZone(
+  { range, isAllDay }: Pick<ScheduleFields, 'range' | 'isAllDay'>,
+  editing: Schedule | null
+): string {
+  const stored = toStoredRange(range, isAllDay)
+  const keepsTimes =
+    !isAllDay &&
+    Date.parse(editing?.startDatetime ?? '') === stored?.start.getTime() &&
+    Date.parse(editing?.endDatetime ?? '') === stored?.end.getTime()
+  return (keepsTimes && editing?.timeZone) || getDeviceTimeZone()
+}
+
 /** Checks the fields and turns them into what is saved. */
 export function toChanges(
   fields: ScheduleFields,
   { userId, editing, editsOccurrence, canChangePrivacy }: EditContext
 ): Result<ScheduleUpdate & Pick<NewSchedule, 'title' | 'startDatetime' | 'endDatetime' | 'isAllDay'>> {
-  const { range, recurrence, isAllDay, isPrivate, attendee } = fields
+  const { range, isAllDay, isPrivate, attendee } = fields
+  // One day of a series carries its rule along, but does not have to keep to it.
+  const recurrence = editsOccurrence ? null : fields.recurrence
   const chosen = toStoredRange(range, isAllDay)
   if (!chosen) {
     return { data: null, error: '종료가 시작보다 빠릅니다. 날짜와 시간을 확인해 주세요.' }
@@ -93,12 +108,7 @@ export function toChanges(
     return { data: null, error: `반복 횟수는 1부터 ${MAX_COUNT}까지 적을 수 있습니다.` }
   }
 
-  // A series keeps the clock of its zone unless its times were chosen again on this device.
-  const keepsTimes =
-    editing?.timeZone &&
-    Date.parse(editing.startDatetime) === chosen.start.getTime() &&
-    Date.parse(editing.endDatetime) === chosen.end.getTime()
-  const timeZone = keepsTimes && !isAllDay && editing.timeZone ? editing.timeZone : getDeviceTimeZone()
+  const timeZone = getSeriesZone(fields, editing)
   const series = recurrence && startSeries(chosen, recurrence, timeZone)
   const stored = series?.range ?? chosen
   if (series?.rule.until && series.rule.until < formatLocalDate(stored.start)) {
@@ -118,7 +128,7 @@ export function toChanges(
       locationData: fields.location.trim() ? { name: fields.location.trim() } : null,
       attendee: attendee && toStoredAttendee(attendee, isCreator),
       color: fields.color,
-      ...(!keepsTimes && { timeZone }),
+      timeZone,
       ...(!editsOccurrence && { recurrenceRule: series && formatRecurrenceRule(series.rule) }),
       ...(canChangePrivacy && { scheduleType: toScheduleType(isPrivate, editing) }),
     },
