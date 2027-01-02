@@ -4,9 +4,10 @@
 import {
   CoupleTableSubscription,
   IRealtimeClient,
+  PartnerProfileSubscription,
   PartnerProfileUpdate,
 } from '@/domain/shared/ports/IRealtimeClient'
-import { UUID } from '@/domain/shared/types'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from './client'
 
 interface ProfileRealtimeRow {
@@ -26,12 +27,15 @@ function mapProfileUpdate(row: ProfileRealtimeRow): PartnerProfileUpdate {
 }
 
 export class SupabaseRealtimeClient implements IRealtimeClient {
-  subscribeToPartnerProfile(
-    coupleId: UUID,
-    partnerId: UUID,
-    onUpdate: (update: PartnerProfileUpdate) => void
-  ): () => void {
-    const channel = supabaseBrowser.channel(`couple-realtime-${coupleId}`)
+  constructor(private readonly client: SupabaseClient = supabaseBrowser) {}
+
+  subscribeToPartnerProfile({
+    coupleId,
+    partnerId,
+    channelKey,
+    onUpdate,
+  }: PartnerProfileSubscription): () => void {
+    const channel = this.client.channel(`couple-realtime-${coupleId}-${channelKey}`)
 
     channel.on(
       'postgres_changes',
@@ -51,7 +55,7 @@ export class SupabaseRealtimeClient implements IRealtimeClient {
     channel.subscribe()
 
     return () => {
-      void supabaseBrowser.removeChannel(channel)
+      void this.client.removeChannel(channel)
     }
   }
 
@@ -63,7 +67,7 @@ export class SupabaseRealtimeClient implements IRealtimeClient {
     onDelete,
     onSubscribed,
   }: CoupleTableSubscription): () => void {
-    const channel = supabaseBrowser
+    const channel = this.client
       .channel(`${table}-sync-${coupleId}-${channelKey}`)
       .on(
         'postgres_changes',
@@ -72,15 +76,14 @@ export class SupabaseRealtimeClient implements IRealtimeClient {
       )
       // A deletion only carries the row id, so the couple filter above never matches one.
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table }, ({ old }) => {
-        if (typeof old.id === 'string') onDelete(old.id)
+        if (typeof old?.id === 'string') onDelete(old.id)
       })
-      // Also runs after a reconnect: whatever changed while offline was not delivered.
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') onSubscribed()
       })
 
     return () => {
-      void supabaseBrowser.removeChannel(channel)
+      void this.client.removeChannel(channel)
     }
   }
 }

@@ -2,13 +2,14 @@
 
 import { Inter } from 'next/font/google'
 import { Loader2 } from 'lucide-react'
+import { SessionErrorNotice } from '@/components/SessionErrorNotice'
 import { Toast } from '@/components/Toast'
 import { useSessionSync } from '@/hooks/useSessionSync'
 
 const inter = Inter({ subsets: ['latin'] })
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthorized } = useSessionSync()
+  const { isAuthorized, failure } = useSessionSync()
 
   return (
     <body
@@ -17,6 +18,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <main className="min-h-screen bg-white relative">
         {isAuthorized ? (
           children
+        ) : failure ? (
+          <SessionErrorNotice failure={failure} />
         ) : (
           <div className="min-h-screen flex flex-col items-center justify-center bg-white p-10 text-center">
             <Loader2 className="w-8 h-8 text-rose-400 animate-spin mb-3" />

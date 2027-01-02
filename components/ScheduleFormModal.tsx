@@ -4,23 +4,25 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { MapPin, Clock, X, CalendarDays, Sun, AlertCircle } from 'lucide-react'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { HALF_HOUR_OPTIONS, parseLocalDateString } from '@/domain/shared/localDate'
-import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { formatLocalDate, HALF_HOUR_OPTIONS, parseLocalDateString } from '@/domain/shared/localDate'
+import { getDeleteLabel } from '@/hooks/scheduleLabels'
+import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { EditScopeChoice, ScheduleRepeatFields } from './ScheduleRepeatFields'
 
 interface ScheduleFormModalProps {
-  form: ReturnType<typeof useScheduleForm>
+  form: ScheduleForm
 }
 
 const DATE_INPUT_CLASS =
   'w-full px-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 outline-none'
 
 export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
-  const { isOpen, title, location, isAllDay, startTime, endTime, pending, error } = form
+  const { isOpen, title, location, times, pending, error } = form
+  const { isAllDay, startTime, endTime } = times
   const isEdit = form.editing !== null
   const dateFields = [
-    { label: '시작 날짜', value: form.startDate, onChange: form.setStartDate },
-    { label: '종료 날짜', value: form.endDate, onChange: form.setEndDate },
+    { label: '시작 날짜', value: times.startDate, onChange: times.setStartDate },
+    { label: '종료 날짜', value: times.endDate, onChange: times.setEndDate },
   ]
 
   return (
@@ -48,7 +50,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                 <h3 className="text-lg font-black text-gray-800">{isEdit ? '일정 수정' : '일정 등록'}</h3>
                 <p className="text-xs font-semibold text-gray-400 mt-0.5">
                   <CalendarDays className="w-3 h-3 inline mr-1" />
-                  {format(form.startDate, 'M월 d일 (EEEE)', { locale: ko })}
+                  {format(times.startDate, 'M월 d일 (EEEE)', { locale: ko })}
                 </p>
               </div>
               <button
@@ -88,7 +90,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                 role="switch"
                 aria-label="종일"
                 aria-checked={isAllDay}
-                onClick={form.toggleAllDay}
+                onClick={times.toggleAllDay}
                 className={`relative w-11 h-6 rounded-full transition-colors duration-200 ease-in-out ${
                   isAllDay ? 'bg-rose-400' : 'bg-gray-200'
                 }`}
@@ -107,7 +109,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                   <span className="block mb-1.5 px-1">{field.label}</span>
                   <input
                     type="date"
-                    value={format(field.value, 'yyyy-MM-dd')}
+                    value={formatLocalDate(field.value)}
                     onChange={(e) => {
                       const day = parseLocalDateString(e.target.value)
                       if (day) field.onChange(day)
@@ -135,7 +137,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                         <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-rose-300 pointer-events-none" />
                         <select
                           value={startTime}
-                          onChange={(e) => form.setStartTime(e.target.value)}
+                          onChange={(e) => times.setStartTime(e.target.value)}
                           className="w-full pl-9 pr-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 appearance-none outline-none"
                         >
                           {HALF_HOUR_OPTIONS.map((t) => (
@@ -155,7 +157,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
                         <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300 pointer-events-none" />
                         <select
                           value={endTime}
-                          onChange={(e) => form.setEndTime(e.target.value)}
+                          onChange={(e) => times.setEndTime(e.target.value)}
                           className="w-full pl-9 pr-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 appearance-none outline-none"
                         >
                           {HALF_HOUR_OPTIONS.map((t) => (
@@ -207,7 +209,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
 
             <button
               onClick={() => void form.save()}
-              disabled={!title.trim() || pending !== null}
+              disabled={!form.canSave}
               aria-busy={pending === 'save'}
               className={`w-full py-4 font-black text-lg rounded-2xl shadow-xl transition-all ${
                 title.trim()
@@ -229,11 +231,7 @@ export function ScheduleFormModal({ form }: ScheduleFormModalProps) {
               >
                 {pending === 'remove'
                   ? '삭제 중...'
-                  : !form.canChooseScope
-                    ? '일정 삭제'
-                    : form.scope === 'occurrence'
-                      ? '이 일정만 삭제'
-                      : '모든 반복 삭제'}
+                  : getDeleteLabel(form.canChooseScope ? form.scope : null)}
               </button>
             )}
           </motion.div>

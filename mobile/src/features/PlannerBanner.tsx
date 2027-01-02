@@ -7,7 +7,11 @@ import { colors, radius, space } from '../ui/theme'
 /** Progress and outcome of a course while another tab is open. */
 export function PlannerBanner() {
   const router = useRouter()
-  const { isGenerating, result, isSaved, error, dismiss } = useDatePlannerStore()
+  const isGenerating = useDatePlannerStore((s) => s.isGenerating)
+  const result = useDatePlannerStore((s) => s.result)
+  const isSaved = useDatePlannerStore((s) => s.isSaved)
+  const error = useDatePlannerStore((s) => s.error)
+  const dismiss = useDatePlannerStore((s) => s.dismiss)
   if (!isGenerating && !error && (!result || isSaved)) return null
 
   return (

@@ -1,8 +1,7 @@
 import { ReactNode, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { useAnniversaries } from '@/hooks/useAnniversaries'
-import { ATTENDEE_OPTIONS } from '@/hooks/scheduleLabels'
-import { type EditScope, useScheduleForm } from '@/hooks/useScheduleForm'
+import { ATTENDEE_OPTIONS, EDIT_SCOPE_OPTIONS, getDeleteLabel } from '@/hooks/scheduleLabels'
+import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { FormGroup, FormRow, FormTextRow, FormTitleInput, SheetForm } from '../ui/Form'
 import { Button, Notice, Segmented, SwitchRow } from '../ui/primitives'
 import { Sheet } from '../ui/Sheet'
@@ -18,27 +17,19 @@ const ENTRY_KINDS: { value: EntryKind; label: string }[] = [
   { value: 'anniversary', label: '기념일' },
 ]
 
-const EDIT_SCOPES: { value: EditScope; label: string }[] = [
-  { value: 'occurrence', label: '이 일정만' },
-  { value: 'series', label: '모든 반복' },
-]
-
-const DELETE_LABELS = { occurrence: '이 일정만 삭제', series: '모든 반복 삭제' } as const
-
 interface ScheduleSheetProps {
-  form: ReturnType<typeof useScheduleForm>
-  anniversaryForm: ReturnType<typeof useAnniversaries>['form']
+  form: ScheduleForm
   /** The day a new entry starts on. */
   day: Date
+  onAnniversarySaved: () => void
 }
 
-export function ScheduleSheet({ form, anniversaryForm, day }: ScheduleSheetProps) {
+export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetProps) {
   const [kind, setKind] = useState<EntryKind>('schedule')
   const isEdit = form.editing !== null
 
   const close = () => {
     form.close()
-    anniversaryForm.reset()
     setKind('schedule')
   }
 
@@ -51,7 +42,14 @@ export function ScheduleSheet({ form, anniversaryForm, day }: ScheduleSheetProps
       {kind === 'schedule' || isEdit ? (
         <ScheduleFields form={form} top={switcher} />
       ) : (
-        <AnniversaryFields form={anniversaryForm} initialDay={day} onSaved={close} top={switcher} />
+        <AnniversaryFields
+          initialDay={day}
+          onSaved={() => {
+            onAnniversarySaved()
+            close()
+          }}
+          top={switcher}
+        />
       )}
     </Sheet>
   )
@@ -66,7 +64,7 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
           <Button
             label="저장"
             loading={form.pending === 'save'}
-            disabled={!form.title.trim() || form.pending !== null}
+            disabled={!form.canSave}
             onPress={() => void form.save()}
           />
         </>
@@ -76,7 +74,7 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
       {form.canChooseScope && form.canEditSeries && (
         <Segmented
           label="수정할 범위"
-          options={EDIT_SCOPES}
+          options={EDIT_SCOPE_OPTIONS}
           value={form.scope}
           onChange={form.chooseScope}
         />
@@ -90,9 +88,9 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
         />
       </FormGroup>
       <FormGroup>
-        <SwitchRow label="종일" value={form.isAllDay} onToggle={form.toggleAllDay} />
-        <ScheduleRangeFields form={form} />
-        {form.canChangeRecurrence && <RecurrenceFields form={form} />}
+        <SwitchRow label="종일" value={form.times.isAllDay} onToggle={form.times.toggleAllDay} />
+        <ScheduleRangeFields times={form.times} />
+        {form.repeat && <RecurrenceFields repeat={form.repeat} />}
       </FormGroup>
       <FormGroup>
         <FormRow label="누구 일정">
@@ -132,7 +130,7 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
       {form.canDelete && (
         <DeleteButton
           key={form.scope}
-          label={form.canChooseScope ? DELETE_LABELS[form.scope] : '일정 삭제'}
+          label={getDeleteLabel(form.canChooseScope ? form.scope : null)}
           disabled={form.pending === 'save'}
           onDelete={form.remove}
         />

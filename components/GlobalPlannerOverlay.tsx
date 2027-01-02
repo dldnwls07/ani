@@ -1,11 +1,23 @@
 'use client'
 
+import { useShallow } from 'zustand/react/shallow'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertCircle, Sparkles, Bot, ArrowRight, X } from 'lucide-react'
 
 export function GlobalPlannerOverlay() {
-  const { isGenerating, result, error, isModalOpen, openModal, openResultModal, clear } = useDatePlannerStore()
+  const { isGenerating, result, error, isModalOpen, openModal, openResultModal, clear } =
+    useDatePlannerStore(
+      useShallow((s) => ({
+        isGenerating: s.isGenerating,
+        result: s.result,
+        error: s.error,
+        isModalOpen: s.isModalOpen,
+        openModal: s.openModal,
+        openResultModal: s.openResultModal,
+        clear: s.clear,
+      }))
+    )
 
   // Hide floating overlay while the result modal is open
   if (isModalOpen) return null

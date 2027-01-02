@@ -1,30 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
+import { isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import {
-  AttendeeForViewer,
-  getAttendeeForViewer,
-  toStoredAttendee,
-} from '@/domain/schedule/utils/attendee'
-import {
-  canRepeat,
-  formatRecurrenceRule,
-  isOccurrence,
-  parseRecurrenceRule,
-  RecurrenceRule,
-} from '@/domain/schedule/utils/recurrence'
-import {
-  getDefaultRange,
-  toEditableRange,
-  toStoredRange,
   withEndDate,
   withEndTime,
   withStartDate,
   withStartTime,
 } from '@/domain/schedule/utils/scheduleDate'
-import { getDeviceTimeZone } from '@/domain/shared/timeZone'
-import { DateRange } from '@/domain/shared/types'
+import { DateRange, Result } from '@/domain/shared/types'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
+import { emptyFields, ScheduleFields, toChanges, toFields } from './scheduleFields'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useScheduleRevision } from './useScheduleRevision'
@@ -33,59 +21,26 @@ import { showToast } from './useToast'
 /** What an edit of a repeating schedule applies to. */
 export type EditScope = 'occurrence' | 'series'
 
-interface Fields {
-  title: string
-  location: string
-  notes: string
-  isAllDay: boolean
-  isPrivate: boolean
-  range: DateRange
-  /** Null on older schedules until somebody chooses. */
-  attendee: AttendeeForViewer | null
-  recurrence: RecurrenceRule | null
-}
-
-const emptyFields = (day: Date): Fields => ({
-  title: '',
-  location: '',
-  notes: '',
-  isAllDay: false,
-  isPrivate: false,
-  range: getDefaultRange(day),
-  attendee: 'BOTH',
-  recurrence: null,
-})
-
-const toFields = (schedule: Schedule, userId: string | undefined): Fields => ({
-  title: schedule.title,
-  location: schedule.locationData?.name ?? '',
-  notes: schedule.description ?? '',
-  isAllDay: schedule.isAllDay,
-  isPrivate: schedule.scheduleType !== 'SHARED',
-  range: toEditableRange(schedule),
-  attendee: getAttendeeForViewer(schedule, userId),
-  recurrence: schedule.recurrenceRule ? parseRecurrenceRule(schedule.recurrenceRule) : null,
-})
+const TRY_LATER = '잠시 후 다시 시도해 주세요.'
 
 /** State and save logic of the add/edit schedule sheet. */
 export function useScheduleForm(selectedDate: Date) {
-  const user = useAuthStore((s) => s.user)
-  const couple = useCoupleStore((s) => s.couple)
+  const userId = useAuthStore((s) => s.user?.id)
+  const coupleId = useCoupleStore((s) => s.couple?.id)
 
   const [isOpen, setIsOpen] = useState(false)
   /** The schedule or occurrence that was opened. */
   const [opened, setOpened] = useState<Schedule | null>(null)
-  const [loadedSeries, setLoadedSeries] = useState<Schedule | null>(null)
+  const [series, setSeries] = useState<Schedule | null>(null)
   const [scope, setScope] = useState<EditScope>('occurrence')
   const [fields, setFields] = useState(() => emptyFields(selectedDate))
   const [pending, setPending] = useState<'save' | 'remove' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** Changes whenever the sheet opens or closes, so an answer for an earlier schedule is dropped. */
+  const visit = useRef(0)
 
-  // An answer for a schedule that was opened before this one is not used.
-  const seriesId = opened?.recurringScheduleId ?? opened?.id
-  const series = loadedSeries?.id === seriesId ? loadedSeries : null
-
-  const change = (changes: Partial<Fields>) => setFields((prev) => ({ ...prev, ...changes }))
+  const change = (changes: Partial<ScheduleFields>) =>
+    setFields((prev) => ({ ...prev, ...changes }))
   const changeRange = (update: (range: DateRange) => DateRange) =>
     setFields((prev) => ({ ...prev, range: update(prev.range) }))
 
@@ -97,171 +52,162 @@ export function useScheduleForm(selectedDate: Date) {
   // A single occurrence is always as private as its series.
   const canChangePrivacy =
     !editsOccurrence &&
-    (!editing || (editing.scheduleType !== 'SHARED' && editing.creatorId === user?.id))
+    (!editing || (editing.scheduleType !== 'SHARED' && editing.creatorId === userId))
   const owner = canChooseScope ? series : opened
-  const canDelete = owner !== null && owner.creatorId === user?.id
+  const canDelete = owner !== null && owner.creatorId === userId
 
-  const openAdd = () => {
-    setOpened(null)
-    setLoadedSeries(null)
-    setFields(emptyFields(selectedDate))
+  const show = (schedule: Schedule | null) => {
+    visit.current += 1
+    setOpened(schedule)
+    setSeries(null)
+    setScope('occurrence')
+    setFields(schedule ? toFields(schedule, userId) : emptyFields(selectedDate))
     setError(null)
     setIsOpen(true)
   }
 
   const openEdit = (schedule: Schedule) => {
-    setOpened(schedule)
-    setLoadedSeries(null)
-    setScope('occurrence')
-    setFields(toFields(schedule, user?.id))
-    setError(null)
-    setIsOpen(true)
-    if (!isOccurrence(schedule)) return
-    void scheduleUseCase.getSeries(schedule).then(({ data, error: loadError }) => {
-      if (data) setLoadedSeries(data)
-      else setError(`반복 일정을 불러오지 못했습니다: ${loadError}`)
-    })
+    show(schedule)
+    if (isOccurrence(schedule)) void loadSeries(schedule)
+  }
+
+  const loadSeries = async (schedule: Schedule) => {
+    const current = visit.current
+    const loaded = await attempt(() => scheduleUseCase.getSeries(schedule), TRY_LATER)
+    if (current !== visit.current) return
+    if (loaded.error !== null) setError(`반복 일정을 불러오지 못했습니다: ${loaded.error}`)
+    else setSeries(loaded.data)
   }
 
   const chooseScope = (next: EditScope) => {
     const target = next === 'series' ? series : opened
     if (!target || next === scope) return
     setScope(next)
-    setFields(toFields(target, user?.id))
+    setFields(toFields(target, userId))
     setError(null)
   }
 
   const close = () => {
+    visit.current += 1
     setIsOpen(false)
     setOpened(null)
-    setLoadedSeries(null)
+    setSeries(null)
     setError(null)
   }
 
   /** Runs a change, then closes the sheet or explains what went wrong. */
-  const submit = async (
+  const submit = async <T>(
     action: 'save' | 'remove',
     failure: string,
-    request: () => Promise<{ error: string | null }>
+    request: () => Promise<Result<T>>
   ) => {
+    const current = visit.current
     setPending(action)
     setError(null)
-    try {
-      const { error: requestError } = await request()
-      if (requestError) {
-        setError(`${failure}: ${requestError}`)
-        return
-      }
-      useScheduleRevision.getState().bump()
-      close()
-      showToast(action === 'save' ? '일정을 저장했어요' : '일정을 삭제했어요')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : failure)
-    } finally {
-      setPending(null)
+    const { error: requestError } = await attempt(request, TRY_LATER)
+    setPending(null)
+    if (requestError !== null) {
+      if (current === visit.current) setError(`${failure}: ${requestError}`)
+      else showToast(failure)
+      return
     }
+    useScheduleRevision.getState().bump()
+    // Somebody who closed the sheet meanwhile may be writing another schedule in it.
+    if (current === visit.current) close()
+    showToast(action === 'save' ? '일정을 저장했어요' : '일정을 삭제했어요')
   }
 
   const save = async () => {
-    const { range, recurrence, isAllDay, isPrivate, attendee } = fields
-    if (!fields.title.trim() || !user || !couple || pending) return
-    const stored = toStoredRange(range, isAllDay)
-    if (!stored) {
-      setError('종료가 시작보다 빠릅니다. 날짜와 시간을 확인해 주세요.')
+    if (!fields.title.trim() || !userId || !coupleId || pending) return
+    const { data: changes, error: invalid } = toChanges(fields, {
+      userId,
+      editing,
+      editsOccurrence,
+      canChangePrivacy,
+    })
+    if (invalid !== null) {
+      setError(invalid)
       return
     }
-    if (recurrence && !canRepeat(stored)) {
-      setError('1년이 넘는 일정은 반복할 수 없습니다.')
-      return
-    }
-    if (recurrence?.until && recurrence.until < format(range.start, 'yyyy-MM-dd')) {
-      setError('반복 종료일이 시작일보다 빠릅니다.')
-      return
-    }
-
-    const startDatetime = stored.start.toISOString()
-    const endDatetime = stored.end.toISOString()
-    // A series keeps the clock of its zone unless its times were chosen again on this device.
-    const keepsTimes =
-      editing?.timeZone &&
-      Date.parse(editing.startDatetime) === stored.start.getTime() &&
-      Date.parse(editing.endDatetime) === stored.end.getTime()
-    // The partner's edit of one occurrence becomes a schedule of their own.
-    const isCreator =
-      !editing || editing.creatorId === user.id || (editsOccurrence && !editing.recurringScheduleId)
-    const changes = {
-      title: fields.title.trim(),
-      description: fields.notes.trim(),
-      startDatetime,
-      endDatetime,
-      isAllDay,
-      locationData: fields.location.trim() ? { name: fields.location.trim() } : null,
-      attendee: attendee && toStoredAttendee(attendee, isCreator),
-      ...(!keepsTimes && { timeZone: getDeviceTimeZone() }),
-      ...(!editsOccurrence && {
-        recurrenceRule: recurrence && formatRecurrenceRule(recurrence),
-      }),
-      ...(canChangePrivacy && ({ scheduleType: isPrivate ? 'PRIVATE' : 'SHARED' } as const)),
-    }
-
-    await submit('save', `일정 ${editing ? '수정' : '등록'}에 실패했습니다`, () => {
-      if (!editing) {
-        return scheduleUseCase.createSchedule({
+    if (!editing) {
+      await submit('save', '일정 등록에 실패했습니다', () =>
+        scheduleUseCase.createSchedule({
           scheduleType: 'SHARED',
           ...changes,
-          coupleId: couple.id,
-          creatorId: user.id,
+          coupleId,
+          creatorId: userId,
         })
-      }
-      return editsOccurrence
-        ? scheduleUseCase.updateOccurrence(editing, user.id, changes)
+      )
+      return
+    }
+    await submit('save', '일정 수정에 실패했습니다', () =>
+      editsOccurrence
+        ? scheduleUseCase.updateOccurrence(editing, userId, changes)
         : scheduleUseCase.updateSchedule(editing.id, changes)
-    })
+    )
   }
 
   const remove = async () => {
-    if (!editing || !user || !canDelete || pending) return
-    await submit('remove', '일정 삭제에 실패했습니다', () =>
+    if (!editing || !userId || !canDelete || pending) return
+    await submit<unknown>('remove', '일정 삭제에 실패했습니다', () =>
       editsOccurrence
-        ? scheduleUseCase.cancelOccurrence(editing, user.id)
+        ? scheduleUseCase.cancelOccurrence(editing, userId)
         : scheduleUseCase.deleteSchedule(editing.id)
     )
   }
 
   return {
-    ...fields,
     isOpen,
+    openAdd: () => show(null),
+    openEdit,
+    close,
     editing,
+    /** Which part of a repeating schedule is edited. */
     scope,
     canChooseScope,
     /** False until the series has loaded. */
     canEditSeries: series !== null,
-    canChangeRecurrence: !editsOccurrence,
+    chooseScope,
+    title: fields.title,
+    setTitle: (title: string) => change({ title }),
+    location: fields.location,
+    setLocation: (location: string) => change({ location }),
+    notes: fields.notes,
+    setNotes: (notes: string) => change({ notes }),
+    attendee: fields.attendee,
+    setAttendee: (attendee: AttendeeForViewer) => change({ attendee }),
+    isPrivate: fields.isPrivate,
     canChangePrivacy,
+    togglePrivate: () => change({ isPrivate: !fields.isPrivate }),
+    /** What `ScheduleRangeFields` needs. */
+    times: {
+      isAllDay: fields.isAllDay,
+      toggleAllDay: () => change({ isAllDay: !fields.isAllDay }),
+      startDate: fields.range.start,
+      setStartDate: (day: Date) => changeRange((range) => withStartDate(range, day)),
+      endDate: fields.range.end,
+      setEndDate: (day: Date) => changeRange((range) => withEndDate(range, day)),
+      startTime: format(fields.range.start, 'HH:mm'),
+      setStartTime: (time: string) => changeRange((range) => withStartTime(range, time)),
+      endTime: format(fields.range.end, 'HH:mm'),
+      setEndTime: (time: string) => changeRange((range) => withEndTime(range, time)),
+    },
+    /** What the repeat fields need. Null while one occurrence is edited: only a series repeats. */
+    repeat: editsOccurrence
+      ? null
+      : {
+          rule: fields.recurrence,
+          setRule: (recurrence: RecurrenceRule | null) => change({ recurrence }),
+          startDate: fields.range.start,
+        },
+    canSave: fields.title.trim().length > 0 && pending === null,
+    save,
     canDelete,
-    startDate: fields.range.start,
-    endDate: fields.range.end,
-    startTime: format(fields.range.start, 'HH:mm'),
-    endTime: format(fields.range.end, 'HH:mm'),
+    remove,
     /** Which of the two buttons is at work. */
     pending,
     error,
-    setTitle: (title: string) => change({ title }),
-    setLocation: (location: string) => change({ location }),
-    setNotes: (notes: string) => change({ notes }),
-    setAttendee: (attendee: AttendeeForViewer) => change({ attendee }),
-    setRecurrence: (recurrence: RecurrenceRule | null) => change({ recurrence }),
-    setStartDate: (day: Date) => changeRange((range) => withStartDate(range, day)),
-    setEndDate: (day: Date) => changeRange((range) => withEndDate(range, day)),
-    setStartTime: (time: string) => changeRange((range) => withStartTime(range, time)),
-    setEndTime: (time: string) => changeRange((range) => withEndTime(range, time)),
-    toggleAllDay: () => change({ isAllDay: !fields.isAllDay }),
-    togglePrivate: () => change({ isPrivate: !fields.isPrivate }),
-    chooseScope,
-    openAdd,
-    openEdit,
-    close,
-    save,
-    remove,
   }
 }
+
+export type ScheduleForm = ReturnType<typeof useScheduleForm>

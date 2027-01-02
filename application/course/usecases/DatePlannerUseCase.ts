@@ -65,16 +65,16 @@ export class DatePlannerUseCase {
       this.scheduleRepository.findByRange(coupleId, dayRange),
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
-    if (schedules.error) {
+    if (schedules.error !== null) {
       return { data: null, error: `일정 조회 실패: ${schedules.error}` }
     }
-    if (wishlist.error) {
+    if (wishlist.error !== null) {
       return { data: null, error: `저장한 장소 조회 실패: ${wishlist.error}` }
     }
 
     const { data, error } = await this.apiClient.post<{ data?: Recommendation }>('/api/date-planner', {
-      schedules: expandSchedules(schedules.data ?? [], dayRange).map(toBusyTime),
-      wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),
+      schedules: expandSchedules(schedules.data, dayRange).map(toBusyTime),
+      wishlists: wishlist.data.slice(0, MAX_WISHLIST_HINTS),
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),
       answers,

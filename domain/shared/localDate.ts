@@ -1,6 +1,12 @@
 // ============================================================
 // Local calendar date and clock helpers (Domain layer)
 // ============================================================
+import { format } from 'date-fns'
+
+/** The local calendar day as YYYY-MM-DD, the counterpart of `parseLocalDateString`. */
+export function formatLocalDate(date: Date): string {
+  return format(date, 'yyyy-MM-dd')
+}
 
 /** Parses YYYY-MM-DD as local midnight. Returns null for impossible dates such as 2026-02-30. */
 export function parseLocalDateString(value: string): Date | null {
@@ -36,7 +42,7 @@ export function getNextHalfHour(now: Date = new Date()): string {
 }
 
 /** Every half hour of the day, 00:00 to 23:30. */
-export const HALF_HOUR_OPTIONS: string[] = Array.from({ length: 48 }, (_, i) =>
+export const HALF_HOUR_OPTIONS: readonly string[] = Array.from({ length: 48 }, (_, i) =>
   formatClock(Math.floor(i / 2), (i % 2) * 30)
 )
 

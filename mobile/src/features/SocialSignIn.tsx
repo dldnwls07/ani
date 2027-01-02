@@ -1,3 +1,4 @@
+import { Result } from '@/domain/shared/types'
 import * as AppleAuthentication from 'expo-apple-authentication'
 import * as Crypto from 'expo-crypto'
 import {
@@ -61,10 +62,13 @@ const PROVIDERS: ProviderButton[] = [
   },
 ]
 
+const APPLE_FAILED =
+  'Apple로 로그인하지 못했습니다. 기기의 Apple 계정 설정을 확인해 주세요.'
+
 const isCancelled = (error: unknown) =>
   error instanceof Error && 'code' in error && error.code === 'ERR_REQUEST_CANCELED'
 
-async function requestAppleIdToken(): Promise<ProviderIdToken | null> {
+async function requestAppleIdToken(): Promise<Result<ProviderIdToken | null>> {
   const nonce = Crypto.randomUUID()
   try {
     const credential = await AppleAuthentication.signInAsync({
@@ -75,17 +79,17 @@ async function requestAppleIdToken(): Promise<ProviderIdToken | null> {
       nonce: await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce),
     })
     if (!credential.identityToken) throw new Error('Apple returned no identity token')
+    const fullName = credential.fullName
+      ? AppleAuthentication.formatFullName(credential.fullName).trim() || undefined
+      : undefined
     return {
-      provider: 'apple',
-      token: credential.identityToken,
-      nonce,
-      fullName: credential.fullName
-        ? AppleAuthentication.formatFullName(credential.fullName).trim() || undefined
-        : undefined,
+      data: { provider: 'apple', token: credential.identityToken, nonce, fullName },
+      error: null,
     }
   } catch (error) {
-    if (isCancelled(error)) return null
-    throw new Error('Apple로 로그인하지 못했습니다. 기기의 Apple 계정 설정을 확인해 주세요.')
+    return isCancelled(error)
+      ? { data: null, error: null }
+      : { data: null, error: APPLE_FAILED }
   }
 }
 

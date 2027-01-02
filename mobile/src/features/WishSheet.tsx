@@ -1,15 +1,32 @@
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { useWishlist } from '@/hooks/useWishlist'
+import type { WishItem } from '@/domain/wishlist/entities/WishItem'
+import { useWishForm } from '@/hooks/useWishForm'
+import { WISH_CATEGORIES, WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 import { Button, Chip, Field, Notice, Txt } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { space } from '../ui/theme'
-import { WISH_CATEGORIES, WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 
-export function WishSheet({ form }: { form: ReturnType<typeof useWishlist>['form'] }) {
+interface WishSheetProps {
+  visible: boolean
+  onClose: () => void
+  onSaved: (wish: WishItem) => void
+}
+
+export function WishSheet({ visible, onClose, onSaved }: WishSheetProps) {
   const paddingBottom = useSheetBottomPadding()
+  const form = useWishForm({
+    onSaved: (wish) => {
+      onSaved(wish)
+      onClose()
+    },
+  })
+  const close = () => {
+    form.clearError()
+    onClose()
+  }
 
   return (
-    <Sheet visible={form.isOpen} onClose={form.close} title="장소 저장">
+    <Sheet visible={visible} onClose={close} title="장소 저장">
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -52,7 +69,7 @@ export function WishSheet({ form }: { form: ReturnType<typeof useWishlist>['form
         <Button
           label="저장하기"
           loading={form.saving}
-          disabled={!form.title.trim()}
+          disabled={!form.canSave}
           onPress={() => void form.save()}
           style={styles.save}
         />

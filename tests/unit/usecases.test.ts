@@ -3,6 +3,7 @@ import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase
 import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { InviteCode } from '@/domain/couple/entities/Couple'
+import { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { MockAuthRepository } from '@/infrastructure/mock/repositories/MockAuthRepository'
 import { MockCoupleRepository } from '@/infrastructure/mock/repositories/MockCoupleRepository'
@@ -11,7 +12,7 @@ import { configureRuntime } from '@/infrastructure/config/runtime'
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 
 describe('WishlistUseCase', () => {
-  it('creates, fetches, toggles agreement, and deletes wish items via repository DI', async () => {
+  it('creates, fetches, and toggles agreement of wish items via repository DI', async () => {
     const repo = new MockWishlistRepository()
     const useCase = new WishlistUseCase(repo)
     const coupleId = '00000000-0000-0000-0000-0000000000aa'
@@ -21,7 +22,7 @@ describe('WishlistUseCase', () => {
       coupleId,
       creatorId: userId,
       title: 'Seongsu Soba',
-      pioneerUrl: 'https://example.com/soba',
+      linkUrl: 'https://example.com/soba',
       category: 'RESTAURANT',
     })
     expect(created.error).toBeNull()
@@ -31,24 +32,13 @@ describe('WishlistUseCase', () => {
     expect(list.error).toBeNull()
     expect(list.data).toHaveLength(1)
 
-    const agreed = await useCase.toggleAgree(created.data!.id, userId, [])
-    expect(agreed.error).toBeNull()
-    expect(agreed.data).toEqual([userId])
-
-    const unagreed = await useCase.toggleAgree(created.data!.id, userId, [userId])
-    expect(unagreed.error).toBeNull()
-    expect(unagreed.data).toEqual([])
+    const wish = created.data!
+    expect((await useCase.toggleAgree(wish, userId)).data).toEqual([userId])
+    expect((await useCase.toggleAgree({ ...wish, agreedBy: [userId] }, userId)).data).toEqual([])
 
     // The partner agreed after this screen loaded: a stale list must not erase that.
-    await useCase.toggleAgree(created.data!.id, 'partner', [])
-    const both = await useCase.toggleAgree(created.data!.id, userId, [])
-    expect(both.data).toEqual(['partner', userId])
-
-    const deleted = await useCase.deleteWish(created.data!.id)
-    expect(deleted.error).toBeNull()
-
-    const afterDelete = await useCase.getWishlist(coupleId)
-    expect(afterDelete.data).toHaveLength(0)
+    await useCase.toggleAgree(wish, 'partner')
+    expect((await useCase.toggleAgree(wish, userId)).data).toEqual(['partner', userId])
   })
 
   it('propagates repository error when toggleAgree fails', async () => {
@@ -56,12 +46,18 @@ describe('WishlistUseCase', () => {
       findByCoupleId: vi.fn(),
       create: vi.fn(),
       setAgreement: vi.fn().mockResolvedValue({ data: null, error: 'DB update failed' }),
-      delete: vi.fn(),
     }
-    const useCase = new WishlistUseCase(failingRepo)
-    const result = await useCase.toggleAgree('w1', 'u1', [])
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('DB update failed')
+    const wish: WishItem = {
+      id: 'w1',
+      coupleId: 'c1',
+      creatorId: 'u1',
+      title: 'Soba',
+      category: 'RESTAURANT',
+      agreedBy: [],
+      createdAt: '2027-01-01T00:00:00.000Z',
+    }
+    const result = await new WishlistUseCase(failingRepo).toggleAgree(wish, 'u1')
+    expect(result).toEqual({ data: null, error: 'DB update failed' })
   })
 })
 
@@ -94,6 +90,27 @@ describe('AuthUseCase', () => {
 
     const afterSignOut = await useCase.getSession()
     expect(afterSignOut.data).toBeNull()
+  })
+
+  it('finishes a web redirect once, also when the client has used the code already', async () => {
+    const repository = new MockAuthRepository()
+    const useCase = new AuthUseCase(repository)
+    const exchange = vi.spyOn(repository, 'exchangeCodeForSession')
+    const session = { accessToken: 'tok', user: { id: 'u-1' } }
+    const getSession = vi.spyOn(repository, 'getSession')
+
+    getSession.mockResolvedValueOnce({ data: session, error: null })
+    expect((await useCase.completeRedirect('code')).error).toBeNull()
+    expect(exchange).not.toHaveBeenCalled()
+
+    exchange.mockResolvedValue({ data: null, error: 'code used' })
+    getSession
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: session, error: null })
+    expect((await useCase.completeRedirect('code')).error).toBeNull()
+
+    getSession.mockResolvedValue({ data: null, error: null })
+    expect((await useCase.completeRedirect('code')).error).toBe('code used')
   })
 })
 

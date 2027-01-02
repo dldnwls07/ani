@@ -10,6 +10,8 @@ export function getAttendeeForViewer(
   userId: string | undefined
 ): AttendeeForViewer | null {
   if (!attendee || attendee === 'BOTH') return attendee ?? null
+  // Without knowing who looks, one person cannot be told from the other.
+  if (!userId) return null
   return (attendee === 'CREATOR') === (creatorId === userId) ? 'ME' : 'PARTNER'
 }
 

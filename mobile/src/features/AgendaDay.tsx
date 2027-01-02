@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native'
 import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
+  ATTENDEE_LABELS,
+  getPrivacyLabel,
   getScheduleEndTime,
   getScheduleKey,
   getScheduleOwner,
@@ -12,15 +14,15 @@ import {
 } from '@/hooks/scheduleLabels'
 import { Icon } from '../ui/Icon'
 import { Card, IconButton, Txt } from '../ui/primitives'
-import { borders, colors, ownerColors, ownerMeta, radius, space } from '../ui/theme'
+import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { DeleteButton } from './DeleteButton'
 
 interface AgendaDayProps {
   day: Date
-  schedules: Schedule[]
-  anniversaries: Anniversary[]
-  milestones?: string[]
+  schedules: readonly Schedule[]
+  anniversaries: readonly Anniversary[]
+  milestones?: readonly string[]
   userId: string | undefined
   onEdit: (schedule: Schedule) => void
   onDeleteAnniversary: (id: string) => Promise<void>
@@ -101,7 +103,7 @@ function ScheduleRow({
   userId: string | undefined
   onEdit: () => void
 }) {
-  const isPrivate = schedule.scheduleType !== 'SHARED'
+  const privacy = getPrivacyLabel(schedule.scheduleType)
   const owner = getScheduleOwner(schedule, userId)
   const meta = ownerMeta[owner]
 
@@ -118,9 +120,9 @@ function ScheduleRow({
       // The row is one button, so its label carries everything the row shows.
       accessibilityLabel={[
         schedule.title,
-        meta.label,
+        ATTENDEE_LABELS[owner],
         timeLabel,
-        isPrivate && '나만 보기',
+        privacy,
         getScheduleRecurrenceLabel(schedule),
         schedule.locationData?.name,
         schedule.description,
@@ -141,14 +143,14 @@ function ScheduleRow({
             </Txt>
           )}
         </View>
-        <View style={[styles.ribbon, { backgroundColor: ownerColors[owner] }]} />
+        <View style={[styles.ribbon, { backgroundColor: meta.dot }]} />
         <View style={styles.text}>
           <Txt variant="titleMd">{schedule.title}</Txt>
           <View style={styles.metaRow}>
             <Txt variant="labelSmStrong" color={meta.text}>
-              {meta.label}
+              {ATTENDEE_LABELS[owner]}
             </Txt>
-            {isPrivate && <Icon name="lock" size={13} color={colors.inkMuted} />}
+            {privacy && <Icon name="lock" size={13} color={colors.inkMuted} />}
             {details !== '' && (
               <Txt variant="bodySm" color={colors.inkMuted} tabular style={styles.flexShrink}>
                 {details}

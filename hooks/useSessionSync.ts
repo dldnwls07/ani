@@ -53,17 +53,31 @@ export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.has(pathname)
 }
 
-export function useSessionSync(): { isChecking: boolean; isAuthorized: boolean } {
+export interface SessionFailure {
+  message: string
+  isRetrying: boolean
+  retry: () => Promise<void>
+}
+
+export function useSessionSync(): {
+  isAuthorized: boolean
+  /** The saved session could not be read, so nobody knows which screen belongs here. */
+  failure: SessionFailure | null
+} {
   const pathname = usePathname() || '/'
   const router = useRouter()
-  const { isAuthenticated, isInitialized, needsNickname } = useAuthStore()
-  const couple = useCoupleStore((s) => s.couple)
-  useSessionHydration({ isPaused: pathname === '/auth/callback' })
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const isInitialized = useAuthStore((s) => s.isInitialized)
+  const needsNickname = useAuthStore((s) => s.needsNickname)
+  const sessionError = useAuthStore((s) => s.sessionError)
+  const hasCouple = useCoupleStore((s) => s.couple !== null)
+  const { retry, isRetrying } = useSessionHydration({ isPaused: pathname === '/auth/callback' })
+  const hasFailed = sessionError !== null && !isAuthenticated
 
-  const redirectTarget = isInitialized
+  const redirectTarget = isInitialized && !hasFailed
     ? resolveRouteRedirect(pathname, {
         isAuthenticated,
-        hasCouple: Boolean(couple),
+        hasCouple,
         needsNickname,
       })
     : null
@@ -77,15 +91,15 @@ export function useSessionSync(): { isChecking: boolean; isAuthorized: boolean }
   }, [pathname, redirectTarget, router])
 
   if (pathname === '/auth/callback') {
-    return { isChecking: false, isAuthorized: true }
+    return { isAuthorized: true, failure: null }
   }
 
-  if (!isInitialized) {
-    return { isChecking: true, isAuthorized: isPublicPath(pathname) }
+  if (hasFailed) {
+    return { isAuthorized: false, failure: { message: sessionError, isRetrying, retry } }
   }
 
   return {
-    isChecking: Boolean(redirectTarget),
-    isAuthorized: redirectTarget === null,
+    isAuthorized: isInitialized ? redirectTarget === null : isPublicPath(pathname),
+    failure: null,
   }
 }

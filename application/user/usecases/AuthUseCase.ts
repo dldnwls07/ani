@@ -39,7 +39,20 @@ export class AuthUseCase {
     return this.authRepository.exchangeCodeForSession(code)
   }
 
-  async getSession(): Promise<Result<AuthSession>> {
+  /** Exchanges the code of a web redirect, unless the client has done that by itself already. */
+  async completeRedirect(code: string): Promise<Result<void>> {
+    if (await this.hasSession()) return { data: undefined, error: null }
+    const exchanged = await this.authRepository.exchangeCodeForSession(code)
+    return exchanged.error !== null && (await this.hasSession())
+      ? { data: undefined, error: null }
+      : exchanged
+  }
+
+  private async hasSession(): Promise<boolean> {
+    return (await this.authRepository.getSession()).data !== null
+  }
+
+  async getSession(): Promise<Result<AuthSession | null>> {
     return this.authRepository.getSession()
   }
 

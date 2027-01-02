@@ -53,6 +53,6 @@ export class MockScheduleRepository implements IScheduleRepository {
     if (this.schedules.length === initialLength) {
       return { data: null, error: '본인이 만든 일정만 삭제할 수 있습니다.' }
     }
-    return { data: null, error: null }
+    return { data: undefined, error: null }
   }
 }

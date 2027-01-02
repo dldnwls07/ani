@@ -40,33 +40,38 @@ export function MonthNavigation({ calendar }: { calendar: Calendar }) {
   )
 }
 
-interface MonthGridProps {
-  calendar: Calendar
-  /** Bars of the calendar screen. Without them the grid is a compact date picker. */
-  items?: MonthItem[]
+type MonthGridProps = { calendar: Calendar } & (
+  | /** Chooses one date. */ { mode: 'picker' }
+  | /** The calendar screen, with what is on each day. */ {
+      mode: 'bars'
+      items: readonly MonthItem[]
+    }
+)
+
+/** Red Sundays and blue Saturdays, as on a printed calendar. */
+function getWeekdayColor(weekday: number, other: string): string {
+  if (weekday === 0) return colors.onPrimaryTint
+  return weekday === 6 ? colors.saturday : other
 }
 
 /** A grid of the visible days: whole weeks of a month, or one week. */
-export function MonthGrid({ calendar, items }: MonthGridProps) {
+export function MonthGrid(props: MonthGridProps) {
+  const { calendar, mode } = props
+  const items = props.mode === 'bars' ? props.items : []
+  const isPicker = mode === 'picker'
   const { calendarDays } = calendar
   const weeks = Array.from({ length: calendarDays.length / 7 }, (_, i) =>
     calendarDays.slice(i * 7, i * 7 + 7)
   )
 
   return (
-    <View style={!items && styles.picker}>
+    <View style={isPicker && styles.picker}>
       <View style={styles.weekdays}>
         {WEEKDAYS.map((weekday, index) => (
           <Txt
             key={weekday}
             variant="labelSm"
-            color={
-              index === 0
-                ? colors.onPrimaryTint
-                : index === 6
-                  ? colors.saturday
-                  : colors.inkMuted
-            }
+            color={getWeekdayColor(index, colors.inkMuted)}
             style={styles.weekday}
           >
             {weekday}
@@ -74,19 +79,20 @@ export function MonthGrid({ calendar, items }: MonthGridProps) {
         ))}
       </View>
       {weeks.map((week) => (
-        <View key={week[0].toISOString()} style={[styles.week, items && styles.ruled]}>
+        <View key={week[0].toISOString()} style={[styles.week, !isPicker && styles.ruled]}>
           {week.map((day) => (
             <DayCell
               key={day.toISOString()}
               day={day}
+              isPicker={isPicker}
               inPeriod={calendar.isInPeriod(day)}
               selected={calendar.isSelected(day)}
               today={calendar.isToday(day)}
-              items={items?.filter((item) => doesScheduleOverlapDay(item, day))}
+              items={items.filter((item) => doesScheduleOverlapDay(item, day))}
               onPress={() => calendar.setSelectedDate(day)}
             />
           ))}
-          {items && <MonthBars week={week} items={items} />}
+          {!isPicker && <MonthBars week={week} items={items} />}
         </View>
       ))}
     </View>
@@ -95,30 +101,31 @@ export function MonthGrid({ calendar, items }: MonthGridProps) {
 
 interface DayCellProps {
   day: Date
+  isPicker: boolean
   inPeriod: boolean
   selected: boolean
   today: boolean
-  /** What is on the day. Undefined in the date picker. */
-  items?: MonthItem[]
+  /** What is on the day. Nothing in the date picker. */
+  items: readonly MonthItem[]
   onPress: () => void
 }
 
-function DayCell({ day, inPeriod, selected, today, items, onPress }: DayCellProps) {
+function getDayColor({
+  day,
+  filled,
+  inPeriod,
+  today,
+}: Pick<DayCellProps, 'day' | 'inPeriod' | 'today'> & { filled: boolean }): string {
+  if (filled) return colors.onPrimary
+  if (!inPeriod) return colors.inkMuted
+  if (today) return colors.primary
+  return getWeekdayColor(day.getDay(), colors.ink)
+}
+
+function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: DayCellProps) {
   // On the calendar, today fills the number and selection outlines the whole cell.
-  const isPicker = !items
   const filled = isPicker ? selected : today
-  const weekday = day.getDay()
-  const color = filled
-    ? colors.onPrimary
-    : !inPeriod
-      ? colors.inkMuted
-      : today
-        ? colors.primary
-        : weekday === 0
-          ? colors.onPrimaryTint
-          : weekday === 6
-            ? colors.saturday
-            : colors.ink
+  const color = getDayColor({ day, filled, inPeriod, today })
   const number = (
     <View
       style={[
@@ -143,12 +150,12 @@ function DayCell({ day, inPeriod, selected, today, items, onPress }: DayCellProp
 
   if (!inPeriod) return <View style={cellStyle}>{number}</View>
 
-  const anniversaries = items?.filter((item) => item.tone === 'ANNIVERSARY') ?? []
+  const anniversaries = items.filter((item) => item.tone === 'ANNIVERSARY')
   const label = [
     format(day, 'M월 d일 EEEE', { locale: ko }),
     today && '오늘',
     ...anniversaries.map((item) => item.title),
-    (items?.length ?? 0) > anniversaries.length && '일정 있음',
+    items.length > anniversaries.length && '일정 있음',
   ]
 
   return (

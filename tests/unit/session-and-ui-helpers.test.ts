@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBootstrapUseCase'
+import { User } from '@/domain/user/entities/User'
 import { IAuthRepository } from '@/domain/user/repositories/IAuthRepository'
 import { IUserRepository } from '@/domain/user/repositories/IUserRepository'
 import { ICoupleRepository } from '@/domain/couple/repositories/ICoupleRepository'
@@ -7,7 +8,11 @@ import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
-import { discardPendingRefreshes, refreshSessionStores } from '@/hooks/useSessionActions'
+import {
+  clearSessionStores,
+  discardPendingRefreshes,
+  refreshSessionStores,
+} from '@/hooks/useSessionActions'
 import { sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
 import { resolveRouteRedirect } from '@/hooks/useSessionSync'
 
@@ -71,35 +76,31 @@ describe('SessionBootstrapUseCase', () => {
     signOut: vi.fn(),
     signInWithProvider: vi.fn(),
     signInWithIdToken: vi.fn(),
-    exchangeCodeForSession: vi.fn().mockResolvedValue({ data: null, error: null }),
+    exchangeCodeForSession: vi.fn().mockResolvedValue({ data: undefined, error: null }),
     getSession: vi.fn().mockResolvedValue({ data: null, error: null }),
     onAuthStateChange: vi.fn(() => () => {}),
     setAutoRefresh: vi.fn(),
     fetchUserMetadata: vi.fn().mockResolvedValue({ data: {}, error: null }),
-    saveChosenNickname: vi.fn().mockResolvedValue({ data: null, error: null }),
+    saveChosenNickname: vi.fn().mockResolvedValue({ data: undefined, error: null }),
   })
 
   const baseUserRepo = (): IUserRepository => ({
     findById: vi.fn().mockResolvedValue({ data: null, error: null }),
     ensureProfile: vi.fn(),
-    updateNickname: vi.fn().mockResolvedValue({ data: null, error: null }),
-    updateStatus: vi.fn().mockResolvedValue({ data: null, error: null }),
+    updateNickname: vi.fn().mockResolvedValue({ data: undefined, error: null }),
+    updateStatus: vi.fn().mockResolvedValue({ data: undefined, error: null }),
   })
 
   const baseCoupleRepo = (): ICoupleRepository => ({
     findById: vi.fn(),
-    findByInviteCode: vi.fn(),
     create: vi.fn(),
     matchPartner: vi.fn(),
-    updateTheme: vi.fn(),
   })
 
   it('returns unauthenticated when no session exists', async () => {
     const useCase = new SessionBootstrapUseCase(baseAuthRepo(), baseUserRepo(), baseCoupleRepo())
     const result = await useCase.hydrateSession()
-    expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('unauthenticated')
-    expect(result.data?.user).toBeNull()
+    expect(result).toEqual({ data: { status: 'unauthenticated' }, error: null })
   })
 
   it('returns profile read error without calling ensureProfile when findById fails', async () => {
@@ -157,10 +158,12 @@ describe('SessionBootstrapUseCase', () => {
       nickname: 'Alice',
     })
     expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('authenticated')
-    expect(result.data?.user?.nickname).toBe('Alice')
-    expect(result.data?.needsNickname).toBe(false)
-    expect(result.data?.couple).toBeNull()
+    expect(result.data).toMatchObject({
+      status: 'authenticated',
+      user: { nickname: 'Alice' },
+      needsNickname: false,
+      couple: null,
+    })
   })
 
   it('hydrates couple and partner when user belongs to a couple', async () => {
@@ -216,8 +219,7 @@ describe('SessionBootstrapUseCase', () => {
     const result = await useCase.hydrateSession()
 
     expect(result.error).toBeNull()
-    expect(result.data?.couple?.id).toBe('c-1')
-    expect(result.data?.partner?.nickname).toBe('Bob')
+    expect(result.data).toMatchObject({ couple: { id: 'c-1' }, partner: { nickname: 'Bob' } })
   })
 
   it('asks for a nickname when the account only has the provider name', async () => {
@@ -239,13 +241,13 @@ describe('SessionBootstrapUseCase', () => {
       error: null,
     })
     const useCase = new SessionBootstrapUseCase(authRepo, userRepo, baseCoupleRepo())
-    expect((await useCase.hydrateSession()).data?.needsNickname).toBe(true)
+    expect((await useCase.hydrateSession()).data).toMatchObject({ needsNickname: true })
 
     // Chosen on another device, or unknown because the server cannot be asked: do not ask again.
     vi.mocked(authRepo.fetchUserMetadata).mockResolvedValueOnce({ data: { nickname: '지니' }, error: null })
-    expect((await useCase.hydrateSession()).data?.needsNickname).toBe(false)
+    expect((await useCase.hydrateSession()).data).toMatchObject({ needsNickname: false })
     vi.mocked(authRepo.fetchUserMetadata).mockResolvedValueOnce({ data: null, error: 'offline' })
-    expect((await useCase.hydrateSession()).data?.needsNickname).toBe(false)
+    expect((await useCase.hydrateSession()).data).toMatchObject({ needsNickname: false })
   })
 
   it('saves a trimmed nickname and marks the account only after the profile is updated', async () => {
@@ -278,6 +280,29 @@ describe('SessionBootstrapUseCase', () => {
 })
 
 describe('refreshSessionStores', () => {
+  const user: User = {
+    id: 'u-1',
+    email: 'alice@example.com',
+    nickname: 'Alice',
+    statusMessage: '온라인',
+    statusUpdatedAt: '2026-12-27T00:00:00.000Z',
+    createdAt: '2026-12-27T00:00:00.000Z',
+  }
+
+  it('keeps the person signed in when the session cannot be read', async () => {
+    useAuthStore.getState().setUser(user)
+    const hydrate = vi.spyOn(sessionBootstrapUseCase, 'hydrateSession')
+    hydrate.mockResolvedValueOnce({ data: null, error: 'offline' })
+    expect(await refreshSessionStores()).toEqual({ status: 'error', error: 'offline' })
+
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    hydrate.mockRejectedValueOnce(new Error('storage is gone'))
+    expect(await refreshSessionStores()).toMatchObject({ status: 'error' })
+
+    expect(useAuthStore.getState()).toMatchObject({ user, isAuthenticated: true })
+    clearSessionStores()
+  })
+
   it('drops a slow refresh that started before the nickname was saved', async () => {
     let finish: (value: Awaited<ReturnType<typeof sessionBootstrapUseCase.hydrateSession>>) => void = () => {}
     vi.spyOn(sessionBootstrapUseCase, 'hydrateSession').mockReturnValue(
@@ -288,7 +313,7 @@ describe('refreshSessionStores', () => {
     const pending = refreshSessionStores()
     discardPendingRefreshes()
     finish({
-      data: { status: 'authenticated', user: null, couple: null, partner: null, needsNickname: true },
+      data: { status: 'authenticated', user, couple: null, partner: null, needsNickname: true },
       error: null,
     })
 

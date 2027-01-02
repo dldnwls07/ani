@@ -35,7 +35,7 @@ export default function CalendarPage() {
     isInPeriod,
     isSelected,
   } = useCalendar()
-  const { user } = useAuthStore()
+  const userId = useAuthStore((s) => s.user?.id)
 
   const {
     schedules,
@@ -222,7 +222,7 @@ export default function CalendarPage() {
                           <Clock className="w-3 h-3" /> {getScheduleTimeLabel(s, selectedDate)}
                         </span>
                         <span className="text-[10px] font-bold text-gray-500">
-                          {getScheduleOwnerLabel(s, user?.id)}
+                          {getScheduleOwnerLabel(s, userId)}
                         </span>
                         {recurrence && (
                           <span className="text-[10px] font-bold text-gray-500">{recurrence}</span>
@@ -276,12 +276,7 @@ export default function CalendarPage() {
 
       <ScheduleFormModal form={form} />
 
-      <BottomNav
-        datePlannerProps={{
-          initialDate: format(selectedDate, 'yyyy-MM-dd'),
-          initialSchedules: selectedSchedules,
-        }}
-      />
+      <BottomNav />
     </div>
   )
 }

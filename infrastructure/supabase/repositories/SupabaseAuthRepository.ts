@@ -1,5 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '../client'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'
+import { withTimeout } from '@/infrastructure/http/withTimeout'
 import { User } from '@/domain/user/entities/User'
 import {
   AuthSession,
@@ -24,10 +26,27 @@ const AUTH_MESSAGES: Record<string, string> = {
   provider_disabled: '아직 사용할 수 없는 로그인 방식입니다. 다른 방법으로 로그인해 주세요.',
 }
 
+const SIGN_IN_FAILED = '로그인에 실패했습니다.'
+const SIGN_UP_FAILED = '회원가입에 실패했습니다.'
+const ACCOUNT_FAILED = '계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const SIGN_OUT_FAILED = '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 const SOCIAL_SIGN_IN_FAILED = '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 const toAuthMessage = (error: { code?: string } | null, fallback: string): string =>
   AUTH_MESSAGES[error?.code ?? ''] ?? fallback
+
+/** The client throws instead of answering when it is not configured or its storage fails. */
+async function guard<T>(
+  failure: string,
+  request: () => Promise<Result<NoInfer<T>>>
+): Promise<Result<T>> {
+  try {
+    return await request()
+  } catch (error) {
+    console.warn('[supabase auth]', error)
+    return { data: null, error: failure }
+  }
+}
 
 /**
  * The sign-in page of a provider that is switched off is a raw JSON error, so ask before opening it.
@@ -36,11 +55,11 @@ const toAuthMessage = (error: { code?: string } | null, fallback: string): strin
 async function isProviderOff(provider: SocialProvider): Promise<boolean> {
   const { supabaseUrl, supabaseAnonKey } = getRuntimeConfig()
   try {
-    const response = await fetch(`${supabaseUrl}/auth/v1/settings`, {
-      headers: { apikey: supabaseAnonKey ?? '' },
-      signal: AbortSignal.timeout(3000),
+    const settings = await withTimeout(3000, async (signal) => {
+      const headers = { apikey: supabaseAnonKey ?? '' }
+      const response = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers, signal })
+      return (await response.json()) as { external?: Partial<Record<SocialProvider, boolean>> }
     })
-    const settings: { external?: Partial<Record<SocialProvider, boolean>> } = await response.json()
     return settings.external?.[provider] === false
   } catch {
     return false
@@ -51,75 +70,87 @@ export class SupabaseAuthRepository implements IAuthRepository {
   /** Name from a native sign-in that the stored session does not contain yet. */
   private unsavedFullName?: string
 
+  constructor(private readonly client: SupabaseClient = supabaseBrowser) {}
+
   async signIn(email: string, password: string): Promise<Result<User>> {
-    this.unsavedFullName = undefined
-    const { data, error } = await supabaseBrowser.auth.signInWithPassword({
-      email,
-      password,
+    return guard(SIGN_IN_FAILED, async () => {
+      this.unsavedFullName = undefined
+      const { data, error } = await this.client.auth.signInWithPassword({
+        email,
+        password,
+      })
+      if (error || !data.user) {
+        return { data: null, error: toAuthMessage(error, SIGN_IN_FAILED) }
+      }
+      return {
+        data: {
+          id: data.user.id,
+          email: data.user.email ?? email,
+          nickname:
+            typeof data.user.user_metadata?.nickname === 'string'
+              ? data.user.user_metadata.nickname
+              : '',
+          statusMessage: '온라인',
+          statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
+          createdAt: data.user.created_at,
+        },
+        error: null,
+      }
     })
-    if (error || !data.user) {
-      return { data: null, error: toAuthMessage(error, '로그인에 실패했습니다.') }
-    }
-    return {
-      data: {
-        id: data.user.id,
-        email: data.user.email ?? email,
-        nickname:
-          typeof data.user.user_metadata?.nickname === 'string'
-            ? data.user.user_metadata.nickname
-            : '',
-        statusMessage: '온라인',
-        statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
-        createdAt: data.user.created_at,
-      },
-      error: null,
-    }
   }
 
   async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
-    const { data, error } = await supabaseBrowser.auth.signUp({
-      email,
-      password,
-      options: { data: { nickname } },
+    return guard(SIGN_UP_FAILED, async () => {
+      this.unsavedFullName = undefined
+      const { data, error } = await this.client.auth.signUp({
+        email,
+        password,
+        options: { data: { nickname } },
+      })
+      if (error || !data.user) {
+        return { data: null, error: toAuthMessage(error, SIGN_UP_FAILED) }
+      }
+      return {
+        data: {
+          id: data.user.id,
+          email: data.user.email ?? email,
+          nickname,
+          statusMessage: '온라인',
+          statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
+          createdAt: data.user.created_at,
+        },
+        error: null,
+      }
     })
-    if (error || !data.user) {
-      return { data: null, error: toAuthMessage(error, '회원가입에 실패했습니다.') }
-    }
-    return {
-      data: {
-        id: data.user.id,
-        email: data.user.email ?? email,
-        nickname,
-        statusMessage: '온라인',
-        statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
-        createdAt: data.user.created_at,
-      },
-      error: null,
-    }
   }
 
   async signOut(): Promise<Result<void>> {
-    const { error } = await supabaseBrowser.auth.signOut()
-    if (error) return { data: null, error: error.message }
-    this.unsavedFullName = undefined
-    return { data: null, error: null }
+    return guard(SIGN_OUT_FAILED, async () => {
+      const { error } = await this.client.auth.signOut()
+      if (error) return { data: null, error: SIGN_OUT_FAILED }
+      this.unsavedFullName = undefined
+      return { data: undefined, error: null }
+    })
   }
 
   async signInWithProvider(
     provider: SocialProvider
   ): Promise<Result<OAuthRedirectResult>> {
-    if (await isProviderOff(provider)) {
-      return { data: null, error: AUTH_MESSAGES.provider_disabled }
-    }
-    const redirectTo =
-      getRuntimeConfig().oauthRedirectUrl ??
-      (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined)
-    const { data, error } = await supabaseBrowser.auth.signInWithOAuth({
-      provider,
-      options: redirectTo ? { redirectTo } : undefined,
+    return guard(SOCIAL_SIGN_IN_FAILED, async () => {
+      this.unsavedFullName = undefined
+      if (await isProviderOff(provider)) {
+        return { data: null, error: AUTH_MESSAGES.provider_disabled }
+      }
+      const redirectTo =
+        getRuntimeConfig().oauthRedirectUrl ??
+        (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined)
+      const { data, error } = await this.client.auth.signInWithOAuth({
+        provider,
+        options: redirectTo ? { redirectTo } : undefined,
+      })
+      if (error) return { data: null, error: toAuthMessage(error, SOCIAL_SIGN_IN_FAILED) }
+      return { data: { url: data?.url }, error: null }
     })
-    if (error) return { data: null, error: toAuthMessage(error, SOCIAL_SIGN_IN_FAILED) }
-    return { data: { url: data?.url }, error: null }
   }
 
   async signInWithIdToken({
@@ -128,62 +159,72 @@ export class SupabaseAuthRepository implements IAuthRepository {
     nonce,
     fullName,
   }: ProviderIdToken): Promise<Result<void>> {
-    // SIGNED_IN fires inside the call below and creates the profile right away,
-    // so getSession() has to know the name before it is saved to the account.
-    this.unsavedFullName = fullName
-    const { error } = await supabaseBrowser.auth.signInWithIdToken({ provider, token, nonce })
-    if (error) {
-      this.unsavedFullName = undefined
-      return { data: null, error: toAuthMessage(error, SOCIAL_SIGN_IN_FAILED) }
-    }
-    if (fullName) {
-      // The person is signed in either way; on failure the name stays available in memory.
-      const saved = await supabaseBrowser.auth.updateUser({ data: { full_name: fullName } })
-      if (!saved.error) this.unsavedFullName = undefined
-    }
-    return { data: null, error: null }
+    return guard(SOCIAL_SIGN_IN_FAILED, async () => {
+      // SIGNED_IN fires inside the call below and creates the profile right away,
+      // so getSession() has to know the name before it is saved to the account.
+      this.unsavedFullName = fullName
+      const { error } = await this.client.auth.signInWithIdToken({ provider, token, nonce })
+      if (error) {
+        this.unsavedFullName = undefined
+        return { data: null, error: toAuthMessage(error, SOCIAL_SIGN_IN_FAILED) }
+      }
+      if (fullName) {
+        // The person is signed in either way; on failure the name stays available in memory.
+        const saved = await this.client.auth.updateUser({ data: { full_name: fullName } })
+        if (!saved.error) this.unsavedFullName = undefined
+      }
+      return { data: undefined, error: null }
+    })
   }
 
   async exchangeCodeForSession(code: string): Promise<Result<void>> {
-    this.unsavedFullName = undefined
-    const { error } = await supabaseBrowser.auth.exchangeCodeForSession(code)
-    if (error) return { data: null, error: error.message }
-    return { data: null, error: null }
+    return guard(SOCIAL_SIGN_IN_FAILED, async () => {
+      this.unsavedFullName = undefined
+      const { error } = await this.client.auth.exchangeCodeForSession(code)
+      if (error) return { data: null, error: toAuthMessage(error, SOCIAL_SIGN_IN_FAILED) }
+      return { data: undefined, error: null }
+    })
   }
 
   async saveChosenNickname(nickname: string): Promise<Result<void>> {
-    const { error } = await supabaseBrowser.auth.updateUser({ data: { nickname } })
-    if (error) return { data: null, error: error.message }
-    return { data: null, error: null }
+    return guard(ACCOUNT_FAILED, async () => {
+      const { error } = await this.client.auth.updateUser({ data: { nickname } })
+      if (error) return { data: null, error: ACCOUNT_FAILED }
+      return { data: undefined, error: null }
+    })
   }
 
   async fetchUserMetadata(): Promise<Result<Record<string, unknown>>> {
-    const { data, error } = await supabaseBrowser.auth.getUser()
-    if (error) return { data: null, error: error.message }
-    return { data: data.user.user_metadata, error: null }
+    return guard(ACCOUNT_FAILED, async () => {
+      const { data, error } = await this.client.auth.getUser()
+      if (error) return { data: null, error: ACCOUNT_FAILED }
+      return { data: data.user.user_metadata, error: null }
+    })
   }
 
-  async getSession(): Promise<Result<AuthSession>> {
-    const { data, error } = await supabaseBrowser.auth.getSession()
-    if (error) return { data: null, error: error.message }
-    if (!data.session) return { data: null, error: null }
-    return {
-      data: {
-        accessToken: data.session.access_token,
-        user: {
-          id: data.session.user.id,
-          email: data.session.user.email,
-          userMetadata: this.unsavedFullName
-            ? { ...data.session.user.user_metadata, full_name: this.unsavedFullName }
-            : data.session.user.user_metadata,
+  async getSession(): Promise<Result<AuthSession | null>> {
+    return guard(ACCOUNT_FAILED, async () => {
+      const { data, error } = await this.client.auth.getSession()
+      if (error) return { data: null, error: ACCOUNT_FAILED }
+      if (!data.session) return { data: null, error: null }
+      return {
+        data: {
+          accessToken: data.session.access_token,
+          user: {
+            id: data.session.user.id,
+            email: data.session.user.email,
+            userMetadata: this.unsavedFullName
+              ? { ...data.session.user.user_metadata, full_name: this.unsavedFullName }
+              : data.session.user.user_metadata,
+          },
         },
-      },
-      error: null,
-    }
+        error: null,
+      }
+    })
   }
 
   onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void {
-    const { data } = supabaseBrowser.auth.onAuthStateChange((event) => {
+    const { data } = this.client.auth.onAuthStateChange((event) => {
       if (
         event === 'SIGNED_IN' ||
         event === 'SIGNED_OUT' ||
@@ -202,9 +243,9 @@ export class SupabaseAuthRepository implements IAuthRepository {
 
   setAutoRefresh(enabled: boolean): void {
     if (enabled) {
-      void supabaseBrowser.auth.startAutoRefresh()
+      void this.client.auth.startAutoRefresh()
     } else {
-      void supabaseBrowser.auth.stopAutoRefresh()
+      void this.client.auth.stopAutoRefresh()
     }
   }
 }

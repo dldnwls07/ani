@@ -1,7 +1,7 @@
 // ============================================================
 // WishlistUseCase - Wishlist CRUD and agreement logic (Pure Application layer)
 // ============================================================
-import { WishItem } from '@/domain/wishlist/entities/WishItem'
+import { NewWish, WishItem } from '@/domain/wishlist/entities/WishItem'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { Result, UUID } from '@/domain/shared/types'
 
@@ -12,21 +12,12 @@ export class WishlistUseCase {
     return this.wishlistRepository.findByCoupleId(coupleId)
   }
 
-  async createWish(
-    wish: Omit<WishItem, 'id' | 'createdAt' | 'agreedBy'>
-  ): Promise<Result<WishItem>> {
+  async createWish(wish: NewWish): Promise<Result<WishItem>> {
     return this.wishlistRepository.create(wish)
   }
 
-  async toggleAgree(
-    wishId: UUID,
-    userId: UUID,
-    currentAgreed: UUID[]
-  ): Promise<Result<UUID[]>> {
-    return this.wishlistRepository.setAgreement(wishId, userId, !currentAgreed.includes(userId))
-  }
-
-  async deleteWish(id: UUID): Promise<Result<void>> {
-    return this.wishlistRepository.delete(id)
+  /** Flips what the person saw on `wish`. Returns everyone who agrees now. */
+  async toggleAgree(wish: WishItem, userId: UUID): Promise<Result<readonly UUID[]>> {
+    return this.wishlistRepository.setAgreement(wish.id, userId, !wish.agreedBy.includes(userId))
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CourseFood } from '@/domain/course/entities/CourseAnswers'
 import type { Place, PlaceKind } from '@/domain/course/entities/DateCourse'
 import { placeSearchUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
 
 interface Found {
   places: Place[] | null
@@ -19,12 +20,12 @@ export function useNearbyPlaces(area: string, kind: PlaceKind, foods: CourseFood
   useEffect(() => {
     if (!isMissing) return
     let isCurrent = true
-    void placeSearchUseCase
-      .findNearby(area, kind, foods)
-      .catch(() => ({ data: null, error: '장소를 불러오지 못했습니다.' }))
-      .then(({ data, error }) => {
-        if (isCurrent) setFound((all) => ({ ...all, [kind]: { places: data, error } }))
-      })
+    void attempt(
+      () => placeSearchUseCase.findNearby(area, kind, foods),
+      '장소를 불러오지 못했습니다.'
+    ).then(({ data, error }) => {
+      if (isCurrent) setFound((all) => ({ ...all, [kind]: { places: data, error } }))
+    })
     return () => {
       isCurrent = false
     }

@@ -5,17 +5,8 @@ import { usePathname } from 'next/navigation'
 import { Sparkles, Calendar } from 'lucide-react'
 import { DatePlannerModal } from './DatePlannerModal'
 import { GlobalPlannerOverlay } from './GlobalPlannerOverlay'
-import { Schedule } from '@/domain/schedule/entities/Schedule'
 
-interface BottomNavProps {
-  onDateOpen?: () => void
-  datePlannerProps?: {
-    initialDate?: string
-    initialSchedules?: Schedule[]
-  }
-}
-
-export function BottomNav(_props: BottomNavProps) {
+export function BottomNav() {
   const pathname = usePathname()
 
   const isActive = (path: string) => pathname === path

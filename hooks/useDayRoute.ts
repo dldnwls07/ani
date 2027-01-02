@@ -2,11 +2,12 @@ import { useState } from 'react'
 import type { RouteStop } from '@/domain/course/utils/kakaoRoute'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { placeSearchUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
 
 const MAX_PLACES = 10
 
 /** Places of a day's shared schedules in the order they are visited. */
-export function getPlacesInOrder(schedules: Schedule[]): string[] {
+export function getPlacesInOrder(schedules: readonly Schedule[]): string[] {
   return schedules
     .filter(({ scheduleType, isAllDay }) => scheduleType === 'SHARED' && !isAllDay)
     .sort((a, b) => Date.parse(a.startDatetime) - Date.parse(b.startDatetime))
@@ -38,9 +39,7 @@ export function useDayRoute(day: string) {
   const open = async (names: string[]) => {
     if (current?.isLoading) return
     setRoute({ day, isLoading: true, stops: null, error: null })
-    const { data, error } = await placeSearchUseCase
-      .locate(names)
-      .catch(() => ({ data: null, error: FAILED }))
+    const { data, error } = await attempt(() => placeSearchUseCase.locate(names), FAILED)
     // The name they saved stays. Only the position comes from the map.
     const stops =
       data?.map((place, i) => ({
@@ -51,7 +50,7 @@ export function useDayRoute(day: string) {
       })) ?? null
     setRoute((latest) =>
       latest?.day === day
-        ? { day, isLoading: false, stops, error: stops ? null : (error ?? FAILED) }
+        ? { day, isLoading: false, stops, error }
         : latest
     )
   }

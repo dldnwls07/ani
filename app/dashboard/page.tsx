@@ -1,8 +1,8 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { format } from 'date-fns'
 import { Calendar, Sparkles, LogOut, Bot, AlertCircle, Heart, Loader2 } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
@@ -11,12 +11,14 @@ import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { STATUS_LABELS } from '@/hooks/statusLabels'
 import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
+import { formatLocalDate } from '@/domain/shared/localDate'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { BottomNav } from '@/components/BottomNav'
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
-  const { couple, partner } = useCoupleStore()
+  const couple = useCoupleStore((s) => s.couple)
+  const partner = useCoupleStore((s) => s.partner)
   const openModal = useDatePlannerStore((s) => s.openModal)
   const { pendingStatus, error: statusError, updateStatus } = useMyStatus()
 
@@ -119,7 +121,10 @@ export default function DashboardPage() {
           <div className="w-24 h-24 rounded-full bg-pink-100 border-4 border-white shadow-inner overflow-hidden flex items-center justify-center text-4xl">
             {(() => {
               const safeAvatar = sanitizeExternalUrl(partner?.avatarUrl)
-              return safeAvatar ? <img src={safeAvatar} alt="partner" /> : (
+              return safeAvatar ? (
+                // The address is the person's own, so it is not on a list of hosts to optimize.
+                <Image src={safeAvatar} alt="" width={96} height={96} unoptimized />
+              ) : (
                 <Heart className="w-10 h-10 text-rose-400" />
               )
             })()}
@@ -190,7 +195,7 @@ export default function DashboardPage() {
 
       <section className="pb-10">
         <button
-          onClick={() => openModal(format(new Date(), 'yyyy-MM-dd'))}
+          onClick={() => openModal(formatLocalDate(new Date()))}
           className="w-full py-8 bg-gradient-to-br from-indigo-600 via-purple-600 to-rose-400 rounded-[2.5rem] flex flex-col items-center justify-center space-y-3 text-white shadow-2xl shadow-purple-200 active:scale-[0.98] transition-all group relative overflow-hidden"
         >
           <div className="absolute top-0 right-0 p-4 opacity-20">

@@ -13,18 +13,18 @@ export interface RuntimeConfig {
   authOptions?: SupabaseClientOptions<'public'>['auth']
 }
 
-let runtimeConfig: RuntimeConfig = {
+let runtimeConfig: Readonly<RuntimeConfig> = Object.freeze({
   // Next.js only inlines NEXT_PUBLIC_* when the full expression is written out.
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   apiBaseUrl: '',
-}
+})
 
-/** Must run before the first Supabase or API call. */
+/** Meant to run once at start. The Supabase client is built again when it runs later than that. */
 export function configureRuntime(overrides: Partial<RuntimeConfig>): void {
-  runtimeConfig = { ...runtimeConfig, ...overrides }
+  runtimeConfig = Object.freeze({ ...runtimeConfig, ...overrides })
 }
 
-export function getRuntimeConfig(): RuntimeConfig {
+export function getRuntimeConfig(): Readonly<RuntimeConfig> {
   return runtimeConfig
 }

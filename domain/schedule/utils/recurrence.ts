@@ -2,8 +2,9 @@
 // Recurring schedules (Domain layer), after RFC 5545. A series carries the rule; an edited or
 // cancelled occurrence is a schedule of its own that replaces one original day of the series.
 // ============================================================
+import { addMonths } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
-import { parseLocalDateString } from '@/domain/shared/localDate'
+import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { fromWallClock, getDeviceTimeZone, toWallClock } from '@/domain/shared/timeZone'
 import { DateRange } from '@/domain/shared/types'
 
@@ -18,6 +19,7 @@ export interface RecurrenceRule {
 
 const RULE_PATTERN =
   /^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(?:;INTERVAL=([1-9]\d?))?(?:;UNTIL=(\d{4})(\d{2})(\d{2}))?$/
+const DEFAULT_MONTHS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export function parseRecurrenceRule(value: string): RecurrenceRule | null {
@@ -42,6 +44,11 @@ export function formatRecurrenceRule({ frequency, interval, until }: RecurrenceR
   ].join(';')
   if (!(interval >= 1) || !parseRecurrenceRule(value)) throw new RangeError(`Invalid rule: ${value}`)
   return value
+}
+
+/** The last day offered when a series gets one. */
+export function getDefaultUntil(start: Date): string {
+  return formatLocalDate(addMonths(start, DEFAULT_MONTHS))
 }
 
 const toDay = (wallClock: Date) => wallClock.toISOString().slice(0, 10)

@@ -94,7 +94,7 @@ beforeEach(() => {
   swap.mockReset()
   createSchedule.mockReset().mockResolvedValue({ data: null, error: null } as never)
   recommend.mockReset().mockResolvedValue({ data: course, error: null })
-  jest.mocked(courseSurveyUseCase.savePreferences).mockResolvedValue({ data: null, error: null })
+  jest.mocked(courseSurveyUseCase.savePreferences).mockResolvedValue({ data: undefined, error: null })
   useDatePlannerStore.getState().clear()
   useAuthStore.setState({ user: { id: 'me' } as never })
   useCoupleStore.setState({ couple: { id: 'couple' } as never })

@@ -12,7 +12,7 @@ const hours = (start: number, end: number) => ({ start: start * 60, end: end * 6
 
 describe('CourseSurveyUseCase', () => {
   const countOn = vi.fn(async () => ({ data: 1, error: null }))
-  const save = vi.fn(async () => ({ data: null, error: null }))
+  const save = vi.fn(async () => ({ data: undefined, error: null }))
   const withSaved = (rows: SavedDatePreferences[]) =>
     new CourseSurveyUseCase({ findVisible: async () => ({ data: rows, error: null }), save }, { countOn })
 

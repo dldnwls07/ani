@@ -1,7 +1,7 @@
 // ============================================================
 // CoupleUseCase - Couple creation and matching use cases (Pure Application layer)
 // ============================================================
-import { Couple, InviteCode } from '@/domain/couple/entities/Couple'
+import { InviteCode } from '@/domain/couple/entities/Couple'
 import { ICoupleRepository } from '@/domain/couple/repositories/ICoupleRepository'
 import { UUID, Result } from '@/domain/shared/types'
 
@@ -22,9 +22,7 @@ export class CoupleUseCase {
       isActive: true,
     })
 
-    if (error || !data) {
-      return { data: null, error: error ?? '커플 생성에 실패했습니다.' }
-    }
+    if (error !== null) return { data: null, error }
     return { data: { coupleId: data.id, inviteCode: data.inviteCode }, error: null }
   }
 
@@ -34,9 +32,5 @@ export class CoupleUseCase {
     }
 
     return this.coupleRepository.matchPartner(inviteCode)
-  }
-
-  async getMyCouple(coupleId: UUID): Promise<Result<Couple>> {
-    return this.coupleRepository.findById(coupleId)
   }
 }

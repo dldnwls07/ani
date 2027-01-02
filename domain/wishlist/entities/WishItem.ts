@@ -9,7 +9,11 @@ export interface WishItem extends BaseEntity {
   coupleId: UUID
   creatorId: UUID
   title: string
-  pioneerUrl?: string   // 인스타그램/블로그 링크
+  /** An Instagram or blog post about the place. */
+  linkUrl?: string
   category: WishCategory
-  agreedBy: UUID[]      // 서로 '좋아요' 한 사람들의 ID 리스트
+  /** Everyone who liked it. */
+  agreedBy: readonly UUID[]
 }
+
+export type NewWish = Omit<WishItem, 'id' | 'createdAt' | 'updatedAt' | 'agreedBy'>

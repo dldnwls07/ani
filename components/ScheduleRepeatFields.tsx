@@ -1,18 +1,11 @@
 'use client'
 
 import { getRecurrenceLabel, RECURRENCE_OPTIONS } from '@/hooks/recurrenceLabels'
-import { ATTENDEE_OPTIONS } from '@/hooks/scheduleLabels'
-import { EditScope, useScheduleForm } from '@/hooks/useScheduleForm'
-
-type ScheduleForm = ReturnType<typeof useScheduleForm>
+import { ATTENDEE_OPTIONS, EDIT_SCOPE_OPTIONS } from '@/hooks/scheduleLabels'
+import type { ScheduleForm } from '@/hooks/useScheduleForm'
 
 const FIELD_CLASS =
   'w-full px-3 py-3 bg-gray-50 rounded-xl border border-gray-100 text-sm font-bold text-gray-700 outline-none'
-
-const EDIT_SCOPES: { value: EditScope; label: string }[] = [
-  { value: 'occurrence', label: '이 일정만' },
-  { value: 'series', label: '모든 반복' },
-]
 
 function Choices<T extends string>({
   label,
@@ -21,7 +14,7 @@ function Choices<T extends string>({
   onChange,
 }: {
   label: string
-  options: { value: T; label: string }[]
+  options: readonly { value: T; label: string }[]
   value: T | null
   onChange: (value: T) => void
 }) {
@@ -49,7 +42,7 @@ export function EditScopeChoice({ form }: { form: ScheduleForm }) {
   return (
     <Choices
       label="수정할 범위"
-      options={EDIT_SCOPES}
+      options={EDIT_SCOPE_OPTIONS}
       value={form.scope}
       onChange={form.chooseScope}
     />
@@ -58,13 +51,13 @@ export function EditScopeChoice({ form }: { form: ScheduleForm }) {
 
 /** How often a schedule repeats and who it is for. */
 export function ScheduleRepeatFields({ form }: { form: ScheduleForm }) {
-  const { recurrence } = form
-  const current = getRecurrenceLabel(recurrence)
+  const { repeat } = form
+  const current = getRecurrenceLabel(repeat?.rule ?? null)
   const isKnown = RECURRENCE_OPTIONS.some(({ label }) => label === current)
 
   return (
     <>
-      {form.canChangeRecurrence && (
+      {repeat && (
         <div className="flex gap-3 mb-4 text-[10px] font-bold text-gray-400">
           <label className="flex-1">
             <span className="block mb-1.5 px-1">반복</span>
@@ -74,8 +67,8 @@ export function ScheduleRepeatFields({ form }: { form: ScheduleForm }) {
                 const option = RECURRENCE_OPTIONS.find(({ label }) => label === e.target.value)
                 if (!option) return
                 const { frequency, interval } = option
-                form.setRecurrence(
-                  frequency && { frequency, interval, until: recurrence?.until ?? null }
+                repeat.setRule(
+                  frequency && { frequency, interval, until: repeat.rule?.until ?? null }
                 )
               }}
               className={FIELD_CLASS}
@@ -88,14 +81,14 @@ export function ScheduleRepeatFields({ form }: { form: ScheduleForm }) {
               ))}
             </select>
           </label>
-          {recurrence && (
+          {repeat.rule && (
             <label className="flex-1">
               <span className="block mb-1.5 px-1">반복 종료일 (선택)</span>
               <input
                 type="date"
-                value={recurrence.until ?? ''}
+                value={repeat.rule.until ?? ''}
                 onChange={(e) =>
-                  form.setRecurrence({ ...recurrence, until: e.target.value || null })
+                  repeat.rule && repeat.setRule({ ...repeat.rule, until: e.target.value || null })
                 }
                 className={FIELD_CLASS}
               />

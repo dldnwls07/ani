@@ -32,16 +32,16 @@ export class CourseSurveyUseCase {
       this.preferenceRepository.findVisible(),
       this.usageRepository.countOn(userId, getQuotaDay()),
     ])
-    const error = saved.error ?? used.error
-    if (error) return { data: null, error }
+    if (saved.error !== null) return saved
+    if (used.error !== null) return used
 
-    const own = saved.data?.find((row) => row.userId === userId)
-    const partner = saved.data?.find((row) => row.userId !== userId)
+    const own = saved.data.find((row) => row.userId === userId)
+    const partner = saved.data.find((row) => row.userId !== userId)
     return {
       data: {
         preferences: own ? toPreferences(own) : EMPTY_PREFERENCES,
         partnerAvoid: partner?.avoid ?? '',
-        remaining: Math.max(0, DAILY_COURSE_LIMIT - (used.data ?? 0)),
+        remaining: Math.max(0, DAILY_COURSE_LIMIT - used.data),
       },
       error: null,
     }

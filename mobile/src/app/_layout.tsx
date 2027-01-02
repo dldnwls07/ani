@@ -12,8 +12,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useScheduleRevision } from '@/hooks/useScheduleRevision'
+import { setSessionAutoRefresh } from '@/hooks/useSessionActions'
 import { useSessionHydration } from '@/hooks/useSessionHydration'
-import { authUseCase } from '@/infrastructure/di/usecases'
+import { SessionErrorScreen } from '../features/SessionErrorScreen'
 import { colors } from '../ui/theme'
 import { Toast } from '../ui/Toast'
 
@@ -24,10 +25,10 @@ function useForegroundRefresh() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        authUseCase.setAutoRefresh(true)
+        setSessionAutoRefresh(true)
         useScheduleRevision.getState().bump()
       } else {
-        authUseCase.setAutoRefresh(false)
+        setSessionAutoRefresh(false)
       }
     })
     return () => subscription.remove()
@@ -42,10 +43,13 @@ export default function RootLayout() {
     NotoSansKR_700Bold,
     SplineSansMono_700Bold,
   })
-  const { isInitialized, isAuthenticated, needsNickname } = useAuthStore()
+  const isInitialized = useAuthStore((s) => s.isInitialized)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const needsNickname = useAuthStore((s) => s.needsNickname)
+  const sessionError = useAuthStore((s) => s.sessionError)
   const hasCouple = useCoupleStore((s) => s.couple !== null)
   const isOnboarded = isAuthenticated && !needsNickname
-  useSessionHydration()
+  const { retry, isRetrying } = useSessionHydration()
   useForegroundRefresh()
 
   const isReady = isInitialized && (fontsLoaded || fontError !== null)
@@ -54,6 +58,19 @@ export default function RootLayout() {
   }, [isReady])
 
   if (!isReady) return null
+
+  if (sessionError && !isAuthenticated) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <SessionErrorScreen
+          message={sessionError}
+          isRetrying={isRetrying}
+          onRetry={() => void retry()}
+        />
+      </SafeAreaProvider>
+    )
+  }
 
   return (
     <SafeAreaProvider>

@@ -47,7 +47,8 @@ export interface IAuthRepository {
   saveChosenNickname(nickname: string): Promise<Result<void>>
   /** Account metadata from the server; the stored session misses changes made on other devices. */
   fetchUserMetadata(): Promise<Result<Record<string, unknown>>>
-  getSession(): Promise<Result<AuthSession>>
+  /** Null when nobody is signed in. */
+  getSession(): Promise<Result<AuthSession | null>>
   onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void
   setAutoRefresh(enabled: boolean): void
 }

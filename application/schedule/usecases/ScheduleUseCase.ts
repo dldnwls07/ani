@@ -41,7 +41,7 @@ export class ScheduleUseCase {
 
   async getSchedules(coupleId: UUID, range: DateRange): Promise<Result<Schedule[]>> {
     const { data, error } = await this.scheduleRepository.findByRange(coupleId, range)
-    return { data: data && expandSchedules(data, range), error }
+    return error !== null ? { data: null, error } : { data: expandSchedules(data, range), error }
   }
 
   async createSchedule(schedule: NewSchedule): Promise<Result<Schedule>> {

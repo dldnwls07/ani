@@ -17,7 +17,10 @@ export interface DateRange {
   end: Date
 }
 
-export interface Result<T> {
-  data: T | null
-  error: string | null
-}
+/**
+ * Exactly one side is set. Check `error !== null` first: an empty message is still a failure.
+ * A lookup that may find nothing says so in its type (`Result<User | null>`).
+ */
+export type Result<T> =
+  | { readonly data: T; readonly error: null }
+  | { readonly data: null; readonly error: string }

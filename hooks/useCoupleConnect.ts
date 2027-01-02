@@ -1,16 +1,20 @@
 import { useState } from 'react'
+import { InviteCode } from '@/domain/couple/entities/Couple'
+import { Result } from '@/domain/shared/types'
 import { coupleUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { refreshSessionStores } from './useSessionActions'
 
 interface CoupleConnectOptions {
   copyText: (text: string) => Promise<unknown>
-  onConnected: () => void
+  /** Web navigates here. The mobile root layout switches screens by itself. */
+  onConnected?: () => void
 }
 
 /** Invite code creation and matching shared by the onboarding screens. */
 export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions) {
-  const user = useAuthStore((s) => s.user)
+  const userId = useAuthStore((s) => s.user?.id)
   const [inviteCode, setInviteCode] = useState('')
   const [generatedCode, setGeneratedCode] = useState('')
   const [connectionDate, setConnectionDate] = useState('')
@@ -18,33 +22,22 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (fallbackMessage: string, action: () => Promise<void>) => {
+  /** Runs a step and shows why it failed. */
+  const run = async (failure: string, step: () => Promise<Result<void>>) => {
     setLoading(true)
     setError(null)
-    try {
-      await action()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : fallbackMessage)
-    } finally {
-      setLoading(false)
-    }
+    const { error: stepError } = await attempt(step, failure)
+    setError(stepError)
+    setLoading(false)
   }
 
   const createCode = () =>
     run('초대 코드 생성 중 오류가 발생했습니다.', async () => {
-      if (!user) {
-        setError('로그인이 필요합니다.')
-        return
-      }
-      const { data, error: createError } = await coupleUseCase.createCouple(
-        user.id,
-        connectionDate || undefined
-      )
-      if (createError || !data) {
-        setError(createError ?? '초대 코드 생성에 실패했습니다.')
-        return
-      }
-      setGeneratedCode(data.inviteCode)
+      if (!userId) return { data: null, error: '로그인이 필요합니다.' }
+      const created = await coupleUseCase.createCouple(userId, connectionDate || undefined)
+      if (created.error !== null) return created
+      setGeneratedCode(created.data.inviteCode)
+      return { data: undefined, error: null }
     })
 
   const copyCode = async () => {
@@ -57,32 +50,27 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
     }
   }
 
-  const enterIfConnected = async (notConnectedMessage: string) => {
+  const enterIfConnected = async (notConnectedMessage: string): Promise<Result<void>> => {
     const session = await refreshSessionStores()
+    if (session.status === 'error') return { data: null, error: session.error }
     if (session.status !== 'authenticated' || !session.hasCouple) {
-      setError(
-        (session.status === 'unauthenticated' && session.error) ||
-          notConnectedMessage
-      )
-      return
+      return { data: null, error: notConnectedMessage }
     }
-    onConnected()
+    onConnected?.()
+    return { data: undefined, error: null }
   }
 
   const joinWithCode = () =>
     run('커플 연결 중 오류가 발생했습니다.', async () => {
-      const { error: matchError } = await coupleUseCase.matchCouple(inviteCode)
-      if (matchError) {
-        setError(matchError)
-        return
-      }
-      await enterIfConnected('커플 정보를 동기화하지 못했습니다. 다시 시도해 주세요.')
+      const matched = await coupleUseCase.matchCouple(inviteCode)
+      if (matched.error !== null) return matched
+      return enterIfConnected('커플 정보를 동기화하지 못했습니다. 다시 시도해 주세요.')
     })
 
   return {
     inviteCode,
     setInviteCode: (value: string) => setInviteCode(value.trim().toUpperCase()),
-    canJoin: inviteCode.length === 6 && !loading,
+    canJoin: InviteCode.isValid(inviteCode) && !loading,
     generatedCode,
     connectionDate,
     setConnectionDate,
