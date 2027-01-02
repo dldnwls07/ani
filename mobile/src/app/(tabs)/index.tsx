@@ -1,17 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
+import { AttendeeFilter, matchesAttendeeFilter } from '@/domain/schedule/utils/attendee'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { getHolidayName } from '@/domain/shared/holidays'
 import { formatLocalDate } from '@/domain/shared/localDate'
 import { getCalendarTitle } from '@/hooks/calendarTitle'
 import { toMonthItems } from '@/hooks/monthLayout'
+import { ATTENDEE_FILTER_LABELS } from '@/hooks/scheduleLabels'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
 import { getPlacesInOrder, useDayRoute } from '@/hooks/useDayRoute'
+import { useScheduleDraftStore } from '@/hooks/useScheduleDraftStore'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { showToast } from '@/hooks/useToast'
 import { useScheduleMove } from '@/hooks/useScheduleMove'
@@ -25,7 +28,7 @@ import { ScheduleSheet } from '../../features/ScheduleSheet'
 import { Timetable } from '../../features/Timetable'
 import { useOpenCourse } from '../../features/useOpenCourse'
 import { useScreenReturn } from '../../features/useScreenReturn'
-import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
+import { Button, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Icon } from '../../ui/Icon'
 import { Screen } from '../../ui/Screen'
 import { Touchable } from '../../ui/Touchable'
@@ -36,9 +39,14 @@ export default function CalendarScreen() {
   const openCourse = useOpenCourse()
   const calendar = useCalendar()
   const { selectedDate, view, calendarDays, followToday } = calendar
-  const loaded = useSchedules(calendar.visibleRange)
+  const loaded = useSchedules(calendar.visibleRange, calendar.adjacentRanges)
   const { error, isLoaded, retry } = loaded
-  const { schedules, move, isMoving } = useScheduleMove(loaded.schedules)
+  const { schedules: movedSchedules, move, isMoving } = useScheduleMove(loaded.schedules)
+  const [attendeeFilter, setAttendeeFilter] = useState<AttendeeFilter>('ALL')
+  const schedules =
+    attendeeFilter === 'ALL'
+      ? movedSchedules
+      : movedSchedules.filter((schedule) => matchesAttendeeFilter(schedule, attendeeFilter, userId))
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
   const openEdit = (schedule: Schedule) => {
@@ -48,8 +56,22 @@ export default function CalendarScreen() {
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
 
+  const consumeScheduleDraft = () => {
+    const draft = useScheduleDraftStore.getState().consumeDraft()
+    if (!draft) return
+    const today = new Date()
+    calendar.setSelectedDate(today)
+    form.openAddWithDraft(draft, today)
+  }
+
+  useEffect(() => {
+    consumeScheduleDraft()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- consume pending draft once on initial mount
+  }, [])
+
   useScreenReturn(() => {
     followToday()
+    consumeScheduleDraft()
   })
 
   const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
@@ -147,6 +169,16 @@ export default function CalendarScreen() {
         <Notice message={route.error} onDismiss={route.close} />
         <Notice message={anniversaries.loadError} onRetry={anniversaries.reload} />
         <Notice message={anniversaries.removeError} onDismiss={anniversaries.clearRemoveError} />
+        {attendeeFilter !== 'ALL' && (
+          <Chip
+            label={`${ATTENDEE_FILTER_LABELS[attendeeFilter]} 일정만 · 해제`}
+            icon="close"
+            kind="tint"
+            selected
+            onPress={() => setAttendeeFilter('ALL')}
+            style={styles.filterChip}
+          />
+        )}
         {view === 'day' && routeButton}
         {isTimetable && !isLoaded && schedules.length === 0 && (
           <LoadingRow label="일정을 불러오고 있어요" />
@@ -157,7 +189,7 @@ export default function CalendarScreen() {
             days={calendarDays}
             schedules={schedules}
             items={items}
-            isComplete={isLoaded && !error}
+            isComplete={isLoaded && !error && attendeeFilter === 'ALL'}
             userId={userId}
             selectedDate={selectedDate}
             onOpen={openEdit}
@@ -177,7 +209,13 @@ export default function CalendarScreen() {
             {view === 'month' && (
               // The grid takes the full width: the seven columns need it for titles.
               <View style={styles.grid}>
-                <MonthGrid mode="bars" calendar={calendar} items={items} />
+                <MonthGrid
+                  mode="bars"
+                  calendar={calendar}
+                  items={items}
+                  onSwipePrevious={calendar.showPrevious}
+                  onSwipeNext={calendar.showNext}
+                />
               </View>
             )}
             {agendaDays.map((day) => (
@@ -247,6 +285,8 @@ export default function CalendarScreen() {
         visible={isViewSheetOpen}
         value={view}
         onSelect={calendar.setView}
+        attendeeFilter={attendeeFilter}
+        onSelectAttendeeFilter={setAttendeeFilter}
         onClose={() => setIsViewSheetOpen(false)}
       />
     </>
@@ -276,6 +316,7 @@ const styles = StyleSheet.create({
   },
   dayTitle: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
   pillCta: { borderRadius: radius.full },
+  filterChip: { alignSelf: 'flex-start' },
   suggest: {
     flexDirection: 'row',
     alignItems: 'center',

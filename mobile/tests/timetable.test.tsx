@@ -138,28 +138,28 @@ it('puts a schedule back that was lifted but not moved', async () => {
   expect(handlers.onMove).not.toHaveBeenCalled()
 })
 
-it('shows when both are free, from now on', async () => {
+it('shows when shared schedules leave time free, from now on', async () => {
   await show([TODAY], [lunch])
-  expect(screen.getByLabelText('함께 비는 시간, 11:00부터 12:00까지')).toBeTruthy()
-  expect(screen.getByLabelText('함께 비는 시간, 14:00부터 22:00까지')).toBeTruthy()
+  expect(screen.getByLabelText('공유 일정이 비는 시간, 11:00부터 12:00까지')).toBeTruthy()
+  expect(screen.getByLabelText('공유 일정이 비는 시간, 14:00부터 22:00까지')).toBeTruthy()
 
   await act(async () => {
     jest.setSystemTime(new Date(2027, 0, 5, 15))
     jest.advanceTimersByTime(60_000)
   })
   expect(screen.queryByLabelText(/11:00부터/)).toBeNull()
-  expect(screen.getByLabelText('함께 비는 시간, 15:01부터 22:00까지')).toBeTruthy()
+  expect(screen.getByLabelText('공유 일정이 비는 시간, 15:01부터 22:00까지')).toBeTruthy()
 })
 
 it('says nothing about free time on a day that is over', async () => {
   await show([addDays(TODAY, -1)], [])
-  expect(screen.queryByLabelText(/함께 비는 시간/)).toBeNull()
+  expect(screen.queryByLabelText(/공유 일정이 비는 시간/)).toBeNull()
   expect(screen.queryByTestId('now')).toBeNull()
 })
 
 it('says nothing about free time before the schedules are known', async () => {
   await show([TODAY], [], false)
-  expect(screen.queryByLabelText(/함께 비는 시간/)).toBeNull()
+  expect(screen.queryByLabelText(/공유 일정이 비는 시간/)).toBeNull()
 })
 
 it('goes from the week to one of its days', async () => {

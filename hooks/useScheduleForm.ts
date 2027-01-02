@@ -6,6 +6,8 @@ import { getSeriesStart, isOccurrence, RecurrenceRule } from '@/domain/schedule/
 import { getReminderScheduleId, toOfferedReminder } from '@/domain/schedule/utils/reminders'
 import {
   getDefaultRange,
+  getDurationMinutes,
+  withDurationMinutes,
   withEndDate,
   withEndTime,
   withStartDate,
@@ -18,6 +20,7 @@ import { emptyFields, getSeriesZone, ScheduleFields, toChanges, toFields } from 
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useReminderStore } from './useReminderStore'
+import type { ScheduleDraft } from './useScheduleDraftStore'
 import { useScheduleRevision } from './useScheduleRevision'
 import { showToast } from './useToast'
 
@@ -73,12 +76,18 @@ export function useScheduleForm(selectedDate: Date) {
   const owner = canChooseScope ? series : opened
   const canDelete = owner !== null && owner.creatorId === userId
 
-  const show = (schedule: Schedule | null, range = getDefaultRange(selectedDate)) => {
+  const show = (
+    schedule: Schedule | null,
+    range = getDefaultRange(selectedDate),
+    draft?: ScheduleDraft
+  ) => {
     visit.current += 1
     setOpened(schedule)
     setSeries(null)
     setScope('occurrence')
-    const shown = schedule ? toFields(schedule, userId) : emptyFields(range)
+    const shown = schedule
+      ? toFields(schedule, userId)
+      : { ...emptyFields(range), ...draft }
     const hasReminder = schedule && savedReminders?.has(getReminderScheduleId(schedule))
     setFields(shown)
     setChosenReminder(undefined)
@@ -227,6 +236,8 @@ export function useScheduleForm(selectedDate: Date) {
     openAdd: () => show(null),
     /** A new schedule of an hour, for a tap on the timetable. */
     openAddAt: (start: Date) => show(null, { start, end: addHours(start, 1) }),
+    openAddWithDraft: (draft: ScheduleDraft, day = selectedDate) =>
+      show(null, getDefaultRange(day), draft),
     openEdit,
     close,
     editing,
@@ -252,7 +263,15 @@ export function useScheduleForm(selectedDate: Date) {
     /** Repeating, hiding, the color and notes stay folded until they are asked for or already in use. */
     showsMore,
     showMore: () => setShowsMore(true),
-    togglePrivate: () => change({ isPrivate: !fields.isPrivate }),
+    togglePrivate: () =>
+      setFields((prev) => {
+        const nextPrivate = !prev.isPrivate
+        return {
+          ...prev,
+          isPrivate: nextPrivate,
+          ...(nextPrivate && { attendee: 'ME' }),
+        }
+      }),
     /** What `ScheduleRangeFields` needs. */
     times: {
       isAllDay: fields.isAllDay,
@@ -265,6 +284,9 @@ export function useScheduleForm(selectedDate: Date) {
       setStartTime: (time: string) => changeRange((range) => withStartTime(range, time)),
       endTime: format(fields.range.end, 'HH:mm'),
       setEndTime: (time: string) => changeRange((range) => withEndTime(range, time)),
+      durationMinutes: getDurationMinutes(fields.range),
+      setDuration: (minutes: number) =>
+        changeRange((range) => withDurationMinutes(range, minutes)),
     },
     /** What the repeat fields need. Null while one occurrence is edited: only a series repeats. */
     repeat: editsOccurrence

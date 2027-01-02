@@ -1,10 +1,17 @@
 import { useCallback, useState } from 'react'
-import { authUseCase, deviceCalendarUseCase, reminderUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import {
+  authUseCase,
+  deviceCalendarUseCase,
+  reminderUseCase,
+  scheduleCacheUseCase,
+  sessionBootstrapUseCase,
+} from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useDatePlannerStore } from './useDatePlannerStore'
 import { useReminderStore } from './useReminderStore'
+import { useScheduleDraftStore } from './useScheduleDraftStore'
 import { showToast } from './useToast'
 
 async function clearPhoneCalendar(): Promise<void> {
@@ -13,10 +20,14 @@ async function clearPhoneCalendar(): Promise<void> {
 }
 
 export function clearSessionStores(): void {
+  const userId = useAuthStore.getState().user?.id
+  const coupleId = useCoupleStore.getState().couple?.id
   useAuthStore.getState().reset()
   useCoupleStore.getState().reset()
   useDatePlannerStore.getState().clear()
   useReminderStore.getState().reset()
+  useScheduleDraftStore.getState().clear()
+  void scheduleCacheUseCase?.clear(coupleId && userId ? { coupleId, userId } : undefined)
   void attempt(() => reminderUseCase.clear(), '')
   void clearPhoneCalendar()
 }

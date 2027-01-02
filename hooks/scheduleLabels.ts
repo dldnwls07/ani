@@ -1,6 +1,9 @@
 import { format } from 'date-fns'
 import { Schedule, ScheduleColor, ScheduleType } from '@/domain/schedule/entities/Schedule'
-import { AttendeeForViewer, getAttendeeForViewer } from '@/domain/schedule/utils/attendee'
+import {
+  AttendeeFilter,
+  getScheduleOwner,
+} from '@/domain/schedule/utils/attendee'
 import { parseRecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import { getScheduleDaySpan, isShorterThanDay } from '@/domain/schedule/utils/scheduleDate'
 import { getRecurrenceLabel } from './recurrenceLabels'
@@ -34,6 +37,13 @@ export function getScheduleShortTime(schedule: Schedule, day: Date): string {
 }
 
 export const ATTENDEE_LABELS = { ME: '나', PARTNER: '상대', BOTH: '함께' } as const
+
+export const ATTENDEE_FILTER_LABELS: Record<AttendeeFilter, string> = {
+  ALL: '전체',
+  ...ATTENDEE_LABELS,
+}
+
+export { getScheduleOwner }
 
 /** Choices for who a schedule is for. */
 export const ATTENDEE_OPTIONS = (['BOTH', 'ME', 'PARTNER'] as const).map((value) => ({
@@ -78,14 +88,6 @@ export function getPrivacyLabel(scheduleType: ScheduleType): string | null {
     default:
       return scheduleType satisfies never
   }
-}
-
-/** Whose colour a schedule gets. Older schedules go to whoever added them. */
-export function getScheduleOwner(schedule: Schedule, userId: string | undefined): AttendeeForViewer {
-  const attendee = getAttendeeForViewer(schedule, userId)
-  if (attendee) return attendee
-  if (!userId) return 'BOTH'
-  return schedule.creatorId === userId ? 'ME' : 'PARTNER'
 }
 
 /** Marks a schedule that repeats, for example "매주 반복". */

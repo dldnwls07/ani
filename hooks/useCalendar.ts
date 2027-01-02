@@ -31,18 +31,36 @@ function getVisibleDays(view: CalendarView, selectedDate: Date): Date[] {
     : eachDayOfInterval({ start: startOfWeek(start), end: endOfWeek(end) })
 }
 
+function getRangeFor(view: CalendarView, selectedDate: Date): DateRange {
+  const days = getVisibleDays(view, selectedDate)
+  // Going from day to day within a week should not wait for the network.
+  const loadedDays = view === 'day' ? getWeek(selectedDate) : days
+  return {
+    start: loadedDays[0],
+    end: addDays(loadedDays[loadedDays.length - 1], 1),
+  }
+}
+
 export function useCalendar(initialDate?: Date) {
   const [view, setView] = useState<CalendarView>('month')
   // Only the visible days' schedules are loaded, so the selected day is always one of them.
   const [selectedDate, setSelectedDate] = useState(() => initialDate ?? new Date())
   const lastTodayRef = useRef(new Date())
   const calendarDays = useMemo(() => getVisibleDays(view, selectedDate), [view, selectedDate])
-  // Going from day to day within a week should not wait for the network.
-  const loadedDays = view === 'day' ? getWeek(selectedDate) : calendarDays
-  const visibleRange: DateRange = {
-    start: loadedDays[0],
-    end: addDays(loadedDays[loadedDays.length - 1], 1),
-  }
+  const visibleRange = useMemo(() => getRangeFor(view, selectedDate), [view, selectedDate])
+  const adjacentRanges = useMemo<readonly DateRange[]>(() => {
+    if (view === 'day' || view === 'week') {
+      return [
+        getRangeFor(view, addWeeks(selectedDate, -1)),
+        getRangeFor(view, addWeeks(selectedDate, 1)),
+      ]
+    }
+    const monthStart = startOfMonth(selectedDate)
+    return [
+      getRangeFor(view, addMonths(monthStart, -1)),
+      getRangeFor(view, addMonths(monthStart, 1)),
+    ]
+  }, [view, selectedDate])
 
   const showPeriod = (step: 1 | -1) => {
     const today = new Date()
@@ -69,6 +87,7 @@ export function useCalendar(initialDate?: Date) {
     selectedDate,
     calendarDays,
     visibleRange,
+    adjacentRanges,
     setSelectedDate: (day: Date) => setSelectedDate(day),
     showNext: () => showPeriod(1),
     showPrevious: () => showPeriod(-1),

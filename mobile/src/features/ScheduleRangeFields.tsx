@@ -2,11 +2,12 @@ import { useRef, useState } from 'react'
 import { Keyboard, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { HALF_HOUR_OPTIONS } from '@/domain/shared/localDate'
+import { DURATION_PRESET_MINUTES } from '@/domain/schedule/utils/scheduleDate'
+import { FIVE_MINUTE_OPTIONS, HOUR_OPTIONS } from '@/domain/shared/localDate'
 import { useCalendar } from '@/hooks/useCalendar'
 import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { FormRow } from '../ui/Form'
-import { Txt } from '../ui/primitives'
+import { Chip, Txt } from '../ui/primitives'
 import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
@@ -71,16 +72,29 @@ export function ScheduleRangeFields({ times }: { times: ScheduleForm['times'] })
             />
           )}
           {!times.isAllDay && openField === edge.timeField && (
-            <TimePicker
-              value={edge.time}
-              onChange={(time) => {
-                edge.onTimeChange(time)
-                setOpenField(null)
-              }}
-            />
+            <TimePicker value={edge.time} onChange={edge.onTimeChange} />
           )}
         </View>
       ))}
+      {!times.isAllDay && (
+        <View style={styles.presets}>
+          {DURATION_PRESET_MINUTES.map((minutes) => {
+            const selected = times.durationMinutes === minutes
+            return (
+              <Chip
+                key={minutes}
+                label={`${minutes / 60}시간`}
+                kind={selected ? 'charcoal' : 'card'}
+                selected={selected}
+                onPress={() => {
+                  times.setDuration(minutes)
+                  setOpenField(null)
+                }}
+              />
+            )
+          })}
+        </View>
+      )}
     </>
   )
 }
@@ -163,44 +177,71 @@ function DatePicker({ value, onChange }: { value: Date; onChange: (day: Date) =>
   )
 }
 
-function TimePicker({ value, onChange }: { value: string; onChange: (time: string) => void }) {
+function TimeColumn({
+  options,
+  selected,
+  unit,
+  onSelect,
+}: {
+  options: readonly string[]
+  selected: string
+  unit: string
+  onSelect: (value: string) => void
+}) {
   const listRef = useRef<ScrollViewInstance>(null)
-  // Times that are not on a half hour (from other sources) scroll to the slot before.
-  const firstShown = HALF_HOUR_OPTIONS.filter((time) => time <= value).at(-1)
+  // Times off a 5-minute step (e.g. from a phone calendar) scroll to the option just before.
+  const firstShown = options.filter((option) => option <= selected).at(-1) ?? options[0]
   return (
-    <ScrollView
-      ref={listRef}
-      nestedScrollEnabled
-      style={styles.list}
-    >
-      {HALF_HOUR_OPTIONS.map((time) => {
-        const selected = time === value
+    <ScrollView ref={listRef} nestedScrollEnabled style={styles.column}>
+      {options.map((option) => {
+        const isSelected = option === selected
         return (
           <Touchable
-            key={time}
+            key={option}
             accessibilityRole="button"
-            accessibilityLabel={time}
-            accessibilityState={{ selected }}
-            onPress={() => onChange(time)}
+            accessibilityLabel={`${option}${unit}`}
+            accessibilityState={{ selected: isSelected }}
+            onPress={() => onSelect(option)}
             onLayout={
-              time === firstShown
+              option === firstShown
                 ? ({ nativeEvent }) =>
                     listRef.current?.scrollTo({ y: nativeEvent.layout.y, animated: false })
                 : undefined
             }
-            style={[styles.option, selected && styles.optionSelected]}
+            style={[styles.option, isSelected && styles.optionSelected]}
           >
             <Txt
-              variant={selected ? 'labelLg' : 'bodyMd'}
-              color={selected ? colors.onPrimaryTint : colors.ink}
+              variant={isSelected ? 'labelLg' : 'bodyMd'}
+              color={isSelected ? colors.onPrimaryTint : colors.ink}
               tabular
             >
-              {time}
+              {option}
             </Txt>
           </Touchable>
         )
       })}
     </ScrollView>
+  )
+}
+
+function TimePicker({ value, onChange }: { value: string; onChange: (time: string) => void }) {
+  const [selectedHour = '00', selectedMinute = '00'] = value.split(':')
+  return (
+    <View style={styles.timeColumns}>
+      <TimeColumn
+        options={HOUR_OPTIONS}
+        selected={selectedHour}
+        unit="시"
+        onSelect={(hour) => onChange(`${hour}:${selectedMinute}`)}
+      />
+      <View style={styles.columnDivider} />
+      <TimeColumn
+        options={FIVE_MINUTE_OPTIONS}
+        selected={selectedMinute}
+        unit="분"
+        onSelect={(minute) => onChange(`${selectedHour}:${minute}`)}
+      />
+    </View>
   )
 }
 
@@ -219,12 +260,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  list: {
+  timeColumns: {
+    flexDirection: 'row',
     // The half row shows that there is more to scroll.
     height: MIN_TOUCH_TARGET * 4.5,
     borderTopWidth: 1,
     borderTopColor: colors.hairline,
   },
-  option: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.lg },
+  column: { flex: 1 },
+  columnDivider: { width: 1, backgroundColor: colors.hairline },
+  option: {
+    minHeight: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+  },
   optionSelected: { backgroundColor: colors.primaryTint },
+  presets: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
+  },
 })

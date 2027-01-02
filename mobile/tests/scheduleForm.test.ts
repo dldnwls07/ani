@@ -144,13 +144,40 @@ describe('a new schedule', () => {
     expect(form().isOpen).toBe(false)
   })
 
-  it('can be private', async () => {
-    const { run } = await setup()
+  it('can be private and forces the creator as attendee', async () => {
+    const { form, run } = await setup()
     await run((f) => f.openAdd())
     await run((f) => f.setTitle('선물 사기'))
     await run((f) => f.togglePrivate())
+    expect(form().attendee).toBe('ME')
     await run((f) => f.save())
-    expect(useCase.createSchedule.mock.calls[0][0].scheduleType).toBe('PRIVATE')
+    expect(useCase.createSchedule.mock.calls[0][0]).toMatchObject({
+      scheduleType: 'PRIVATE',
+      attendee: 'CREATOR',
+    })
+  })
+
+  it('sets duration crossing midnight and prefills a draft without polluting location', async () => {
+    const { form, run } = await setup()
+    await run((f) =>
+      f.openAddWithDraft(
+        { title: '파스타', notes: 'https://example.com', attendee: 'BOTH' },
+        new Date(2027, 0, 10)
+      )
+    )
+    expect(form()).toMatchObject({
+      isOpen: true,
+      title: '파스타',
+      location: '',
+      notes: 'https://example.com',
+      showsMore: true,
+      attendee: 'BOTH',
+    })
+    await run((f) => f.times.setStartTime('23:00'))
+    await run((f) => f.times.setDuration(120))
+    expect(form().times.durationMinutes).toBe(120)
+    expect(form().times.endTime).toBe('01:00')
+    expect(form().times.endDate.getDate()).toBe(11)
   })
 
   it('is not sent while it ends before it starts or stops repeating before it begins', async () => {

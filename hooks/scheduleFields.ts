@@ -118,6 +118,12 @@ export function toChanges(
   const isCreator =
     !editing || editing.creatorId === userId || (editsOccurrence && !editing.recurringScheduleId)
 
+  const nextScheduleType = canChangePrivacy ? toScheduleType(isPrivate, editing) : undefined
+  const storedAttendee =
+    nextScheduleType === 'PRIVATE'
+      ? 'CREATOR'
+      : attendee && toStoredAttendee(attendee, isCreator)
+
   return {
     data: {
       title: fields.title.trim(),
@@ -126,11 +132,11 @@ export function toChanges(
       endDatetime: stored.end.toISOString(),
       isAllDay,
       locationData: fields.location.trim() ? { name: fields.location.trim() } : null,
-      attendee: attendee && toStoredAttendee(attendee, isCreator),
+      attendee: storedAttendee,
       color: fields.color,
       timeZone,
       ...(!editsOccurrence && { recurrenceRule: series && formatRecurrenceRule(series.rule) }),
-      ...(canChangePrivacy && { scheduleType: toScheduleType(isPrivate, editing) }),
+      ...(nextScheduleType !== undefined && { scheduleType: nextScheduleType }),
     },
     error: null,
   }
