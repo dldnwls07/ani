@@ -270,6 +270,6 @@ const styles = StyleSheet.create({
   monthCard: { padding: space.lg },
   // The rows between chips leave room for the touch area above and below each one.
   choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.md },
-  summary: { padding: 0, overflow: 'hidden' },
+  summary: { padding: 0, gap: 0, overflow: 'hidden' },
   summaryValue: { flex: 1, textAlign: 'right' },
 })
