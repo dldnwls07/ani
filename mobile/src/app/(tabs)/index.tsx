@@ -141,9 +141,21 @@ export default function CalendarScreen() {
         )}
         {agendaDays.map((day) => (
           <View key={day.toISOString()} style={styles.agenda}>
-            <Txt variant="titleLg" accessibilityRole="header" tabular>
-              {format(day, 'M월 d일 EEEE', { locale: ko })}
-            </Txt>
+            <View style={styles.dayHead}>
+              <Txt variant="titleLg" accessibilityRole="header" tabular>
+                {format(day, 'M월 d일 EEEE', { locale: ko })}
+              </Txt>
+              {view !== 'agenda' && places.length > 1 && (
+                <Button
+                  small
+                  kind="soft"
+                  label="이날 경로 보기"
+                  loading={route.isLoading}
+                  onPress={() => void route.open(places)}
+                  style={styles.pillCta}
+                />
+              )}
+            </View>
             <AgendaDay
               day={day}
               schedules={schedulesOn(day)}
@@ -155,17 +167,6 @@ export default function CalendarScreen() {
             />
           </View>
         ))}
-        {view !== 'agenda' && places.length > 1 && (
-          <Button
-            small
-            kind="soft"
-            icon="location_on"
-            label="이날 경로 보기"
-            loading={route.isLoading}
-            onPress={() => void route.open(places)}
-            style={styles.route}
-          />
-        )}
         {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
         {isLoaded && !error && isEmpty && (
           <View style={styles.suggest}>
@@ -229,7 +230,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   agenda: { gap: space.xs, paddingTop: space.xs },
-  route: { alignSelf: 'flex-start', borderRadius: radius.full },
+  dayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
   pillCta: { borderRadius: radius.full },
   suggest: {
     flexDirection: 'row',

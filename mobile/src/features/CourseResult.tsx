@@ -89,7 +89,7 @@ export function CourseResult({ remaining }: CourseResultProps) {
             지도에서 확인된 코스가 {courses.length}개뿐이라 그것만 보여드려요.
           </Txt>
         )}
-        {lacksMeal && (
+        {lacksMeal && !isLocked && (
           <Txt variant="bodySm" color={colors.inkSoft}>
             먹고 싶다고 한 음식을 파는 곳은 확인하지 못했어요. ‘다른 곳 보기’의 식당 목록에서 골라 보세요.
           </Txt>
