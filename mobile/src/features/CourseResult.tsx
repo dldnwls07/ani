@@ -13,10 +13,11 @@ import { useDateCourse } from '@/hooks/useDateCourse'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { getPlaceCategoryLabel } from '@/hooks/wishCategories'
 import { ChipRow } from '../ui/ChipRow'
+import { Icon } from '../ui/Icon'
 import { openLink } from '../ui/openLink'
 import { Badge, Button, Chip, IconButton, Notice, Txt } from '../ui/primitives'
 import { Screen, ScreenFooter } from '../ui/Screen'
-import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
+import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { RouteLinks } from './RouteLinks'
 import { StopSheet } from './StopSheet'
@@ -198,10 +199,12 @@ function TimelineItem({ item, isLast, onChange, disabled }: TimelineItemProps) {
           {mapUrl ? (
             <Touchable
               accessibilityRole="link"
-              hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.labelSm.lineHeight)}
+              hitSlop={hitSlopFor(MIN_TOUCH_TARGET, 32)}
               onPress={() => void openLink(mapUrl)}
+              style={styles.mapLink}
             >
-              <Txt variant="labelSm" color={colors.inkSoft} style={styles.link}>
+              <Icon name="open_in_new" size={14} color={colors.inkSoft} />
+              <Txt variant="labelSmStrong" color={colors.inkSoft}>
                 {item.source === 'naver' ? '네이버 지도' : '카카오맵'}
               </Txt>
             </Touchable>
@@ -254,5 +257,13 @@ const styles = StyleSheet.create({
   },
   category: { flexShrink: 1, paddingHorizontal: space.sm, paddingVertical: 2 },
   itemText: { gap: space.xs },
-  link: { textDecorationLine: 'underline' },
+  mapLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+  },
 })

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { removeStoredSession, supabaseBrowser } from '../client'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { withTimeout } from '@/infrastructure/http/withTimeout'
-import { User } from '@/domain/user/entities/User'
+import { MapProvider, User } from '@/domain/user/entities/User'
 import {
   AuthSession,
   AuthStateChangeEvent,
@@ -100,13 +100,20 @@ export class SupabaseAuthRepository implements IAuthRepository {
     })
   }
 
-  async signUp(email: string, password: string, nickname: string): Promise<Result<User>> {
+  async signUp(
+    email: string,
+    password: string,
+    nickname: string,
+    preferredMap?: MapProvider
+  ): Promise<Result<User>> {
     return guard(SIGN_UP_FAILED, async () => {
       this.unsavedFullName = undefined
       const { data, error } = await this.client.auth.signUp({
         email,
         password,
-        options: { data: { nickname } },
+        options: {
+          data: { nickname, ...(preferredMap && { preferred_map: preferredMap }) },
+        },
       })
       if (error || !data.user) {
         return { data: null, error: toAuthMessage(error, SIGN_UP_FAILED) }
@@ -116,6 +123,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
           id: data.user.id,
           email: data.user.email ?? email,
           nickname,
+          ...(preferredMap && { preferredMap }),
           statusMessage: '온라인',
           statusUpdatedAt: data.user.updated_at ?? data.user.created_at,
           createdAt: data.user.created_at,

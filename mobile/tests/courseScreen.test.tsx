@@ -265,3 +265,54 @@ it('drops a swap and a save that finish after the course was left', async () => 
   planner().markSaved(course)
   expect(planner().isSaved).toBe(false)
 })
+
+it('accepts custom other answers in multi- and single-select questions and forwards preferredMap', async () => {
+  useAuthStore.setState({ user: { id: 'me', preferredMap: 'KAKAO' } as never })
+  await open({ preferences: EMPTY_PREFERENCES })
+  expect(screen.getByRole('progressbar')).toBeOnTheScreen()
+  await press('다음')
+  await press('건너뛰기')
+
+  await press('기타 (직접 쓰기)')
+  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '빈티지한')
+  await press('다음')
+
+  await press('기타 (직접 쓰기)')
+  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '브런치')
+  await press('다음')
+
+  await press('기타 (직접 쓰기)')
+  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '3만 원 안쪽')
+  await press('다음')
+
+  await press('기타 (직접 쓰기)')
+  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '자전거')
+  await press('다음')
+
+  expect(screen.getByRole('button', { name: '분위기 빈티지한, 바꾸기' })).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: '음식 브런치, 바꾸기' })).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: '예산 3만 원 안쪽, 바꾸기' })).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: '이동 자전거, 바꾸기' })).toBeOnTheScreen()
+
+  await press('코스 추천받기 · 오늘 2번 남음')
+  expect(recommend).toHaveBeenCalledWith(
+    'couple',
+    TOMORROW,
+    expect.objectContaining({
+      moodOther: '빈티지한',
+      foodOther: '브런치',
+      budget: null,
+      budgetOther: '3만 원 안쪽',
+      transport: null,
+      transportOther: '자전거',
+    }),
+    'KAKAO'
+  )
+
+  await fireEvent.press(screen.getAllByRole('button', { name: '다른 곳 보기' })[0])
+  expect(nearby).toHaveBeenCalledWith('성수동', 'CAFE', [], 'KAKAO')
+  swap.mockResolvedValue({ data: { item: null, message: '없음', swapsLeft: 2 }, error: null })
+  await press('더 조용한 곳')
+  await press('이 장소만 바꾸기')
+  expect(swap).toHaveBeenCalledWith(expect.objectContaining({ preferredMap: 'KAKAO' }))
+})

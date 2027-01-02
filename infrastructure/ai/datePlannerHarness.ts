@@ -81,7 +81,7 @@ export async function runDatePlannerHarness(
   const minItems = freeMinutes < SHORT_DAY_MINUTES ? 1 : 2
   const isMissingMeal = (course: DateCourse) => lacksMeal(course, input.answers.foods)
 
-  const lookUp = createPlaceLookup(deadlineMs)
+  const lookUp = createPlaceLookup(deadlineMs, input.preferredSource)
   const courses: DateCourse[] = []
   let feedback = ''
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {

@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser'
 import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
 import { OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
 import { EntryScreen } from '../features/EntryScreen'
+import { MapPreferenceField } from '../features/MapPreferenceField'
 import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
 import { oauthRedirectUrl } from '../oauthRedirectUrl'
 import { Button, Field, Notice, Txt } from '../ui/primitives'
@@ -33,13 +34,16 @@ export default function LoginScreen() {
     <EntryScreen title="우리사이">
       <View style={styles.form}>
         {isSignup && (
-          <Field
-            label="닉네임"
-            placeholder="상대방에게 보일 이름"
-            maxLength={MAX_NICKNAME_LENGTH}
-            value={form.nickname}
-            onChangeText={form.setNickname}
-          />
+          <>
+            <Field
+              label="닉네임"
+              placeholder="상대방에게 보일 이름"
+              maxLength={MAX_NICKNAME_LENGTH}
+              value={form.nickname}
+              onChangeText={form.setNickname}
+            />
+            <MapPreferenceField value={form.preferredMap} onChange={form.setPreferredMap} />
+          </>
         )}
         <Field
           label="이메일"

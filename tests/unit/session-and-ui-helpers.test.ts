@@ -48,6 +48,7 @@ describe('SessionBootstrapUseCase', () => {
     ensureProfile: vi.fn(),
     updateNickname: vi.fn().mockResolvedValue({ data: undefined, error: null }),
     updateStatus: vi.fn().mockResolvedValue({ data: undefined, error: null }),
+    updatePreferredMap: vi.fn().mockResolvedValue({ data: undefined, error: null }),
   })
 
   const baseCoupleRepo = (): ICoupleRepository => ({

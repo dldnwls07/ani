@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { canConnectCalendar } from '@/hooks/useDeviceCalendar'
-import { useSignOut } from '@/hooks/useSessionActions'
+import { usePreferredMap, useSignOut } from '@/hooks/useSessionActions'
 import { Button, Notice } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { space } from '../ui/theme'
 import { DeviceCalendarSettings } from './DeviceCalendarSettings'
+import { MapPreferenceField } from './MapPreferenceField'
 
 export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const [showsCalendar, setShowsCalendar] = useState(false)
@@ -26,10 +27,15 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
 
 function Menu({ onOpenCalendar }: { onOpenCalendar: () => void }) {
   const paddingBottom = useSheetBottomPadding()
+  const { preferredMap, error: mapError, updatePreferredMap } = usePreferredMap()
   const { signingOut, error, signOut } = useSignOut()
   return (
     <View style={[styles.menu, { paddingBottom }]}>
-      <Notice message={error} />
+      <Notice message={error ?? mapError} />
+      <MapPreferenceField
+        value={preferredMap}
+        onChange={(map) => void updatePreferredMap(map)}
+      />
       {canConnectCalendar() && (
         <Button kind="outline" label="아이폰 달력 연결" onPress={onOpenCalendar} />
       )}

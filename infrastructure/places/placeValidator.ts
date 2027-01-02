@@ -21,16 +21,18 @@ interface PlaceMatches extends Omit<PlaceCheck, 'matched'> {
 export async function verifySinglePlace(
   placeName: string,
   area?: string,
-  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+  preferredSource?: 'naver' | 'kakao'
 ): Promise<PlaceCheck> {
-  const { matches, ...check } = await findPlacesNamed(placeName, area, timeoutMs)
+  const { matches, ...check } = await findPlacesNamed(placeName, area, timeoutMs, preferredSource)
   return { ...check, matched: matches[0] ?? null }
 }
 
 export async function findPlacesNamed(
   placeName: string,
   area?: string,
-  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+  preferredSource?: 'naver' | 'kakao'
 ): Promise<PlaceMatches> {
   const answers = await Promise.all([
     searchNaver(placeName, area, timeoutMs),
@@ -45,9 +47,11 @@ export async function findPlacesNamed(
   const matches = outcomes
     .flatMap(({ results }) => results)
     .filter((r) => isNameMatch(placeName, r.name, `${r.address} ${r.roadAddress ?? ''}`, area))
-  // The same name exists in other towns, so the area counts before the exact spelling.
+  // The requested area counts first; inside it, the preferred map wins over exact spelling.
   const rank = (r: PlaceResult) =>
-    (area && isInArea(r, area) ? 2 : 0) + (normalizePlaceName(r.name) === exactName ? 1 : 0)
+    (area && isInArea(r, area) ? 4 : 0) +
+    (preferredSource && r.source === preferredSource ? 2 : 0) +
+    (normalizePlaceName(r.name) === exactName ? 1 : 0)
   return {
     matches: matches.sort((a, b) => rank(b) - rank(a)),
     quotaExceeded,

@@ -244,9 +244,25 @@ describe('access rules', () => {
       ['is_all_day', `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, is_all_day) VALUES ($C, $A, 'x', NOW(), NOW(), NULL)`],
       ['is_recurring', `INSERT INTO anniversaries(couple_id, title, anniversary_date, is_recurring) VALUES ($C, 'x', NOW(), NULL)`],
       ['agreed_by', `INSERT INTO wishlists(couple_id, creator_id, title, agreed_by) VALUES ($C, $A, 'x', NULL)`],
+      ['profiles_preferred_map_check', `UPDATE profiles SET preferred_map = 'GOOGLE' WHERE id = $A`],
     ])('stores nothing the apps cannot read: %s', async (rule, sql) => {
       const statement = sql.replace('$C', `'${coupleId}'`).replace('$A', `'${USER_A}'`)
       expect(await as(USER_A, statement)).toMatchObject(refusedWith(rule))
+    })
+
+    it('lets users update their own preferred map only', async () => {
+      expect(await as(USER_A, `UPDATE profiles SET preferred_map = 'KAKAO' WHERE id = '${USER_A}'`)).toMatchObject({
+        ok: true,
+        affected: 1,
+      })
+      expect(await as(USER_B, `UPDATE profiles SET preferred_map = 'NAVER' WHERE id = '${USER_A}'`)).toMatchObject({
+        ok: true,
+        affected: 0,
+      })
+      expect(await as(USER_A, `UPDATE profiles SET preferred_map = NULL WHERE id = '${USER_A}'`)).toMatchObject({
+        ok: true,
+        affected: 1,
+      })
     })
   })
 })

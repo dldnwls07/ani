@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { isMapProvider, toPlaceSource } from '@/domain/user/entities/User'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { authenticate, TokenVerifier } from '@/infrastructure/api/authGuard'
 import { RateLimit, RateLimiter } from '@/infrastructure/api/rateLimiter'
@@ -17,6 +18,12 @@ interface HandlerOptions {
 }
 
 export const badRequest = (message: string) => new PlannerError(message, 400)
+
+export function parsePreferredSource(raw: unknown): 'naver' | 'kakao' | undefined {
+  if (raw === undefined || raw === null) return undefined
+  if (!isMapProvider(raw)) throw badRequest('지도 설정이 올바르지 않습니다.')
+  return toPlaceSource(raw)
+}
 
 async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
   const raw: unknown = await req.json().catch(() => {

@@ -24,6 +24,7 @@ export interface SwapInput {
   others: CourseStop[]
   wish: SwapWish
   answers: CourseAnswers
+  preferredSource?: 'naver' | 'kakao'
 }
 
 const toPromptStop = ({ time, category, proposedName }: CourseStop): PromptStop => ({
@@ -43,7 +44,7 @@ function getMeanDistance(
 
 /** One model call suggests other places for a stop, and code picks a real one that fits. */
 export async function swapStop(model: PlannerModel, input: SwapInput): Promise<DateCourseItem> {
-  const { area, target, others, wish, answers } = input
+  const { area, target, others, wish, answers, preferredSource } = input
   const deadlineMs = Date.now() + TOTAL_BUDGET_MS
   const reply = await model.ask(
     buildSwapPrompt({
@@ -55,7 +56,7 @@ export async function swapStop(model: PlannerModel, input: SwapInput): Promise<D
     }),
     deadlineMs
   )
-  const lookUp = createPlaceLookup(deadlineMs)
+  const lookUp = createPlaceLookup(deadlineMs, preferredSource)
   const options = parseOptions(reply?.options, MAX_OPTIONS)
   const checks = await Promise.all(options.map(({ place }) => lookUp(place, area)))
   if (checks.length > 0 && checks.every(({ allProvidersFailed }) => allProvidersFailed)) {

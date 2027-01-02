@@ -17,6 +17,7 @@ import { expandSchedules } from '@/domain/schedule/utils/recurrence'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import { UUID, Result } from '@/domain/shared/types'
+import type { MapProvider } from '@/domain/user/entities/User'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 
 export interface SwapRequest {
@@ -25,6 +26,7 @@ export interface SwapRequest {
   readonly itemIndex: number
   readonly wish: SwapWish
   readonly answers: CourseAnswers | null
+  readonly preferredMap?: MapProvider
 }
 
 /** The new place, or why there is none. A use is counted either way. */
@@ -59,7 +61,8 @@ export class DatePlannerUseCase {
   async getAIRecommendation(
     coupleId: UUID,
     targetDate: string,
-    answers?: CourseAnswers
+    answers?: CourseAnswers,
+    preferredMap?: MapProvider
   ): Promise<Result<Recommendation>> {
     const day = parseLocalDateString(targetDate)
     if (!day) {
@@ -90,6 +93,7 @@ export class DatePlannerUseCase {
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),
       answers,
+      ...(preferredMap && { preferredMap }),
     })
     if (error || !data?.data) {
       return { data: null, error: error ?? '데이트 코스 추천에 실패했습니다.' }
@@ -99,7 +103,14 @@ export class DatePlannerUseCase {
   }
 
   /** Asks the AI for another place instead of one stop. The rest of the course stays. */
-  async swapPlace({ id, course, itemIndex, wish, answers }: SwapRequest): Promise<Result<SwapOutcome>> {
+  async swapPlace({
+    id,
+    course,
+    itemIndex,
+    wish,
+    answers,
+    preferredMap,
+  }: SwapRequest): Promise<Result<SwapOutcome>> {
     const { data, error } = await this.apiClient.post<{ data?: SwapOutcome }>(
       '/api/date-planner/swap',
       {
@@ -109,6 +120,7 @@ export class DatePlannerUseCase {
         others: course.items.filter((_, index) => index !== itemIndex),
         ...wish,
         answers: answers ?? undefined,
+        ...(preferredMap && { preferredMap }),
       }
     )
     return error || !data?.data

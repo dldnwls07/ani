@@ -524,4 +524,76 @@ describe('POST /api/date-planner', () => {
       expect((await swap({}, 'bad-token')).status).toBe(401)
     })
   })
+
+  it('prioritizes preferredMap and includes custom other survey answers in the prompt', async () => {
+    vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('generativelanguage')) {
+        prompts.push(JSON.parse(String(init?.body)).contents[0].parts[0].text)
+        return Response.json({
+          candidates: [
+            {
+              content: {
+                role: 'model',
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      courses: [course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲'))],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        })
+      }
+      const query = new URL(url).searchParams.get('query') ?? ''
+      const placeName = query.includes('서울숲') ? '서울숲' : '어니언 성수'
+      if (url.includes('kakao')) {
+        return Response.json({
+          documents: [
+            {
+              place_name: placeName,
+              address_name: SEOUL,
+              road_address_name: SEOUL,
+              place_url: 'https://place.map.kakao.com/1',
+              x: '127.05',
+              y: '37.54',
+            },
+          ],
+        })
+      }
+      return Response.json({
+        items: [
+          {
+            title: placeName,
+            address: SEOUL,
+            roadAddress: SEOUL,
+            mapx: '1270500000',
+            mapy: '375400000',
+          },
+        ],
+      })
+    })
+
+    const res = await request({
+      preferredMap: 'KAKAO',
+      answers: {
+        moodOther: '빈티지한',
+        foodOther: '브런치',
+        budgetOther: '3만 원 안쪽',
+        transportOther: '자전거',
+      },
+    })
+    expect(res.status).toBe(200)
+    const [made] = (await read(res)).courses
+    expect(made.items.every(({ source }) => source === 'kakao')).toBe(true)
+    expect(prompts[0]).toContain('빈티지한')
+    expect(prompts[0]).toContain('브런치')
+    expect(prompts[0]).toContain('3만 원 안쪽')
+    expect(prompts[0]).toContain('자전거')
+
+    expect((await request({ preferredMap: 'GOOGLE' })).status).toBe(400)
+    expect((await request({ answers: { moodOther: '가'.repeat(41) } })).status).toBe(400)
+  })
 })

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DEFAULT_MAP_PROVIDER, MapProvider } from '@/domain/user/entities/User'
 import { ProviderIdToken, SocialProvider } from '@/domain/user/repositories/IAuthRepository'
 import { Result } from '@/domain/shared/types'
 import { authUseCase } from '@/infrastructure/di/usecases'
@@ -37,6 +38,7 @@ export function useAuthForm({ openOAuthPage, idTokenSources }: AuthFormOptions) 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [nickname, setNickname] = useState('')
+  const [preferredMap, setPreferredMap] = useState<MapProvider>(DEFAULT_MAP_PROVIDER)
   /** The button that was pressed, so only that one shows progress. */
   const [pending, setPending] = useState<'email' | SocialProvider | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -73,7 +75,7 @@ export function useAuthForm({ openOAuthPage, idTokenSources }: AuthFormOptions) 
         return signedIn.error !== null ? signedIn : enterApp()
       }
 
-      const signedUp = await authUseCase.signUp(email, password, nickname)
+      const signedUp = await authUseCase.signUp(email, password, nickname, preferredMap)
       if (signedUp.error !== null) return signedUp
       const session = await authUseCase.getSession()
       if (session.error !== null) return session
@@ -118,6 +120,8 @@ export function useAuthForm({ openOAuthPage, idTokenSources }: AuthFormOptions) 
     setPassword,
     nickname,
     setNickname,
+    preferredMap,
+    setPreferredMap,
     loading: pending !== null,
     pending,
     error,

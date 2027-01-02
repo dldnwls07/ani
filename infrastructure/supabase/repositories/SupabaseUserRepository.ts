@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '../client'
 import { change, query } from '../query'
-import { User } from '@/domain/user/entities/User'
+import { isMapProvider, MapProvider, User } from '@/domain/user/entities/User'
 import { IUserRepository } from '@/domain/user/repositories/IUserRepository'
 import { Result, UUID } from '@/domain/shared/types'
 
@@ -12,6 +12,7 @@ interface ProfileRow {
   couple_id: string | null
   status_message: string | null
   status_updated_at: string | null
+  preferred_map?: string | null
   created_at: string
   updated_at?: string | null
 }
@@ -25,6 +26,7 @@ function toEntity(row: ProfileRow, email = ''): User {
     coupleId: row.couple_id ?? undefined,
     statusMessage: row.status_message ?? '온라인',
     statusUpdatedAt: row.status_updated_at ?? row.created_at,
+    ...(isMapProvider(row.preferred_map) && { preferredMap: row.preferred_map }),
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? undefined,
   }
@@ -40,17 +42,28 @@ export class SupabaseUserRepository implements IUserRepository {
     )
   }
 
-  async ensureProfile({ id, email, nickname }: {
+  async ensureProfile({
+    id,
+    email,
+    nickname,
+    preferredMap,
+  }: {
     id: UUID
     email: string
     nickname: string
+    preferredMap?: MapProvider
   }): Promise<Result<User>> {
     const existing = await this.findById(id)
     if (existing.error !== null) return existing
     if (existing.data) return { data: { ...existing.data, email }, error: null }
 
     const created = await query(
-      () => this.client.from('profiles').insert({ id, nickname }).select().single(),
+      () =>
+        this.client
+          .from('profiles')
+          .insert({ id, nickname, ...(preferredMap && { preferred_map: preferredMap }) })
+          .select()
+          .single(),
       (row: ProfileRow) => toEntity(row, email)
     )
     if (created.error === null) return created
@@ -70,6 +83,10 @@ export class SupabaseUserRepository implements IUserRepository {
       { status_message: message, status_updated_at: new Date().toISOString() },
       '상태를 변경할 수 없습니다.'
     )
+  }
+
+  async updatePreferredMap(id: UUID, preferredMap: MapProvider): Promise<Result<void>> {
+    return this.update(id, { preferred_map: preferredMap }, '지도 설정을 변경할 수 없습니다.')
   }
 
   private update(id: UUID, fields: Partial<ProfileRow>, denied: string): Promise<Result<void>> {

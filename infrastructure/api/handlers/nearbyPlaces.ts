@@ -1,7 +1,12 @@
 import { COURSE_FOODS, isOneOf, parseChoices, parseText } from '@/domain/course/entities/CourseAnswers'
 import { PLACE_KINDS } from '@/domain/course/entities/DateCourse'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
-import { badRequest, createHandler, GuardDeps } from '@/infrastructure/api/createHandler'
+import {
+  badRequest,
+  createHandler,
+  GuardDeps,
+  parsePreferredSource,
+} from '@/infrastructure/api/createHandler'
 import { findNearbyPlaces } from '@/infrastructure/places/nearbyPlaces'
 
 const MAX_AREA_LENGTH = 60
@@ -17,7 +22,8 @@ export const createNearbyPlacesHandler = (deps: GuardDeps) =>
       if (!area || !foods || !isOneOf(PLACE_KINDS, body.kind)) {
         throw badRequest('지역이나 종류가 올바르지 않습니다.')
       }
-      const places = await findNearbyPlaces(area, body.kind, foods)
+      const preferredSource = parsePreferredSource(body.preferredMap)
+      const places = await findNearbyPlaces(area, body.kind, foods, preferredSource)
       if (!places) throw new PlannerError('장소를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
       return places
     },

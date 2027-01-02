@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import type { MapProvider } from '@/domain/user/entities/User'
 import {
   authUseCase,
   deviceCalendarUseCase,
@@ -153,4 +154,36 @@ export function useMyStatus() {
   )
 
   return { status, pendingStatus, error, updateStatus }
+}
+
+const MAP_FAILED = '지도 설정 변경에 실패했습니다'
+
+export function usePreferredMap() {
+  const userId = useAuthStore((s) => s.user?.id)
+  const preferredMap = useAuthStore((s) => s.user?.preferredMap ?? null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const updatePreferredMap = useCallback(
+    async (map: MapProvider) => {
+      if (!userId || saving || map === preferredMap) return
+      setSaving(true)
+      setError(null)
+      const { error: updateError } = await attempt(
+        () => sessionBootstrapUseCase.updatePreferredMap(userId, map),
+        '잠시 후 다시 시도해 주세요.'
+      )
+      setSaving(false)
+      if (updateError !== null) {
+        setError(`${MAP_FAILED}: ${updateError}`)
+        return
+      }
+      const { user, setUser } = useAuthStore.getState()
+      if (user?.id !== userId) return
+      setUser({ ...user, preferredMap: map })
+    },
+    [userId, saving, preferredMap]
+  )
+
+  return { preferredMap, saving, error, updatePreferredMap }
 }

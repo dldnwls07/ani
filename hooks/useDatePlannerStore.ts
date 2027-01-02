@@ -4,6 +4,7 @@ import type { DateCourseItem, Recommendation, SwapWish } from '@/domain/course/e
 import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
 import { attempt } from './attempt'
+import { useAuthStore } from './useAuthStore'
 
 interface DatePlannerState {
   isGenerating: boolean
@@ -105,8 +106,17 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     set({ isSwapping: true, swapError: null })
 
     const course = result.courses[courseIndex]
+    const preferredMap = useAuthStore.getState().user?.preferredMap
     const { data, error } = await attempt(
-      () => datePlannerUseCase.swapPlace({ id: result.id, course, itemIndex, wish, answers }),
+      () =>
+        datePlannerUseCase.swapPlace({
+          id: result.id,
+          course,
+          itemIndex,
+          wish,
+          answers,
+          ...(preferredMap && { preferredMap }),
+        }),
       SWAP_FAILED
     )
     if (current !== run) return false
@@ -133,8 +143,12 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     const current = ++run
     set({ ...EMPTY, isGenerating: true, targetDate: date, answers: answers ?? null })
 
+    const preferredMap = useAuthStore.getState().user?.preferredMap
     const { data, error } = await attempt(
-      () => datePlannerUseCase.getAIRecommendation(coupleId, date, answers),
+      () =>
+        preferredMap
+          ? datePlannerUseCase.getAIRecommendation(coupleId, date, answers, preferredMap)
+          : datePlannerUseCase.getAIRecommendation(coupleId, date, answers),
       FAILED
     )
     if (current !== run) return
