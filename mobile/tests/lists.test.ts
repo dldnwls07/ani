@@ -153,11 +153,11 @@ describe('useAnniversaries', () => {
     const remove = jest.mocked(anniversaryUseCase.deleteAnniversary)
     remove.mockRejectedValueOnce(OFFLINE).mockResolvedValueOnce({ data: undefined, error: null })
     await act(async () => result.current.remove('a'))
-    expect(result.current.error).toContain('삭제하지 못했습니다')
+    expect(result.current.removeError).toContain('삭제하지 못했습니다')
 
     jest.mocked(anniversaryUseCase.getAnniversaries).mockResolvedValue({ data: [], error: null })
     await act(async () => result.current.remove('a'))
-    expect(result.current.error).toBeNull()
+    expect(result.current.removeError).toBeNull()
     expect(result.current.titlesOn(new Date(2027, 0, 5))).toEqual([])
   })
 })

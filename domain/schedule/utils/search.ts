@@ -1,9 +1,15 @@
 // ============================================================
 // What a search for schedules answers (Domain layer)
 // ============================================================
-import { addYears, max, startOfDay } from 'date-fns'
+import { addYears, max, min, startOfDay } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { expandSchedules } from './recurrence'
+
+/**
+ * Years to look ahead for the next day of a series. Nearly all have one within the first; a yearly
+ * one with a cancelled day, a long interval or February 29 may not.
+ */
+const HORIZONS = [1, 200]
 
 export interface ScheduleSearchResult {
   /** From today on, the next one first. */
@@ -26,11 +32,15 @@ export function toSearchResult(
 
   const getNearest = (series: Schedule): Schedule | undefined => {
     const stored = [series, ...exceptions.filter((item) => item.recurringScheduleId === series.id)]
-    const first = new Date(series.startDatetime)
+    const first = min(stored.map(({ startDatetime }) => new Date(startDatetime)))
     // A changed day may no longer say what was searched for.
     const findBetween = (start: Date, end: Date) =>
       expandSchedules(stored, { start, end }).filter(({ id }) => matched.has(id))
-    return findBetween(today, addYears(max([today, first]), 1))[0] ?? findBetween(first, today).at(-1)
+    for (const years of HORIZONS) {
+      const [next] = findBetween(today, addYears(max([today, first]), years))
+      if (next) return next
+    }
+    return findBetween(first, today).at(-1)
   }
 
   const found = matches

@@ -143,7 +143,8 @@ export default function CalendarScreen() {
       >
         <Notice message={error} onRetry={retry} />
         <Notice message={route.error} onDismiss={route.close} />
-        <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
+        <Notice message={anniversaries.loadError} onRetry={anniversaries.reload} />
+        <Notice message={anniversaries.removeError} onDismiss={anniversaries.clearRemoveError} />
         {view === 'day' && routeButton}
         {isTimetable && !isLoaded && schedules.length === 0 && (
           <LoadingRow label="일정을 불러오고 있어요" />
@@ -235,6 +236,8 @@ export default function CalendarScreen() {
         onClose={() => setIsSearchOpen(false)}
         onSelect={(schedule) => {
           calendar.setSelectedDate(new Date(schedule.startDatetime))
+          // The list has no single day to point at.
+          if (view === 'agenda') calendar.setView('month')
           setIsSearchOpen(false)
         }}
       />

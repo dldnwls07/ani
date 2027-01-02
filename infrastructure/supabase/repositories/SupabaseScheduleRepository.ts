@@ -150,7 +150,9 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
           .eq('couple_id', coupleId)
           .eq('is_cancelled', false)
           // Not ilike: PostgREST reads a * in its value as a wildcard, and it cannot be escaped.
-          .or(SEARCHED_COLUMNS.map((column) => `${column}.imatch.${pattern}`).join()),
+          .or(SEARCHED_COLUMNS.map((column) => `${column}.imatch.${pattern}`).join())
+          // The server caps an answer at 1000 rows. What is dropped then is the oldest.
+          .order('start_datetime', { ascending: false }),
       (rows: ScheduleRow[]) => rows.map(toEntity)
     )
   }
@@ -162,7 +164,8 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
           .from('schedules')
           .select('*')
           .eq('couple_id', coupleId)
-          .not('recurring_schedule_id', 'is', null),
+          .not('recurring_schedule_id', 'is', null)
+          .order('start_datetime', { ascending: false }),
       (rows: ScheduleRow[]) => rows.map(toEntity)
     )
   }

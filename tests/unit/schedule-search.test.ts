@@ -62,6 +62,29 @@ describe('searching schedules', () => {
     expect(await search('yoga')).toEqual({ upcoming: ['2027-01-27 yoga'], past: [] })
   })
 
+  it('finds the next day when it is more than a year away', async () => {
+    const { useCase, search, on } = await setup([
+      at('2024-02-29', 'leap day', { recurrenceRule: 'FREQ=YEARLY' }),
+      at('2026-02-01', 'party', { recurrenceRule: 'FREQ=YEARLY' }),
+    ])
+    expect(await search('leap')).toEqual({ upcoming: ['2028-02-29 leap day'], past: [] })
+    await useCase.cancelOccurrence(await on('2027-02-01'), 'a')
+    expect(await search('party')).toEqual({ upcoming: ['2028-02-01 party'], past: [] })
+  })
+
+  it('finds a day that was moved to before its series', async () => {
+    const { useCase, search, on } = await setup([
+      at('2026-12-01', 'exam', { recurrenceRule: 'FREQ=DAILY;UNTIL=20261202' }),
+    ])
+    await useCase.updateOccurrence(await on('2026-12-01'), 'a', {
+      startDatetime: '2026-11-20T03:00:00.000Z',
+      endDatetime: '2026-11-20T04:00:00.000Z',
+      isAllDay: false,
+    })
+    await useCase.cancelOccurrence(await on('2026-12-02'), 'a')
+    expect(await search('exam')).toEqual({ upcoming: [], past: ['2026-11-20 exam'] })
+  })
+
   it('shows the last day of a series that is over, and the first of one that is far away', async () => {
     const { search } = await setup([
       at('2026-12-01', 'course', { recurrenceRule: 'FREQ=WEEKLY;UNTIL=20261220' }),
