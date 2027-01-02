@@ -168,6 +168,13 @@
 - [ ] 소유자 승인 필요: 운영 DB에 `20270102180000_occurrence_parent.sql`, `20270102210000_value_constraints.sql` 적용(형식이 잘못된 초대 코드가 있으면 두 번째가 실패하므로 먼저 조회)
 - [ ] 소유자 승인 필요: `zapier-webhook` Edge Function 배포(POST만 허용, 잘못된 요청은 400, `start_date` 추가)
 
+### Phase 21: Cloud Run 배포 (2027-01-02)
+- [x] 루트 `Dockerfile`과 `.dockerignore` 추가(`node:22-slim`, 운영 의존성만 설치), 로컬 컨테이너에서 API 응답 확인
+- [x] `couplecalender` 프로젝트(결제 계정 `내 결제 계정` 연결)에 Cloud Run `couple-calendar-api`를 서울 리전으로 배포(최소 0, 최대 2 인스턴스)
+- [x] 비밀값 6개를 Secret Manager로 옮기고 `mobile/.env.local`의 `EXPO_PUBLIC_API_BASE_URL`을 배포 주소로 변경
+- [ ] 소유자 확인: 운영 Gemini 키가 결제 계정에 묶였으므로 결제 예산 알림 설정
+- [ ] 요청 제한을 인스턴스 간에 공유하려면 저장소(DB 또는 Redis) 기반 제한으로 바꿈(현재는 인스턴스별 메모리)
+
 ### 아키텍처·문서 정비 (완료 ✅)
 - [x] Realtime/Auth 경계 정리(`IRealtimeClient`, `AuthUseCase` 라이프사이클), ESLint 직접 Supabase 참조 차단, 코드 주석 영문 통일 및 `AGENTS.md`·`PLAN.md` 최신화 (2027-01-01)
 

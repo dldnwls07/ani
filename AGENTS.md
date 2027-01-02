@@ -119,6 +119,6 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
   - `.githooks/pre-push`(`git config core.hooksPath .githooks`): `npm run check` 실행 및 `.github/workflows/` 부재 확인
   - `eslint.config.mjs`: `eslint-config-next/core-web-vitals`, `eslint-config-next/typescript`, 계층 import 제한(`no-restricted-imports`), `@typescript-eslint/no-explicit-any`, `max-lines` 600
   - `vitest` 기반 자동 테스트(`tests/`, 모바일 전용 구조 검사 포함), 모바일 Jest 테스트(`mobile/tests/`)
-- **8 (전체 CI)**: 로컬에서 `npm run check` (`check:no-ci`, `typecheck`, `lint`, `test`, `build`). 배포 설정 파일은 저장소에 없고 GitHub 배포 기록도 0건이므로, 배포가 설정되기 전에는 배포 단계를 건너뜁니다.
+- **8 (전체 CI)**: 로컬에서 `npm run check` (`check:no-ci`, `typecheck`, `lint`, `test`, `build`). API 서버는 Cloud Run(`couplecalender`, 서울)에 배포합니다. 배포 절차와 필요한 권한은 `README.md`의 "Cloud Run 배포"를 따릅니다. 루트 `Dockerfile`을 바꾸면 이미지가 달라지므로 로컬에서 `docker build`로 확인한 뒤 배포합니다. 운영 배포는 소유자 확인 뒤에만 합니다.
 - **11 (스킬)**: 화면이 있으므로 UI 작업에는 hallmark(새 화면), Impeccable, unslop이 해당합니다. 인증·RLS·API 라우트 작업에는 cloudflare/security-audit-skill. `.agents/skills/`(gstack, superpowers)는 Antigravity용입니다.
 - **12**: `.github/workflows/`는 없습니다. 만들지 않습니다(`check:no-ci` 및 `pre-push` 훅으로 차단).
