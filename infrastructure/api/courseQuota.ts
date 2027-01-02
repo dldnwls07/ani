@@ -1,4 +1,5 @@
 import type { RecommendationId } from '@/domain/course/entities/DateCourse'
+import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { createServerClient } from '@/infrastructure/supabase/serverClient'
 
 /** Counts in the database as the signed-in user. `left` is -1 when none was left to take. */
@@ -15,7 +16,7 @@ async function callAsUser(token: string, name: string, args?: object): Promise<u
   return data
 }
 
-const databaseQuota: CourseQuota = {
+export const databaseCourseQuota: CourseQuota = {
   async takeRecommendation(token) {
     const data = (await callAsUser(token, 'consume_course_quota')) as {
       day?: unknown
@@ -34,10 +35,8 @@ const databaseQuota: CourseQuota = {
   },
 }
 
-let activeQuota = databaseQuota
-
-export function setCourseQuotaForTesting(quota: CourseQuota | null): void {
-  activeQuota = quota ?? databaseQuota
+/** The model is only called when the use could be counted. */
+export function throwQuotaUnavailable(error: unknown): never {
+  console.error('[CourseQuota] Check failed:', error)
+  throw new PlannerError('남은 횟수를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.', 503)
 }
-
-export const getCourseQuota = (): CourseQuota => activeQuota

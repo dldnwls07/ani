@@ -22,6 +22,11 @@ export function parseLocalDateString(value: string): Date | null {
   return date
 }
 
+/** Whether `value`, from outside the app, is a real day written as YYYY-MM-DD. */
+export function isLocalDateString(value: unknown): value is string {
+  return typeof value === 'string' && parseLocalDateString(value) !== null
+}
+
 export function parseTimeParts(time: string): { hours: number; minutes: number } | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim())
   if (!match) return null

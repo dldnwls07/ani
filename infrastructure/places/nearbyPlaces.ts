@@ -4,12 +4,12 @@ import { getDistanceKm, Place, PlaceKind } from '@/domain/course/entities/DateCo
 import { keepOneArea } from '@/infrastructure/places/courseArea'
 import {
   deduplicatePlaceResults,
-  findPlacesNamed,
   PlaceResult,
   searchKakao,
   searchNaver,
   toPlace,
-} from '@/infrastructure/places/placeValidator'
+} from '@/infrastructure/places/placeSearch'
+import { findPlacesNamed } from '@/infrastructure/places/placeValidator'
 
 const MAX_PLACES = 15
 const MAX_FOOD_SEARCHES = 3
@@ -34,14 +34,15 @@ export async function findNearbyPlaces(
   kind: PlaceKind,
   foods: CourseFood[]
 ): Promise<Place[] | null> {
-  const outcomes = await Promise.all(
+  const answers = await Promise.all(
     getKeywords(kind, foods).flatMap((keyword) => [
       searchNaver(keyword, area),
       searchKakao(keyword, area),
     ])
   )
-  if (outcomes.every(({ failed, results }) => failed || results.length === 0)) {
-    return outcomes.some(({ failed }) => failed) ? null : []
+  const outcomes = answers.filter((outcome) => outcome !== null)
+  if (outcomes.every(({ results }) => results.length === 0)) {
+    return outcomes.length === 0 || outcomes.some(({ failed }) => failed) ? null : []
   }
   const found = outcomes.reduce<PlaceResult[]>(
     (all, { results }) => deduplicatePlaceResults(all, results),

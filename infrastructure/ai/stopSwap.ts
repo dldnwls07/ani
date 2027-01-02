@@ -3,7 +3,7 @@ import { DateCourseItem, getDistanceKm, SwapWish } from '@/domain/course/entitie
 import { toMinutes } from '@/domain/course/utils/freeTime'
 import { buildSwapPrompt, PromptStop } from '@/infrastructure/ai/coursePrompt'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
-import { askModel, parseOptions } from '@/infrastructure/ai/plannerModel'
+import { parseOptions, PlannerModel } from '@/infrastructure/ai/plannerModel'
 import { createPlaceLookup, toCourseItem } from '@/infrastructure/ai/stopVerifier'
 import { isInArea, keepOneArea } from '@/infrastructure/places/courseArea'
 
@@ -42,10 +42,10 @@ function getMeanDistance(
 }
 
 /** One model call suggests other places for a stop, and code picks a real one that fits. */
-export async function swapStop(input: SwapInput): Promise<DateCourseItem> {
+export async function swapStop(model: PlannerModel, input: SwapInput): Promise<DateCourseItem> {
   const { area, target, others, wish, answers } = input
   const deadlineMs = Date.now() + TOTAL_BUDGET_MS
-  const reply = await askModel(
+  const reply = await model.ask(
     buildSwapPrompt({
       area,
       target: toPromptStop(target),

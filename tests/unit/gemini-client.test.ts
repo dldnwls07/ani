@@ -2,24 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_GEMINI_MODEL,
   FALLBACK_GEMINI_MODEL,
-  generateGeminiText,
-  getGeminiModelName,
-  resetGeminiFallbackForTesting,
-  stripEmoji,
+  createGeminiClient,
+  GeminiClient,
 } from '@/infrastructure/ai/geminiClient'
+import { createPlannerModel, text } from '@/infrastructure/ai/plannerModel'
 
 const ok = () => Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'hi' }] } }] })
 const fail = (code: number) => Response.json({ error: { code, message: 'upstream' } }, { status: code })
-const generate = () => generateGeminiText({ contents: 'hello', timeoutMs: 15_000 })
 
-describe('generateGeminiText model fallback', () => {
+describe('Gemini model fallback', () => {
   let calls: string[]
+  let client: GeminiClient
+  const generate = () => client.generateJson({ contents: 'hello', timeoutMs: 15_000 })
 
   /** Routes each request by model and records the order in which models were called. */
   function stubModels(primary: (init?: RequestInit) => Response | Promise<Response>, fallback = ok) {
     vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
       const isFallback = String(url).includes(FALLBACK_GEMINI_MODEL)
       calls.push(isFallback ? 'fallback' : 'primary')
+      if (!isFallback) expect(String(url)).toContain(DEFAULT_GEMINI_MODEL)
       return isFallback ? fallback() : primary(init)
     })
   }
@@ -31,11 +32,10 @@ describe('generateGeminiText model fallback', () => {
     vi.stubEnv('GEMINI_MODEL', '')
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    resetGeminiFallbackForTesting()
+    client = createGeminiClient()
   })
 
   afterEach(() => {
-    resetGeminiFallbackForTesting()
     vi.useRealTimers()
   })
 
@@ -45,15 +45,13 @@ describe('generateGeminiText model fallback', () => {
     expect(calls).toEqual(['primary'])
   })
 
-  it.each([429, 503])('falls back on %i, skips the primary during cooldown, then retries it', async (status) => {
+  it.each([429, 500, 503])('falls back on %i, skips the primary during cooldown, then retries it', async (status) => {
     stubModels(() => fail(status))
     await expect(generate()).resolves.toBe('hi')
     await expect(generate()).resolves.toBe('hi')
     expect(calls).toEqual(['primary', 'fallback', 'fallback'])
-    expect(getGeminiModelName()).toBe(FALLBACK_GEMINI_MODEL)
 
     vi.advanceTimersByTime(5 * 60_000)
-    expect(getGeminiModelName()).toBe(DEFAULT_GEMINI_MODEL)
     await generate()
     expect(calls.slice(3)).toEqual(['primary', 'fallback'])
   })
@@ -71,6 +69,15 @@ describe('generateGeminiText model fallback', () => {
     expect(calls).toEqual(['primary', 'fallback'])
   })
 
+  it('does not start a fallback with no time left', async () => {
+    stubModels(() => {
+      vi.setSystemTime(Date.now() + 15_000)
+      return fail(503)
+    })
+    await expect(generate()).rejects.toMatchObject({ statusCode: 503 })
+    expect(calls).toEqual(['primary'])
+  })
+
   it('does not hide request errors behind the fallback', async () => {
     stubModels(() => fail(400))
     await expect(generate()).rejects.toMatchObject({ statusCode: 502 })
@@ -84,21 +91,34 @@ describe('generateGeminiText model fallback', () => {
   })
 })
 
-describe('stripEmoji', () => {
-  it('removes emoji from replies and keeps the text, numbers and JSON intact', () => {
-    expect(stripEmoji('반가워요! 💕 오늘은 2곳이에요 ❤️‍🔥✨')).toBe('반가워요! 오늘은 2곳이에요')
-    expect(stripEmoji('1️⃣ 성수동 👍🏽\n🇰🇷 서울 ©2027')).toBe('1 성수동\n 서울 ©2027')
-    expect(JSON.parse(stripEmoji('{"title":"💕 성수 코스","n":3}'))).toEqual({ title: ' 성수 코스', n: 3 })
+describe('createPlannerModel', () => {
+  const reply = (raw: string) => {
+    const generateJson = vi.fn<GeminiClient['generateJson']>().mockResolvedValue(raw)
+    const model = createPlannerModel({ assertConfigured: () => {}, generateJson })
+    return { generateJson, ask: () => model.ask('hi', Date.now() + 10_000) }
+  }
+
+  it.each([
+    ['plain JSON', '{"a":1}'],
+    ['a code fence', '```json\n{"a":1}\n```'],
+    ['JSON inside a sentence', '여기 있어요: {"a":1} 즐겁게 보내세요'],
+  ])('reads %s', async (_name, raw) => {
+    await expect(reply(raw).ask()).resolves.toEqual({ a: 1 })
   })
 
-  it('applies to every model reply and tells the model not to use emoji', async () => {
-    let body = ''
-    vi.stubEnv('GEMINI_API_KEY', 'test-key')
-    vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
-      body = String(init?.body)
-      return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: '안녕하세요 😊' }] } }] })
-    })
-    await expect(generateGeminiText({ contents: 'hi', timeoutMs: 15_000 })).resolves.toBe('안녕하세요')
-    expect(body).toContain('이모지')
+  it.each(['코스를 만들 수 없어요', '[1]', '{"a":', ''])('takes %j for no answer', async (raw) => {
+    await expect(reply(raw).ask()).resolves.toBeNull()
+  })
+
+  it('tells the model not to use emoji', async () => {
+    const { ask, generateJson } = reply('{}')
+    await ask()
+    expect(generateJson.mock.calls[0][0].systemInstruction).toContain('이모지')
+  })
+
+  it('removes the emoji it writes anyway and keeps text and numbers intact', () => {
+    expect(text('반가워요! 💕 오늘은 2곳이에요 ❤️‍🔥✨')).toBe('반가워요! 오늘은 2곳이에요')
+    expect(text('1️⃣ 성수동 👍🏽\n🇰🇷 서울 ©2027')).toBe('1 성수동\n 서울 ©2027')
+    expect(text(3)).toBe('')
   })
 })

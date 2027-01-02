@@ -1,7 +1,7 @@
 import { COURSES_PER_RECOMMENDATION, DateCourse, lacksMeal } from '@/domain/course/entities/DateCourse'
 import { buildCoursePrompt, CoursePromptInput } from '@/infrastructure/ai/coursePrompt'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
-import { askModel, dropUnverifiableClaims, text } from '@/infrastructure/ai/plannerModel'
+import { dropUnverifiableClaims, PlannerModel, text } from '@/infrastructure/ai/plannerModel'
 import {
   createPlaceLookup,
   pickFittingStops,
@@ -73,6 +73,7 @@ async function checkCourses(
  * the reasons and one more try.
  */
 export async function runDatePlannerHarness(
+  model: PlannerModel,
   input: CoursePromptInput
 ): Promise<{ courses: DateCourse[] }> {
   const deadlineMs = Date.now() + TOTAL_BUDGET_MS
@@ -86,7 +87,7 @@ export async function runDatePlannerHarness(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const problems: string[] = []
     try {
-      const proposal = await askModel(buildCoursePrompt(input, feedback), deadlineMs)
+      const proposal = await model.ask(buildCoursePrompt(input, feedback), deadlineMs)
       await checkCourses(proposal, input, minItems, lookUp, deadlineMs, problems, courses)
     } catch (err: unknown) {
       // Courses already found are real. They beat an error the couple has paid a use for.
