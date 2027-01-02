@@ -25,8 +25,9 @@ export function Screen({ header, children, footer, stickToEnd = false }: ScreenP
   const scrollRef = useRef<ScrollViewInstance>(null)
   return (
     <KeyboardAvoidingView
-      enabled={footer !== undefined}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      // Android already shrinks the window for the keyboard. Adjusting twice hides the footer.
+      enabled={footer !== undefined && Platform.OS === 'ios'}
+      behavior="padding"
       style={styles.screen}
     >
       <View style={[styles.column, styles.header, { paddingTop: insets.top + space.xl }]}>
