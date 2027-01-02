@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { format } from 'date-fns'
 import { getTimeRange, parseLocalDateString } from '@/domain/shared/localDate'
 import type { DateCourseItem } from '@/application/course/usecases/DatePlannerUseCase'
@@ -9,6 +9,9 @@ import { useDatePlannerStore } from './useDatePlannerStore'
 import { useScheduleRevision } from './useScheduleRevision'
 import { showToast } from './useToast'
 
+/** Retrying after a partial failure must not register a saved place twice, even on a new screen. */
+const savedItems = new WeakSet<DateCourseItem>()
+
 /** Date choice, generation and "add to calendar" logic of a date course. */
 export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   const user = useAuthStore((s) => s.user)
@@ -16,8 +19,6 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   const planner = useDatePlannerStore()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  // Retrying after a partial failure must not register the saved places twice.
-  const savedItemsRef = useRef(new WeakSet<DateCourseItem>())
   const [editedDate, setEditedDate] = useState<string | null>(null)
 
   const localDate = editedDate ?? planner.targetDate ?? format(new Date(), 'yyyy-MM-dd')
@@ -64,7 +65,7 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
       let savedCount = 0
 
       for (const item of aiItems) {
-        if (savedItemsRef.current.has(item)) {
+        if (savedItems.has(item)) {
           savedCount += 1
           continue
         }
@@ -90,7 +91,7 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
           failedPlaces.push(`${item.place}: ${error}`)
           continue
         }
-        savedItemsRef.current.add(item)
+        savedItems.add(item)
         savedCount += 1
       }
 

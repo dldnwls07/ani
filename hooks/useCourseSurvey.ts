@@ -36,12 +36,10 @@ export function useCourseSurvey(setup: CourseSetup) {
   const userId = useAuthStore((s) => s.user?.id)
   const coupleId = useCoupleStore((s) => s.couple?.id)
   const planner = useDatePlannerStore()
-  // After a failed course the answers are still there, so it starts at the summary.
-  const [index, setIndex] = useState(planner.answers ? SURVEY_STEPS.length : 0)
+  // After a failed course there is nothing new to ask, so it starts at the summary.
+  const [index, setIndex] = useState(planner.error ? SURVEY_STEPS.length : 0)
   const [isEditing, setIsEditing] = useState(false)
-  const [answers, setAnswers] = useState<CourseAnswers>(
-    () => planner.answers ?? { ...EMPTY_ANSWERS, ...setup.preferences }
-  )
+  const answers = planner.answers ?? { ...EMPTY_ANSWERS, ...setup.preferences }
   const calendar = useCalendar(parseLocalDateString(planner.targetDate ?? '') ?? undefined)
   const { selectedDate } = calendar
 
@@ -68,7 +66,7 @@ export function useCourseSurvey(setup: CourseSetup) {
     summary,
     isPastDate,
     error: planner.error,
-    update: (patch: Partial<CourseAnswers>) => setAnswers((current) => ({ ...current, ...patch })),
+    update: (patch: Partial<CourseAnswers>) => planner.setAnswers({ ...answers, ...patch }),
     next: () => {
       setIndex(isEditing ? SURVEY_STEPS.length : index + 1)
       setIsEditing(false)

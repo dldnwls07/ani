@@ -96,13 +96,19 @@ it('gives the last course back when another one cannot be made', async () => {
   await press(/^다시 추천/)
   expect(screen.getByText('성수 산책')).toBeTruthy()
   expect(screen.getByText('찾지 못했어요')).toBeTruthy()
+
+  await act(async () => useDatePlannerStore.getState().dismiss())
+  expect(useDatePlannerStore.getState()).toMatchObject({ error: null, result: course })
 })
 
-it('starts again from the day tapped on the calendar', async () => {
+it('starts again from the day tapped on the calendar but keeps the answers', async () => {
   await open()
   await press('다음')
+  await fireEvent.changeText(screen.getByLabelText('지역'), '성수동')
   await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
   expect(screen.getByText('언제 만나요?')).toBeTruthy()
+  await press('다음')
+  expect(screen.getByLabelText('지역').props.value).toBe('성수동')
 })
 
 it('does not ask when today is used up', async () => {

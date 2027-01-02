@@ -12,7 +12,7 @@ interface DatePlannerState {
   /** Why the last course could not be made. Kept until dismissed or another course is asked for. */
   error: string | null
   targetDate: string | null
-  /** What the last course was asked with, for another try. */
+  /** The answers so far. They outlive the screen, and another try uses them again. */
   answers: CourseAnswers | null
   isModalOpen: boolean
   /** Changes when the questions should start again. */
@@ -24,6 +24,9 @@ interface DatePlannerState {
   closeModal: () => void
   openResultModal: () => void
   generate: (coupleId: UUID, date: string, answers?: CourseAnswers) => Promise<void>
+  setAnswers: (answers: CourseAnswers) => void
+  /** Closes the message about a failed course. A course from before the failure stays. */
+  dismiss: () => void
   clear: () => void
 }
 
@@ -92,6 +95,14 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
             }),
           }
     )
+  },
+
+  setAnswers: (answers) => set({ answers }),
+
+  dismiss: () => {
+    const { error, result, clear } = get()
+    if (error && result) set({ error: null })
+    else clear()
   },
 
   clear: () => {

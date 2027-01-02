@@ -1,4 +1,5 @@
 import { sanitizeExternalUrl } from '@/domain/shared/url'
+import { isInArea } from '@/infrastructure/places/courseArea'
 
 export interface PlaceResult {
   name: string
@@ -133,17 +134,22 @@ function splitPlaceName(name: string, locations: string[]): { core: string; wher
 /**
  * Whether a search result is the proposed place. A name that only contains the other is not enough:
  * 도산공원교차로 is not 도산공원, and GS25 경의선책거리점 is not 경의선책거리. Where it is may be
- * missing from one name, but two different places never match.
+ * missing from one name or said more broadly, but it never contradicts the address.
  */
-export function isNameMatch(proposed: string, found: string, location = ''): boolean {
+export function isNameMatch(
+  proposed: string,
+  found: string,
+  foundAddress = '',
+  area = ''
+): boolean {
   const p = normalizePlaceName(proposed)
   if (!p) return false
   if (p === normalizePlaceName(found)) return true
 
-  const locations = getLocationWords(location)
+  const locations = getLocationWords(`${area} ${foundAddress}`)
   const a = splitPlaceName(proposed, locations)
   const b = splitPlaceName(found, locations)
-  return a.core === b.core && (!a.where || !b.where || a.where === b.where)
+  return a.core === b.core && (!a.where || !b.where || a.where === b.where || foundAddress.includes(a.where))
 }
 
 export async function searchNaver(
@@ -316,12 +322,13 @@ export async function verifySinglePlace(
 
   const allResults = deduplicatePlaceResults(naver.results, kakao.results)
   const exactName = normalizePlaceName(placeName)
-  const matched =
-    allResults.find((r) => normalizePlaceName(r.name) === exactName) ??
-    allResults.find((r) =>
-      isNameMatch(placeName, r.name, `${area ?? ''} ${r.address} ${r.roadAddress ?? ''}`)
-    ) ??
-    null
+  const matches = allResults.filter((r) =>
+    isNameMatch(placeName, r.name, `${r.address} ${r.roadAddress ?? ''}`, area)
+  )
+  // The same name exists in other towns, so the area counts before the exact spelling.
+  const rank = (r: PlaceResult) =>
+    (area && isInArea(r, area) ? 2 : 0) + (normalizePlaceName(r.name) === exactName ? 1 : 0)
+  const matched = matches.sort((a, b) => rank(b) - rank(a))[0] ?? null
 
   return { matched, quotaExceeded, allProvidersFailed }
 }

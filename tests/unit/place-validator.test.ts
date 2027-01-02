@@ -149,6 +149,8 @@ describe('isNameMatch', () => {
     ['대림창고', '성수동 대림창고', SEONGSU],
     ['해운대 해수욕장', '해운대해수욕장', '부산광역시 해운대구'],
     ['국립현대미술관 서울', '국립현대미술관 서울관', '서울 종로구'],
+    ['부산 톤쇼우', '톤쇼우 광안점', '부산광역시 수영구 광안동'],
+    ['어니언 성수', '어니언 본점', SEONGSU],
     ['씨라이프 부산아쿠아리움', '씨라이프부산아쿠아리움', '부산 해운대구'],
   ])('takes %s and %s for one place', (proposed, found, location) => {
     expect(isNameMatch(proposed, found, location)).toBe(true)
@@ -162,12 +164,12 @@ describe('isNameMatch', () => {
     ['스타벅스 성수역점', '스타벅스 서울숲점', SEONGSU],
     ['해운대 해수욕장', '송정해수욕장', '부산광역시 해운대구 송정동'],
     ['망원시장', '마포시장', '망원동 서울 마포구 망원동'],
-    ['국립현대미술관 서울', '국립현대미술관 과천관', '서울 경기도 과천시'],
+    ['국립현대미술관 서울', '국립현대미술관 과천관', '경기도 과천시', '서울'],
     ['아크앤북 서점', '아크앤북', SEONGSU],
     ['없는카페ZZZ', '카페', ''],
     ['!!', '??', ''],
-  ])('does not take %s for %s', (proposed, found, location) => {
-    expect(isNameMatch(proposed, found, location)).toBe(false)
+  ])('does not take %s for %s', (proposed, found, location, area = '') => {
+    expect(isNameMatch(proposed, found, location, area)).toBe(false)
   })
 })
 
@@ -183,6 +185,9 @@ describe('keepOneArea', () => {
     ['a wrong first result', '', [busan, seongsu, gangnam], [seongsu, gangnam]],
     ['the area they asked for', '성수동', [gangnam, seongsu, ttukseom], [seongsu, ttukseom]],
     ['nothing when all of it is elsewhere', '성수동', [gangnam], []],
+    ['the asked area over a wrong majority', '해운대', [gangnam, seongsu, busan], [busan]],
+    ['new towns by their own name', '성수신도시', [gangnam, seongsu], [seongsu]],
+    ['a whole city', '부산', [seongsu, busan, busanLong], [busan, busanLong]],
     ['a city and a district', '부산 해운대', [seongsu, seongsu, busan, busanLong], [busan, busanLong]],
     ['the province for names not in addresses', '홍대입구', [gangnam, seongsu, busan], [gangnam, seongsu]],
   ])('keeps %s', (_name, area, places, expected) => {

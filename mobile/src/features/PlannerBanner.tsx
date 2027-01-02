@@ -7,7 +7,7 @@ import { colors, radius, space } from '../ui/theme'
 /** Progress and outcome of a course while another tab is open. */
 export function PlannerBanner() {
   const router = useRouter()
-  const { isGenerating, result, error, clear } = useDatePlannerStore()
+  const { isGenerating, result, error, dismiss } = useDatePlannerStore()
   if (!isGenerating && !result && !error) return null
 
   return (
@@ -21,13 +21,13 @@ export function PlannerBanner() {
           <Button
             small
             kind="charcoal"
-            label={error ? '다시 시도' : '확인하기'}
+            label={result ? '확인하기' : '다시 시도'}
             onPress={() => router.navigate('/course')}
           />
           <IconButton
             icon="close"
             label={error ? '알림 닫기' : '추천 결과 지우기'}
-            onPress={clear}
+            onPress={dismiss}
           />
         </>
       )}

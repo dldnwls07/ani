@@ -4,7 +4,7 @@ import {
   generateGeminiText,
 } from '@/infrastructure/ai/geminiClient'
 import { buildCoursePrompt, COURSE_PERSONA, CoursePromptInput } from '@/infrastructure/ai/coursePrompt'
-import { keepOneArea } from '@/infrastructure/places/courseArea'
+import { isInArea, keepOneArea } from '@/infrastructure/places/courseArea'
 import {
   getPlaceProviderStatus,
   PlaceCheck,
@@ -156,28 +156,44 @@ function pickFittingStops(
   return fitting
 }
 
-/** Looks the options up in order and stops at the first one a map service knows. */
+const NOT_FOUND: PlaceCheck = { matched: null, quotaExceeded: false, allProvidersFailed: false }
+
+interface FoundOption {
+  option: PlaceOption
+  check: PlaceCheck
+}
+
+/** Looks the options up in order until one is on the map and, if possible, in the requested area. */
 async function findFirstOption(
   { options }: ProposedStop,
   area: string,
+  requestedArea: string,
   deadlineMs: number,
   problems: string[]
-): Promise<{ option: PlaceOption; check: PlaceCheck }> {
-  let found = { option: options[0], check: await lookUp(options[0]) }
-  for (const option of options.slice(1)) {
-    if (found.check.matched || found.check.allProvidersFailed) break
-    // Only our own proposal goes back to the model. Kakao does not allow passing its results on.
-    problems.push(`"${found.option.place}": 지도 검색에서 찾지 못했습니다.`)
-    found = { option, check: await lookUp(option) }
+): Promise<FoundOption> {
+  let elsewhere: FoundOption | null = null
+  let last: FoundOption = { option: options[0], check: NOT_FOUND }
+  for (const option of options) {
+    last = { option, check: await lookUp(option) }
+    const { matched, allProvidersFailed } = last.check
+    if (allProvidersFailed) break
+    if (!matched) {
+      // Only our own proposal goes back to the model. Kakao does not allow passing its results on.
+      problems.push(`"${option.place}": 지도 검색에서 찾지 못했습니다.`)
+    } else if (isInArea(matched, requestedArea)) {
+      return last
+    } else {
+      elsewhere ??= last
+    }
   }
-  return found
+  return elsewhere ?? last
 
   async function lookUp({ place }: PlaceOption): Promise<PlaceCheck> {
     const timeoutMs = Math.min(PLACE_TIMEOUT_MS, deadlineMs - Date.now())
     // Out of time only loses this stop. The ones already found still make a course.
     return timeoutMs > 0
       ? verifySinglePlace(place, area, timeoutMs)
-      : { matched: null, quotaExceeded: false, allProvidersFailed: true }
+      : { ...NOT_FOUND, allProvidersFailed: true }
   }
 }
 
@@ -192,10 +208,12 @@ async function verifyStops(
   const found = await Promise.all(
     stops.map(async (stop) => ({
       stop,
-      ...(await findFirstOption(stop, area, deadlineMs, problems)),
+      ...(await findFirstOption(stop, area, requestedArea, deadlineMs, problems)),
     }))
   )
   if (found.length > 0 && found.every(({ check }) => check.allProvidersFailed)) {
+    // Says so when it was time that ran out, not the map services.
+    getRemainingMs(deadlineMs)
     throw found.some(({ check }) => check.quotaExceeded)
       ? new PlannerError('장소 검색 API 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.', 429)
       : new PlannerError('장소 검증 API 호출에 실패했습니다. 잠시 후 다시 시도해 주세요.', 503)
@@ -206,10 +224,7 @@ async function verifyStops(
   const verified: VerifiedDateItem[] = []
   for (const { stop, option, check } of found) {
     const { matched } = check
-    if (!matched) {
-      problems.push(`"${option.place}": 지도 검색에서 찾지 못했습니다.`)
-      continue
-    }
+    if (!matched) continue
     if (verified.some(({ place }) => place === matched.name)) {
       problems.push(`"${option.place}": 같은 장소가 두 번 나왔습니다.`)
       continue

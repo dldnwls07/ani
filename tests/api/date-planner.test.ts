@@ -330,6 +330,19 @@ describe('POST /api/date-planner', () => {
     expect(prompts).toHaveLength(1)
   })
 
+  it('tries the other options when the first is outside the requested area', async () => {
+    stubServices({
+      proposals: [
+        course(
+          { time: '12:00', endTime: '13:00', options: [option('가로수길'), option('어니언 성수')] },
+          item('13:30', '15:00', '서울숲')
+        ),
+      ],
+      places: { 가로수길: '서울특별시 강남구 신사동', '어니언 성수': SEOUL, 서울숲: SEOUL },
+    })
+    expect(await placesIn(await request({ answers: { area: '성수동' } }))).toEqual(['어니언 성수', '서울숲'])
+  })
+
   it('asks again when the food they wanted is missing, but keeps the course if that fails', async () => {
     stubServices({
       proposals: [course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲')), 400],
