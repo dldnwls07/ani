@@ -10,7 +10,7 @@ import {
   StoredExport,
 } from '@/domain/schedule/ports/IDeviceCalendar'
 import { getScheduleKey } from '@/domain/schedule/utils/recurrence'
-import { DateRange } from '@/domain/shared/types'
+import { DateRange, UUID } from '@/domain/shared/types'
 
 const PAST_DAYS = 30
 const COMING_DAYS = 180
@@ -46,12 +46,12 @@ export function toCopiedEvents(events: readonly DeviceEvent[], now: Date): Devic
 }
 
 /** A series becomes one event for each of its days, which is what its changed days need anyway. */
-export function toExportedEvents(schedules: readonly Schedule[]): ExportedEvent[] {
+export function toExportedEvents(schedules: readonly Schedule[], owner: UUID): ExportedEvent[] {
   return schedules.map((schedule) => {
     // The calendar shows up on widgets and the locked screen, where the partner can see it too.
     const isSecret = schedule.scheduleType !== 'SHARED'
     return {
-      key: getScheduleKey(schedule),
+      key: `${owner}:${getScheduleKey(schedule)}`,
       title: isSecret ? '일정' : schedule.title,
       place: (!isSecret && schedule.locationData?.name) || null,
       startDatetime: new Date(schedule.startDatetime).toISOString(),

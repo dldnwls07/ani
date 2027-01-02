@@ -87,12 +87,13 @@ export class DeviceCalendarUseCase {
   async choose(userId: UUID, coupleId: UUID, choice: DeviceCalendarChoice): Promise<Result<void>> {
     return this.enqueue(async (calendar) => {
       const before = await this.readSettings(userId)
-      if (before.importedIds.length > 0 && choice.importedIds.length === 0) {
+      // Also when nothing was chosen on this phone: copies can be left from before a new install.
+      if (choice.importedIds.length === 0) {
         const removed = await this.externalEventRepository.replaceMine(userId, [])
         if (removed.error !== null) return removed
       }
       let { exportId } = before
-      if (choice.isExporting) exportId ??= await calendar.openExport()
+      if (choice.isExporting) exportId ??= await calendar.openExport(userId)
       else if (exportId !== null) {
         await calendar.closeExport(exportId)
         exportId = null
@@ -107,6 +108,17 @@ export class DeviceCalendarUseCase {
     return this.enqueue((calendar) => this.copy(calendar, userId, coupleId, now))
   }
 
+  /** Somebody signed out: the couple's schedules leave the phone calendar. */
+  async clear(userId: UUID): Promise<Result<void>> {
+    return this.enqueue(async (calendar) => {
+      const settings = await this.readSettings(userId)
+      if (settings.exportId === null || !(await calendar.hasAccess())) return DONE
+      await calendar.closeExport(settings.exportId)
+      await this.writeSettings(userId, { ...settings, exportId: null })
+      return DONE
+    })
+  }
+
   private async copy(
     calendar: IDeviceCalendar,
     userId: UUID,
@@ -115,8 +127,11 @@ export class DeviceCalendarUseCase {
   ): Promise<Result<void>> {
     const settings = await this.readSettings(userId)
     if (settings.importedIds.length === 0 && settings.exportId === null) return DONE
-    // Without access every calendar looks empty, which must not remove anything.
-    if (!(await calendar.hasAccess())) return { data: null, error: CALENDAR_ACCESS_DENIED }
+    if (!(await calendar.hasAccess())) {
+      // Taking the access away means no longer showing these events. Giving it back resumes.
+      const removed = await this.externalEventRepository.replaceMine(userId, [])
+      return removed.error !== null ? removed : { data: null, error: CALENDAR_ACCESS_DENIED }
+    }
 
     const range = getCopiedRange(now)
     if (settings.importedIds.length > 0) {
@@ -137,7 +152,7 @@ export class DeviceCalendarUseCase {
       await this.writeSettings(userId, { ...settings, exportId: null })
       return DONE
     }
-    const wanted = toExportedEvents(expandSchedules(schedules.data, range))
+    const wanted = toExportedEvents(expandSchedules(schedules.data, range), userId)
     await calendar.changeExport(settings.exportId, planExport(stored, wanted))
     return DONE
   }

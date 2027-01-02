@@ -138,12 +138,32 @@ describe('copying between the phone and the couple', () => {
     expect((await useCase.getOptions('me')).data?.isExporting).toBe(false)
   })
 
-  it('removes nothing when the phone takes the access away', async () => {
+  it('stops showing events when the phone takes the access away, and resumes with it', async () => {
     await choose(['own'], true)
     phone.granted = false
     expect(await sync()).toEqual({ data: null, error: CALENDAR_ACCESS_DENIED })
-    expect(external.events).toHaveLength(1)
+    expect(external.events).toEqual([])
     expect((await useCase.getOptions('me')).error).toBe(CALENDAR_ACCESS_DENIED)
+    phone.granted = true
+    await sync()
+    expect(external.events).toHaveLength(1)
+  })
+
+  it('takes back copies from before the app was installed again', async () => {
+    external.events = [event('예전 일정')]
+    await choose([], false)
+    expect(external.events).toEqual([])
+  })
+
+  it('leaves the phone calendar when somebody signs out, also during a copy', async () => {
+    await schedules.create(schedule())
+    await choose(['own'], true)
+    await Promise.all([sync(), useCase.clear('me')])
+    expect(phone.exported).toBeNull()
+    expect((await useCase.getOptions('me')).data).toMatchObject({
+      importedIds: ['own'],
+      isExporting: false,
+    })
   })
 
   it('keeps the choice of each person on a shared phone apart', async () => {

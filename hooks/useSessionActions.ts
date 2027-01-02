@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { authUseCase, reminderUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { authUseCase, deviceCalendarUseCase, reminderUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
@@ -7,11 +7,13 @@ import { useDatePlannerStore } from './useDatePlannerStore'
 import { useReminderStore } from './useReminderStore'
 
 export function clearSessionStores(): void {
+  const userId = useAuthStore.getState().user?.id
   useAuthStore.getState().reset()
   useCoupleStore.getState().reset()
   useDatePlannerStore.getState().clear()
   useReminderStore.getState().reset()
   void attempt(() => reminderUseCase.clear(), '')
+  if (userId) void attempt(() => deviceCalendarUseCase.clear(userId), '')
 }
 
 export type SessionRefresh =

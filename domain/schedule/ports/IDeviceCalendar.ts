@@ -16,7 +16,7 @@ export interface DeviceEvent {
 
 /** An event this app writes into its own calendar on the phone. */
 export interface ExportedEvent extends DeviceEvent {
-  /** The schedule or occurrence it stands for. */
+  /** Whose export it is and which schedule or occurrence it stands for. */
   readonly key: string
   readonly place: string | null
 }
@@ -38,8 +38,11 @@ export interface IDeviceCalendar {
   /** Leaves out what this app wrote, wherever it is now. */
   readEvents(calendarIds: readonly string[], range: DateRange): Promise<readonly DeviceEvent[]>
 
-  /** Finds the calendar this app made earlier, or makes one. Answers its id. */
-  openExport(): Promise<string>
+  /**
+   * Finds the calendar made earlier, or makes one. Answers its id. One made for somebody else may be
+   * shared with this phone, so only keys that start with `owner` count.
+   */
+  openExport(owner: string): Promise<string>
   /** Only what this app wrote. Null when the calendar is gone. */
   readExport(calendarId: string): Promise<readonly StoredExport[] | null>
   changeExport(calendarId: string, changes: ExportChanges): Promise<void>

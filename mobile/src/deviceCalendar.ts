@@ -20,6 +20,7 @@ const EXPORT_TITLE = '우리사이'
 /** Marks what this app wrote, so nothing else is ever removed. A tap on it opens the app. */
 const MARK = 'couplecalendar:///?schedule='
 const isMarked = ({ url }: ExpoCalendarEvent) => url?.startsWith(MARK) ?? false
+const toKey = ({ url }: ExpoCalendarEvent) => decodeURIComponent((url ?? '').slice(MARK.length))
 
 /** iOS answers for four years at most. */
 const listOwnEvents = (calendar: ExpoCalendar) =>
@@ -67,11 +68,12 @@ const iosCalendar: IDeviceCalendar = {
       .map(toDeviceEvent)
   },
 
-  async openExport() {
+  async openExport(owner) {
     // Another phone with the same iCloud account, or this app before it was installed again.
     for (const calendar of await getCalendars(EntityTypes.EVENT)) {
       if (calendar.title !== EXPORT_TITLE || !calendar.allowsModifications) continue
-      if ((await listOwnEvents(calendar)).some(isMarked)) return calendar.id
+      const isOwn = (event: ExpoCalendarEvent) => isMarked(event) && toKey(event).startsWith(owner)
+      if ((await listOwnEvents(calendar)).some(isOwn)) return calendar.id
     }
     const created = await createCalendar({
       title: EXPORT_TITLE,
@@ -86,7 +88,7 @@ const iosCalendar: IDeviceCalendar = {
     if (!calendar) return null
     return (await listOwnEvents(calendar)).filter(isMarked).map((event) => ({
       ...toDeviceEvent(event),
-      key: decodeURIComponent((event.url ?? '').slice(MARK.length)),
+      key: toKey(event),
       place: event.location || null,
       eventId: event.id,
     }))
