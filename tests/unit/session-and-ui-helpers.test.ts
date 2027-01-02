@@ -220,6 +220,12 @@ describe('SessionBootstrapUseCase', () => {
 
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({ couple: { id: 'c-1' }, partner: { nickname: 'Bob' } })
+
+    // A partner who could not be loaded is not the same as no partner.
+    vi.mocked(userRepo.findById)
+      .mockResolvedValueOnce({ data: result.data?.status === 'authenticated' ? result.data.user : null, error: null })
+      .mockResolvedValueOnce({ data: null, error: 'offline' })
+    expect(await useCase.hydrateSession()).toEqual({ data: null, error: 'offline' })
   })
 
   it('asks for a nickname when the account only has the provider name', async () => {
