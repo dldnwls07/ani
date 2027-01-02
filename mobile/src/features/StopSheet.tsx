@@ -12,23 +12,20 @@ import {
   SWAP_REASONS,
   SwapReason,
 } from '@/domain/course/entities/DateCourse'
-import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { useNearbyPlaces } from '@/hooks/useNearbyPlaces'
-import { openLink } from '../ui/openLink'
 import {
   Button,
   Chip,
   Field,
-  IconButton,
   LoadingRow,
   Notice,
   Segmented,
   Txt,
 } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
-import { colors, MIN_TOUCH_TARGET, space } from '../ui/theme'
-import { Touchable } from '../ui/Touchable'
+import { colors, space } from '../ui/theme'
+import { PlaceRow } from './PlaceRow'
 
 interface StopSheetProps {
   course: DateCourse
@@ -193,33 +190,15 @@ function NearbyPlaces({ course, itemIndex, onPicked }: NearbyPlacesProps) {
       <Notice message={error} onRetry={retry} />
       {choices?.length === 0 && <Txt color={colors.inkSoft}>찾은 장소가 없어요.</Txt>}
       <View>
-        {choices?.map((place) => {
-          const mapUrl = sanitizeExternalUrl(place.mapUrl)
-          return (
-            <View key={`${place.source}-${place.name}-${place.address}`} style={styles.place}>
-              <Touchable
-                accessibilityRole="button"
-                accessibilityLabel={`${place.name}, ${place.address}, 이곳으로 바꾸기`}
-                accessibilityState={{ disabled: isSwapping }}
-                disabled={isSwapping}
-                onPress={() => pick(place)}
-                style={styles.placeText}
-              >
-                <Txt variant="titleMd">{place.name}</Txt>
-                <Txt variant="bodySm" color={colors.inkSoft}>
-                  {place.address}
-                </Txt>
-              </Touchable>
-              {mapUrl && (
-                <IconButton
-                  icon="open_in_new"
-                  label={`${place.name} 지도에서 보기`}
-                  onPress={() => void openLink(mapUrl)}
-                />
-              )}
-            </View>
-          )
-        })}
+        {choices?.map((place) => (
+          <PlaceRow
+            key={`${place.source}-${place.name}-${place.address}`}
+            place={place}
+            actionLabel="이곳으로 바꾸기"
+            disabled={isSwapping}
+            onPress={() => pick(place)}
+          />
+        ))}
       </View>
     </View>
   )
@@ -230,18 +209,4 @@ const styles = StyleSheet.create({
   section: { gap: space.md },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  place: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
-  },
-  placeText: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 2,
-    minHeight: MIN_TOUCH_TARGET,
-    paddingVertical: space.md,
-  },
 })

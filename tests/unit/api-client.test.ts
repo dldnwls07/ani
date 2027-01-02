@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DatePlannerUseCase } from '@/application/course/usecases/DatePlannerUseCase'
+import { PlaceSearchUseCase } from '@/application/course/usecases/PlaceSearchUseCase'
 import { Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { getNextHalfHour, parseLocalDateString } from '@/domain/shared/localDate'
@@ -132,6 +133,32 @@ describe('DatePlannerUseCase', () => {
       time,
     ])
     expect(error).toBeNull()
+  })
+})
+
+describe('PlaceSearchUseCase', () => {
+  it('skips blank queries, normalizes spaces, rejects overlong input, and propagates errors', async () => {
+    const post = vi.fn().mockResolvedValue({
+      data: { data: [{ name: '서울숲', address: '서울', source: 'kakao' }] },
+      error: null,
+    })
+    const useCase = new PlaceSearchUseCase({ post })
+
+    expect(await useCase.search('   ')).toEqual({ data: [], error: null })
+    expect(await useCase.search('가'.repeat(101))).toMatchObject({ data: null, error: expect.any(String) })
+    expect(post).not.toHaveBeenCalled()
+
+    expect(await useCase.search('  서울   숲 ')).toEqual({
+      data: [{ name: '서울숲', address: '서울', source: 'kakao' }],
+      error: null,
+    })
+    expect(post).toHaveBeenCalledWith('/api/places/search', { query: '서울 숲' })
+
+    post.mockResolvedValueOnce({ data: null, error: '잠시 후 다시 시도해 주세요.' })
+    expect(await useCase.search('서울숲')).toEqual({
+      data: null,
+      error: '잠시 후 다시 시도해 주세요.',
+    })
   })
 })
 

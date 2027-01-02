@@ -72,6 +72,7 @@ export type PlaceKind = (typeof PLACE_KINDS)[number]
 export const SWAP_REASONS = ['CLOSER', 'OTHER_KIND', 'QUIETER'] as const
 export type SwapReason = (typeof SWAP_REASONS)[number]
 export const MAX_SWAP_TEXT_LENGTH = 60
+export const MAX_PLACE_QUERY_LENGTH = 100
 
 /** What is wrong with a place and what they would like instead. */
 export interface SwapWish {

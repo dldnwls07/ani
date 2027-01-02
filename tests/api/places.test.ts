@@ -3,6 +3,7 @@ import type { Place } from '@/domain/course/entities/DateCourse'
 import type { GuardDeps } from '@/infrastructure/api/createHandler'
 import { createLocatePlacesHandler as LOCATE } from '@/infrastructure/api/handlers/locatePlaces'
 import { createNearbyPlacesHandler as NEARBY } from '@/infrastructure/api/handlers/nearbyPlaces'
+import { createSearchPlacesHandler as SEARCH } from '@/infrastructure/api/handlers/searchPlaces'
 import { createRateLimiter } from '@/infrastructure/api/rateLimiter'
 
 const SEOUL = '서울특별시 성동구 성수동'
@@ -113,6 +114,10 @@ describe('places from the map services', () => {
     [LOCATE, { names: [''] }],
     [LOCATE, { names: Array.from({ length: 11 }, () => '서울숲') }],
     [LOCATE, { names: 'hello' }],
+    [SEARCH, { query: '' }],
+    [SEARCH, { query: '   ' }],
+    [SEARCH, { query: 123 }],
+    [SEARCH, { query: '가'.repeat(101) }],
   ])('rejects bad input', async (handler, body) => {
     stubMaps([])
     expect((await call(handler, body)).status).toBe(400)
@@ -123,5 +128,73 @@ describe('places from the map services', () => {
     stubMaps([])
     expect((await call(NEARBY, {}, 'bad')).status).toBe(401)
     expect((await call(LOCATE, {}, 'bad')).status).toBe(401)
+    expect((await call(SEARCH, {}, 'bad')).status).toBe(401)
+  })
+
+  it('searches both services, keeps Kakao links on duplicates, skips nameless items, and caps at 15', async () => {
+    const kakaoDocs = [
+      doc('서울숲', SEOUL, '여행 > 공원'),
+      ...Array.from({ length: 14 }, (_, i) => doc(`카페${i}`)),
+    ]
+    const naverItems = [
+      { title: '<b>서울 숲</b>', address: SEOUL, roadAddress: SEOUL },
+      { title: '   ', address: SEOUL },
+      { title: '대림창고', address: SEOUL, roadAddress: SEOUL },
+      { title: '성수연방', address: SEOUL, roadAddress: SEOUL },
+    ]
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const isKakao = new URL(String(input)).hostname.includes('kakao')
+      return Response.json(isKakao ? { documents: kakaoDocs } : { items: naverItems })
+    })
+    const places = await read(await call(SEARCH, { query: ' 성수 ' }))
+    expect(places).toHaveLength(15)
+    expect(places[0]).toMatchObject({
+      name: '서울숲',
+      source: 'kakao',
+      mapUrl: 'https://place.map.kakao.com/1',
+    })
+    expect(places.find((p) => p?.name === '서울 숲')).toBeUndefined()
+
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const isKakao = new URL(String(input)).hostname.includes('kakao')
+      return Response.json(isKakao ? { documents: [] } : { items: naverItems })
+    })
+    const naverOnly = await read(await call(SEARCH, { query: '성수' }))
+    expect(naverOnly.map((p) => p?.name)).toEqual(['서울 숲', '대림창고', '성수연방'])
+  })
+
+  it('uses the working service, reports 503 when none can answer, and returns empty when nothing matches', async () => {
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const isKakao = new URL(String(input)).hostname.includes('kakao')
+      if (isKakao) return new Response('{}', { status: 429 })
+      return Response.json({ items: [{ title: '대림창고', address: SEOUL }] })
+    })
+    expect((await read(await call(SEARCH, { query: '대림' }))).map((p) => p?.name)).toEqual(['대림창고'])
+
+    stubMaps([], 500)
+    expect((await call(SEARCH, { query: '대림' })).status).toBe(503)
+
+    stubMaps([])
+    expect(await read(await call(SEARCH, { query: '대림' }))).toEqual([])
+
+    for (const key of ['NAVER_CLIENT_ID', 'KAKAO_REST_API_KEY']) vi.stubEnv(key, '')
+    expect((await call(SEARCH, { query: '대림' })).status).toBe(503)
+  })
+
+  it('rate-limits place searches per user', async () => {
+    stubMaps([doc('서울숲')])
+    const handler = SEARCH(deps)
+    const send = () =>
+      handler(
+        new Request('http://localhost/api/places/search', {
+          method: 'POST',
+          headers: { authorization: 'Bearer valid-token' },
+          body: JSON.stringify({ query: '서울숲' }),
+        })
+      )
+    for (let i = 0; i < 30; i += 1) expect((await send()).status).toBe(200)
+    const blocked = await send()
+    expect(blocked.status).toBe(429)
+    expect(blocked.headers.get('Retry-After')).toBeTruthy()
   })
 })

@@ -29,6 +29,7 @@ export function isDismissDrag(distance: number, velocity: number): boolean {
 interface SheetProps {
   visible: boolean
   onClose: () => void
+  onBack?: () => void
   children: ReactNode
   title?: string
   subtitle?: string
@@ -53,6 +54,7 @@ function slideTo(offset: Animated.Value, toValue: number, duration: number) {
 export function Sheet({
   visible,
   onClose,
+  onBack,
   children,
   title,
   subtitle,
@@ -95,7 +97,7 @@ export function Sheet({
       statusBarTranslucent
       navigationBarTranslucent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={onBack ?? onClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -123,6 +125,14 @@ export function Sheet({
             <View style={styles.handle} />
             {header ?? (
               <View style={styles.titleRow}>
+                {onBack && (
+                  <IconButton
+                    icon="chevron_left"
+                    label="돌아가기"
+                    onPress={onBack}
+                    style={styles.back}
+                  />
+                )}
                 <View style={styles.titles}>
                   <Txt variant="headlineMd" accessibilityRole="header">
                     {title}
@@ -212,5 +222,6 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
   titles: { flex: 1, gap: 2 },
+  back: { backgroundColor: colors.track, borderRadius: radius.full },
   close: { backgroundColor: colors.track, borderRadius: radius.full },
 })

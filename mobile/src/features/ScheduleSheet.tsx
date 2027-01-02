@@ -4,12 +4,15 @@ import { ATTENDEE_OPTIONS, EDIT_SCOPE_OPTIONS, getDeleteLabel } from '@/hooks/sc
 import { useAnniversaryForm } from '@/hooks/useAnniversaryForm'
 import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { FormGroup, FormRow, FormTextRow, FormTitleInput, SheetForm } from '../ui/Form'
-import { Button, Notice, Segmented, SwitchRow } from '../ui/primitives'
+import { Icon } from '../ui/Icon'
+import { Button, IconButton, Notice, Segmented, SwitchRow, Txt } from '../ui/primitives'
 import { Sheet } from '../ui/Sheet'
-import { space } from '../ui/theme'
+import { colors, MIN_TOUCH_TARGET, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 import { AnniversaryFields } from './AnniversaryFields'
 import { ColorFields } from './ColorFields'
 import { DeleteButton } from './DeleteButton'
+import { PlaceSearchView } from './PlaceSearchView'
 import { RecurrenceFields } from './RecurrenceFields'
 import { ReminderFields } from './ReminderFields'
 import { ScheduleRangeFields } from './ScheduleRangeFields'
@@ -29,7 +32,10 @@ interface ScheduleSheetProps {
 
 export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetProps) {
   const [kind, setKind] = useState<EntryKind>('schedule')
+  const [isSearchingPlace, setIsSearchingPlace] = useState(false)
   const isEdit = form.editing !== null
+  const showPlaceSearch = isSearchingPlace && (kind === 'schedule' || isEdit)
+  const title = showPlaceSearch ? '장소 검색' : isEdit ? '일정 수정' : '새로 추가'
 
   const anniversary = useAnniversaryForm({
     initialDay: day,
@@ -41,6 +47,7 @@ export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetPr
     form.close()
     anniversary.reset()
     setKind('schedule')
+    setIsSearchingPlace(false)
   }
 
   const switcher = !isEdit && (
@@ -48,9 +55,27 @@ export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetPr
   )
 
   return (
-    <Sheet visible={form.isOpen} onClose={close} title={isEdit ? '일정 수정' : '새로 추가'}>
-      {kind === 'schedule' || isEdit ? (
-        <ScheduleFields form={form} top={switcher} />
+    <Sheet
+      visible={form.isOpen}
+      onClose={close}
+      onBack={showPlaceSearch ? () => setIsSearchingPlace(false) : undefined}
+      title={title}
+      heightRatio={showPlaceSearch ? 0.85 : undefined}
+    >
+      {showPlaceSearch ? (
+        <PlaceSearchView
+          initialValue={form.location}
+          onSelect={(placeName) => {
+            form.setLocation(placeName)
+            setIsSearchingPlace(false)
+          }}
+        />
+      ) : kind === 'schedule' || isEdit ? (
+        <ScheduleFields
+          form={form}
+          top={switcher}
+          onSearchPlace={() => setIsSearchingPlace(true)}
+        />
       ) : (
         <AnniversaryFields form={anniversary} top={switcher} />
       )}
@@ -58,7 +83,11 @@ export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetPr
   )
 }
 
-function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top: ReactNode }) {
+function ScheduleFields({
+  form,
+  top,
+  onSearchPlace,
+}: Pick<ScheduleSheetProps, 'form'> & { top: ReactNode; onSearchPlace: () => void }) {
   return (
     <SheetForm
       footer={
@@ -105,7 +134,11 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
             />
           </View>
         </FormRow>
-        <FormTextRow label="장소" value={form.location} onChangeText={form.setLocation} />
+        <LocationField
+          value={form.location}
+          onPress={onSearchPlace}
+          onClear={() => form.setLocation('')}
+        />
       </FormGroup>
       <MoreFields form={form} />
       {form.canDelete && (
@@ -153,7 +186,56 @@ function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
   )
 }
 
+function LocationField({
+  value,
+  onPress,
+  onClear,
+}: {
+  value: string
+  onPress: () => void
+  onClear: () => void
+}) {
+  return (
+    <FormRow label="장소">
+      <Touchable
+        accessibilityRole="button"
+        accessibilityLabel={value ? `장소 ${value}` : '장소'}
+        onPress={onPress}
+        style={styles.location}
+      >
+        {value !== '' && (
+          <Txt variant="bodyMd" numberOfLines={1} style={styles.locationText}>
+            {value}
+          </Txt>
+        )}
+        <Icon name="chevron_right" size={18} color={colors.inkSoft} />
+      </Touchable>
+      {value !== '' && (
+        <IconButton
+          icon="close"
+          label="장소 비우기"
+          size={32}
+          iconSize={16}
+          color={colors.inkSoft}
+          onPress={onClear}
+          style={styles.clearLocation}
+        />
+      )}
+    </FormRow>
+  )
+}
+
 const styles = StyleSheet.create({
   attendee: { flex: 1, paddingVertical: space.sm },
+  location: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: space.xs,
+    minHeight: MIN_TOUCH_TARGET,
+  },
+  locationText: { flexShrink: 1 },
+  clearLocation: { alignSelf: 'center' },
   more: { alignSelf: 'flex-start' },
 })
