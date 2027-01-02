@@ -7,7 +7,7 @@ import { space } from './theme'
 /** Dissolves scrolling content into the surface at one side. Place inside the scroller's wrapper. */
 export function EdgeFade({ side }: { side: 'start' | 'end' }) {
   const color = useContext(SurfaceColor)
-  // Gradient ids are document-wide on the web, and `useId` colons break `url(#…)`.
+  // Strip non-word characters so `useId` colons do not break `url(#…)`.
   const id = `fade${useId().replace(/\W/g, '')}`
   const [from, to] = side === 'start' ? [1, 0] : [0, 1]
   return (

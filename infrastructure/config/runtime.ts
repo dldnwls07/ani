@@ -1,20 +1,19 @@
 // ============================================================
-// Runtime config - Values that differ between the Next.js and Expo clients
+// Runtime config - Environment values injected by the mobile app (and tests)
 // ============================================================
 import type { SupabaseClientOptions } from '@supabase/supabase-js'
 
 export interface RuntimeConfig {
   supabaseUrl?: string
   supabaseAnonKey?: string
-  /** Origin that serves /api/*. Empty means same-origin (web). */
+  /** Origin that serves /api/* (the Next.js API server). */
   apiBaseUrl: string
-  /** Where the OAuth provider returns to. Undefined means the current web origin. */
+  /** Deep-link URL where the OAuth provider returns to (e.g. couplecalendar://auth/callback). */
   oauthRedirectUrl?: string
   authOptions?: SupabaseClientOptions<'public'>['auth']
 }
 
 let runtimeConfig: RuntimeConfig = {
-  // Next.js only inlines NEXT_PUBLIC_* when the full expression is written out.
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   apiBaseUrl: '',

@@ -1,6 +1,6 @@
 // ============================================================
 // Supabase Client - Infrastructure layer
-// Lazy-initialized browser client
+// Lazy-initialized client configured via runtime.ts
 // ============================================================
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'

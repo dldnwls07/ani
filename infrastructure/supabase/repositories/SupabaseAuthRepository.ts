@@ -111,9 +111,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
     if (await isProviderOff(provider)) {
       return { data: null, error: AUTH_MESSAGES.provider_disabled }
     }
-    const redirectTo =
-      getRuntimeConfig().oauthRedirectUrl ??
-      (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined)
+    const redirectTo = getRuntimeConfig().oauthRedirectUrl
     const { data, error } = await supabaseBrowser.auth.signInWithOAuth({
       provider,
       options: redirectTo ? { redirectTo } : undefined,
