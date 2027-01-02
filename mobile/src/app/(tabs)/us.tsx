@@ -4,21 +4,22 @@ import { Link } from 'expo-router'
 import { addDays, format, formatDistanceToNowStrict, isValid, parseISO } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
+import { getScheduleKey } from '@/domain/schedule/utils/recurrence'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import type { User } from '@/domain/user/entities/User'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
-import { getScheduleKey, getScheduleShortTime } from '@/hooks/scheduleLabels'
+import { getScheduleShortTime } from '@/hooks/scheduleLabels'
 import { useSchedules } from '@/hooks/useSchedules'
-import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
+import { useMyStatus } from '@/hooks/useSessionActions'
 import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
+import { SettingsSheet } from '../../features/SettingsSheet'
 import { useToday } from '../../features/useToday'
 import type { IconName } from '../../ui/Icon'
-import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
+import { Badge, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { ChipRow } from '../../ui/ChipRow'
 import { Screen } from '../../ui/Screen'
-import { Sheet, useSheetBottomPadding } from '../../ui/Sheet'
 import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from '../../ui/theme'
 import { Touchable } from '../../ui/Touchable'
 
@@ -226,24 +227,6 @@ function TodayCard() {
   )
 }
 
-function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const paddingBottom = useSheetBottomPadding()
-  const { signingOut, error, signOut } = useSignOut()
-  return (
-    <Sheet visible={visible} onClose={onClose} title="설정">
-      <View style={[styles.settingsContent, { paddingBottom }]}>
-        <Notice message={error} />
-        <Button
-          kind="outline"
-          label="로그아웃"
-          loading={signingOut}
-          onPress={() => void signOut()}
-        />
-      </View>
-    </Sheet>
-  )
-}
-
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   names: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -264,7 +247,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   settings: { backgroundColor: colors.track, borderRadius: radius.full },
-  settingsContent: { gap: space.lg, padding: space.xl },
   daysCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   daysText: { flexShrink: 1, gap: space.xs },
   milestone: { alignSelf: 'center' },

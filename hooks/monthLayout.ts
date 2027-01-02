@@ -2,7 +2,8 @@ import { addDays, startOfDay } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { doesScheduleOverlapDay, getScheduleDaySpan } from '@/domain/schedule/utils/scheduleDate'
-import { getScheduleKey, getScheduleOwner } from './scheduleLabels'
+import { getScheduleKey } from '@/domain/schedule/utils/recurrence'
+import { getScheduleOwner } from './scheduleLabels'
 
 /** One bar of the month grid: a schedule or an anniversary. */
 export interface MonthItem {

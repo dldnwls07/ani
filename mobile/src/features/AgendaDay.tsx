@@ -2,12 +2,12 @@ import { ReactNode, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
+import { getScheduleKey } from '@/domain/schedule/utils/recurrence'
 import {
   ATTENDEE_LABELS,
   getColorLabel,
   getPrivacyLabel,
   getScheduleEndTime,
-  getScheduleKey,
   getScheduleOwner,
   getScheduleRecurrenceLabel,
   getScheduleShortTime,
@@ -114,7 +114,8 @@ function ScheduleRow({
   const timeLabel = getScheduleTimeLabel(schedule, day)
   // The time column already says it, unless the schedule spans days.
   const extraTime = endTime || timeLabel === shortTime ? null : timeLabel
-  const details = [extraTime, getScheduleRecurrenceLabel(schedule)].filter(Boolean).join(' · ')
+  const origin = schedule.isExternal ? '아이폰 달력' : null
+  const details = [extraTime, getScheduleRecurrenceLabel(schedule), origin].filter(Boolean).join(' · ')
 
   return (
     <Touchable
@@ -127,12 +128,13 @@ function ScheduleRow({
         timeLabel,
         privacy,
         getScheduleRecurrenceLabel(schedule),
+        origin,
         schedule.locationData?.name,
         schedule.description,
       ]
         .filter(Boolean)
         .join(', ')}
-      accessibilityHint="일정을 수정해요"
+      accessibilityHint={schedule.isExternal ? undefined : '일정을 수정해요'}
       onPress={onEdit}
     >
       <View style={styles.row}>

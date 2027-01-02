@@ -5,6 +5,10 @@ import UsScreen from '../src/app/(tabs)/us'
 
 jest.mock('@/infrastructure/di/usecases', () => ({
   realtimeClient: { subscribeToCoupleTable: () => () => {} },
+  deviceCalendarUseCase: {
+    isAvailable: () => false,
+    getEvents: async () => ({ data: [], error: null }),
+  },
   scheduleUseCase: { getSchedules: async () => ({ data: [], error: null }) },
 }))
 jest.mock('expo-router', () => ({

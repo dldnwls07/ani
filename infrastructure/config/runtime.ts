@@ -2,7 +2,9 @@
 // Runtime config - Environment values injected by the mobile app (and tests)
 // ============================================================
 import type { SupabaseClientOptions } from '@supabase/supabase-js'
+import { IDeviceCalendar } from '@/domain/schedule/ports/IDeviceCalendar'
 import { IReminderScheduler } from '@/domain/schedule/ports/IReminderScheduler'
+import { IDeviceStorage } from '@/domain/shared/ports/IDeviceStorage'
 
 export interface RuntimeConfig {
   supabaseUrl?: string
@@ -14,6 +16,9 @@ export interface RuntimeConfig {
   authOptions?: SupabaseClientOptions<'public'>['auth']
   /** Shows alerts on the device. Does nothing unless the app brings one. */
   reminderScheduler: IReminderScheduler
+  /** Null where the app cannot reach the calendar of the phone. */
+  deviceCalendar: IDeviceCalendar | null
+  deviceStorage: IDeviceStorage
 }
 
 let runtimeConfig: Readonly<RuntimeConfig> = Object.freeze({
@@ -21,6 +26,8 @@ let runtimeConfig: Readonly<RuntimeConfig> = Object.freeze({
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   apiBaseUrl: '',
   reminderScheduler: { requestPermission: async () => false, replaceAll: async () => {} },
+  deviceCalendar: null,
+  deviceStorage: { getItem: async () => null, setItem: async () => {} },
 })
 
 /** Meant to run once at start. The Supabase client is built again when it runs later than that. */

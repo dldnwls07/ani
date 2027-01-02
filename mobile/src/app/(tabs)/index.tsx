@@ -13,6 +13,7 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
 import { getPlacesInOrder, useDayRoute } from '@/hooks/useDayRoute'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { showToast } from '@/hooks/useToast'
 import { useScheduleMove } from '@/hooks/useScheduleMove'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
@@ -41,7 +42,8 @@ export default function CalendarScreen() {
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
   const openEdit = (schedule: Schedule) => {
-    if (!isMoving(schedule)) form.openEdit(schedule)
+    if (schedule.isExternal) showToast('아이폰 달력에서 온 일정은 그 달력에서 고쳐요')
+    else if (!isMoving(schedule)) form.openEdit(schedule)
   }
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)

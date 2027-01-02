@@ -19,6 +19,7 @@
     "android": {
       "package": "com.dldnwls07.couplecalendar",
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "blockedPermissions": ["android.permission.READ_CALENDAR", "android.permission.WRITE_CALENDAR"],
       "adaptiveIcon": {
         "backgroundColor": "#C24141",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,7 +41,14 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      ["expo-notifications", { "enableRemoteNotifications": false }]
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "고른 달력의 일정을 우리사이에서 보고, 우리사이 일정을 아이폰 달력에 넣기 위해 필요합니다.",
+          "remindersPermission": false
+        }
+      ]
     ],
     "experiments": {
       "tsconfigPaths": false

@@ -1,10 +1,16 @@
 import { useCallback, useState } from 'react'
-import { authUseCase, reminderUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { authUseCase, deviceCalendarUseCase, reminderUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useDatePlannerStore } from './useDatePlannerStore'
 import { useReminderStore } from './useReminderStore'
+import { showToast } from './useToast'
+
+async function clearPhoneCalendar(): Promise<void> {
+  const { error } = await attempt(() => deviceCalendarUseCase.clear(), '')
+  if (error !== null) showToast('아이폰 달력에 남은 일정을 지우지 못했어요')
+}
 
 export function clearSessionStores(): void {
   useAuthStore.getState().reset()
@@ -12,6 +18,7 @@ export function clearSessionStores(): void {
   useDatePlannerStore.getState().clear()
   useReminderStore.getState().reset()
   void attempt(() => reminderUseCase.clear(), '')
+  void clearPhoneCalendar()
 }
 
 export type SessionRefresh =

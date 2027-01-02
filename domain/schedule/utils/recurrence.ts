@@ -263,3 +263,8 @@ export function expandSchedules(stored: readonly Schedule[], range: DateRange): 
 export function isOccurrence({ recurrenceRule, recurringScheduleId, originalDate }: Schedule) {
   return Boolean(originalDate && (recurrenceRule || recurringScheduleId))
 }
+
+/** Occurrences of one series share its id. */
+export function getScheduleKey({ id, originalDate }: Schedule): string {
+  return `${id}-${originalDate ?? ''}`
+}

@@ -56,7 +56,7 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
   const startsAt = new Date(schedule.startDatetime)
   const start = getMinuteOfDay(startsAt)
   // What is left of a schedule from the day before has no start to move here.
-  const moveTo = isSameDay(startsAt, day) ? onMove : undefined
+  const moveTo = isSameDay(startsAt, day) && !schedule.isExternal ? onMove : undefined
   const drop = (next: number) => {
     if (next !== start) moveTo?.(next)
   }
