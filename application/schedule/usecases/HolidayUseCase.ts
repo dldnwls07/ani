@@ -1,7 +1,7 @@
 // ============================================================
 // HolidayUseCase - Public holidays from the server, kept on the phone (Pure Application layer)
 // ============================================================
-import { HolidayYears, parseHolidayYears } from '@/domain/shared/holidays'
+import { HolidayYears, parseHolidayYears, PublishedHolidays } from '@/domain/shared/holidays'
 import type { IApiClient } from '@/domain/shared/ports/IApiClient'
 import type { IDeviceStorage } from '@/domain/shared/ports/IDeviceStorage'
 import type { Result } from '@/domain/shared/types'
@@ -30,11 +30,20 @@ export class HolidayUseCase {
     const age = now - saved.checkedAt
     if (age >= 0 && age < CHECK_EVERY_MS) return { data: saved.years, error: null }
 
-    const { data, error } = await this.apiClient.post<{ data?: unknown }>('/api/holidays', {})
+    const { data, error } = await this.apiClient.post<{ data?: Partial<PublishedHolidays> }>('/api/holidays', {})
     if (error !== null) return { data: null, error }
-    const years = { ...saved.years, ...parseHolidayYears(data.data) }
-    await this.getStorage().setItem(STORAGE_KEY, JSON.stringify({ years, checkedAt: now }))
+    const years = { ...saved.years, ...parseHolidayYears(data.data?.years) }
+    await this.save({ years, checkedAt: data.data?.isComplete === true ? now : saved.checkedAt })
     return { data: years, error: null }
+  }
+
+  /** A phone that cannot keep them still shows them until the app closes. */
+  private async save(saved: Saved): Promise<void> {
+    try {
+      await this.getStorage().setItem(STORAGE_KEY, JSON.stringify(saved))
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   private async read(): Promise<Saved> {

@@ -12,8 +12,8 @@ export const createHolidaysHandler = (deps: HolidayDeps) =>
     name: 'holidays',
     rateLimit: { limit: 10, windowMs: 60_000 },
     async handle() {
-      const years = await deps.loadHolidays()
-      if (!years) throw new PlannerError('공휴일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
-      return years
+      const published = await deps.loadHolidays()
+      if (!published) throw new PlannerError('공휴일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
+      return published
     },
   })

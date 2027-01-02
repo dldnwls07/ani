@@ -8,6 +8,13 @@ import { formatLocalDate, isLocalDateString } from './localDate'
 /** Holiday names by local date, by year. A year that is missing is not known. */
 export type HolidayYears = Readonly<Record<string, Readonly<Record<string, string>>>>
 
+/** What the server answers with. */
+export interface PublishedHolidays {
+  readonly years: HolidayYears
+  /** False when a year could not be read just now, so it is missing or from before. */
+  readonly isComplete: boolean
+}
+
 const SUBSTITUTE = '대체공휴일'
 
 const HOLIDAYS: Readonly<Record<string, string>> = {
@@ -64,7 +71,7 @@ const HOLIDAYS: Readonly<Record<string, string>> = {
   '2028-01-27': '설날',
   '2028-01-28': '설날 연휴',
   '2028-03-01': '삼일절',
-  '2028-04-12': '국회의원 선거일',
+  '2028-04-12': '국회의원선거일',
   '2028-05-01': '노동절',
   '2028-05-02': '부처님오신날',
   '2028-05-05': '어린이날',
@@ -73,7 +80,7 @@ const HOLIDAYS: Readonly<Record<string, string>> = {
   '2028-08-15': '광복절',
   '2028-10-02': '추석 연휴',
   // Chuseok falls on National Foundation Day, which is why the 5th is off as well.
-  '2028-10-03': '추석',
+  '2028-10-03': '개천절 · 추석',
   '2028-10-04': '추석 연휴',
   '2028-10-05': SUBSTITUTE,
   '2028-10-09': '한글날',
@@ -83,9 +90,7 @@ const HOLIDAYS: Readonly<Record<string, string>> = {
 /** The public holiday on a local day, if it is one. A published year replaces the one in the app. */
 export function getHolidayName(day: Date, published: HolidayYears = {}): string | undefined {
   const date = formatLocalDate(day)
-  const days = published[date.slice(0, 4)]
-  if (!days) return HOLIDAYS[date]
-  return days[date] && (HOLIDAYS[date] ?? days[date])
+  return (published[date.slice(0, 4)] ?? HOLIDAYS)[date]
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
