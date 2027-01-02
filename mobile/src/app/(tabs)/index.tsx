@@ -11,6 +11,7 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
 import { getPlacesInOrder, useDayRoute } from '@/hooks/useDayRoute'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { useScheduleMove } from '@/hooks/useScheduleMove'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
@@ -31,7 +32,9 @@ export default function CalendarScreen() {
   const openCourse = useOpenCourse()
   const calendar = useCalendar()
   const { selectedDate, view, calendarDays, followToday } = calendar
-  const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
+  const loaded = useSchedules(calendar.visibleRange)
+  const { error, isLoaded, retry } = loaded
+  const { schedules, move } = useScheduleMove(loaded.schedules)
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
@@ -151,6 +154,7 @@ export default function CalendarScreen() {
               calendar.setSelectedDate(day)
               calendar.setView('day')
             }}
+            onMove={move}
           />
         )}
         {!isTimetable && (

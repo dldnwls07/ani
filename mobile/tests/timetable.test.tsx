@@ -27,7 +27,7 @@ const lunch = schedule('점심', new Date(2027, 0, 5, 12), new Date(2027, 0, 5, 
 })
 const trip = schedule('여행', TODAY, addDays(TODAY, 2), { isAllDay: true })
 
-const handlers = { onOpen: jest.fn(), onAdd: jest.fn(), onSelectDay: jest.fn() }
+const handlers = { onOpen: jest.fn(), onAdd: jest.fn(), onSelectDay: jest.fn(), onMove: jest.fn() }
 const show = (days: Date[], schedules: Schedule[], isComplete = true) =>
   render(
     <Timetable
@@ -57,6 +57,31 @@ it('adds a schedule at the tapped hour', async () => {
   await show([TODAY], [])
   await fireEvent.press(screen.getByTestId('hour-15', { includeHiddenElements: true }))
   expect(handlers.onAdd).toHaveBeenCalledWith(new Date(2027, 0, 5, 15))
+})
+
+it('moves a schedule by a quarter for screen readers, but not one that began the day before', async () => {
+  const night = schedule('야간', new Date(2027, 0, 4, 22), new Date(2027, 0, 5, 2))
+  await show([TODAY], [lunch, night])
+
+  const block = screen.getByRole('button', { name: /^점심/ })
+  expect(block.props.accessibilityActions.map(({ label }: { label: string }) => label)).toEqual([
+    '15분 앞으로',
+    '15분 뒤로',
+  ])
+  await fireEvent(block, 'accessibilityAction', { nativeEvent: { actionName: 'earlier' } })
+  expect(handlers.onMove).toHaveBeenCalledWith(lunch, 11 * 60 + 45)
+  expect(screen.getByRole('button', { name: /^야간/ }).props.accessibilityActions).toBeUndefined()
+})
+
+it('puts a schedule back that was lifted but not moved', async () => {
+  await show([TODAY], [lunch])
+  const block = screen.getByRole('button', { name: /^점심/ })
+  await fireEvent(block, 'longPress')
+  // The lifted block names the time it would start at.
+  expect(screen.getAllByText('12:00', { includeHiddenElements: true })).toHaveLength(2)
+  await fireEvent(block, 'pressOut')
+  expect(screen.getAllByText('12:00', { includeHiddenElements: true })).toHaveLength(1)
+  expect(handlers.onMove).not.toHaveBeenCalled()
 })
 
 it('shows when both are free, from now on', async () => {

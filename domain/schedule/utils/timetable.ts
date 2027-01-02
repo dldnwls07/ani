@@ -136,3 +136,12 @@ export function layoutDay(
   }
   return [...blocks, ...toBlocks(cluster)]
 }
+
+/** Steps in which a schedule is moved by hand. */
+export const MOVE_STEP_MINUTES = 15
+
+/** Where a schedule starts after it is moved by `delta` minutes: on a step, and still on its day. */
+export function getMovedStart(start: number, delta: number): number {
+  const snapped = Math.round((start + delta) / MOVE_STEP_MINUTES) * MOVE_STEP_MINUTES
+  return Math.min(DAY_MINUTES - MOVE_STEP_MINUTES, Math.max(0, snapped))
+}

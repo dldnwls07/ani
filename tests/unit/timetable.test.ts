@@ -3,6 +3,7 @@ import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
   fillsDay,
   getBusyMinutes,
+  getMovedStart,
   layoutDay,
   toWholeDays,
   type TimetableSide,
@@ -111,4 +112,13 @@ describe('layoutDay', () => {
     expect(noon.minutes).toEqual({ start: 720, end: 750 })
     expect(late.minutes).toEqual({ start: 1410, end: 1440 })
   })
+})
+
+describe('getMovedStart', () => {
+  it.each([
+    ['moves in quarters of an hour', 600, 20, 615],
+    ['puts an odd start on a step', 607, 15, 615],
+    ['stops at midnight', 30, -90, 0],
+    ['stays on the day', 1400, 300, 1425],
+  ])('%s', (_name, start, delta, expected) => expect(getMovedStart(start, delta)).toBe(expected))
 })
