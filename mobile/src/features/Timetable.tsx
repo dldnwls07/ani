@@ -245,11 +245,10 @@ function AllDayRow({ days, items, onOpen }: Pick<TimetableProps, 'days' | 'items
 const styles = StyleSheet.create({
   table: {
     flex: 1,
-    marginHorizontal: -space.md,
+    // Edge to edge like the month grid: cancels the screen's side padding.
+    marginHorizontal: -space.xl,
     paddingRight: space.xs,
     backgroundColor: colors.card,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
     overflow: 'hidden',
   },
   head: {
