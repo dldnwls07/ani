@@ -183,7 +183,7 @@ export default function CalendarScreen() {
             style={styles.filterChip}
           />
         )}
-        {view === 'day' && routeButton}
+        {view === 'day' && routeButton && <View style={styles.dayRoute}>{routeButton}</View>}
         {isTimetable && !isLoaded && schedules.length === 0 && (
           <LoadingRow label="일정을 불러오고 있어요" />
         )}
@@ -320,6 +320,8 @@ const styles = StyleSheet.create({
   },
   dayTitle: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
   pillCta: { borderRadius: radius.full },
+  /** A row, so the button keeps its own width instead of stretching across the screen. */
+  dayRoute: { flexDirection: 'row' },
   filterChip: { alignSelf: 'flex-start' },
   suggest: {
     flexDirection: 'row',

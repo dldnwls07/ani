@@ -193,7 +193,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   cell: {
-    width: '16.6667%',
+    // Rounded down: six cells of 16.6667% add up to more than the row, and the sixth wraps.
+    width: '16.66%',
     minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',

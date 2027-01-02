@@ -8,6 +8,7 @@ import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { deviceCalendarUseCase } from '@/infrastructure/di/usecases'
 import { AgendaDay } from '../src/features/AgendaDay'
 import { ColorFields } from '../src/features/ColorFields'
+import { ColorPicker } from '../src/features/ColorPicker'
 import { DeviceCalendarSettings } from '../src/features/DeviceCalendarSettings'
 import { MonthBars } from '../src/features/MonthBars'
 import { TimetableBlockView } from '../src/features/TimetableBlockView'
@@ -115,6 +116,14 @@ describe('custom schedule and Apple Calendar colors', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: '기본 색' }))
     expect(setColor).toHaveBeenCalledWith(null)
+  })
+
+  it('fits six custom color swatches in a row', async () => {
+    await render(<ColorPicker value={null} previewLabel="일정" onChange={jest.fn()} />)
+
+    const cell = StyleSheet.flatten(screen.getByRole('button', { name: '#C24141 색상' }).props.style)
+    const width = parseFloat(cell.width)
+    expect(Math.floor(100 / width)).toBe(6)
   })
 
   it('shows Apple Calendar colors in DeviceCalendarSettings and saves per-calendar overrides', async () => {
