@@ -16,7 +16,7 @@ export default function CourseScreen() {
   // The partner may have answered, or a new day begun, since the tab was last open.
   useFocusEffect(useCallback(() => reload(), [reload]))
 
-  if (result) return <CourseResult result={result} remaining={setup?.remaining ?? null} />
+  if (result) return <CourseResult remaining={setup?.remaining ?? null} />
 
   // What the partner avoids must be known before a course is made, so nothing is asked until then.
   // A later reload that fails keeps the answers given so far.

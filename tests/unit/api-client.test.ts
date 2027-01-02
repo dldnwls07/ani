@@ -73,14 +73,13 @@ describe('DatePlannerUseCase', () => {
       scheduleType,
     }) as Schedule
 
-  it('sends only what the target day needs, no private details, and reports verification from the server', async () => {
+  it('sends only what the target day needs, and no private details', async () => {
     const secretSeries: Schedule = {
       ...schedule('secret series', 20, 'PRIVATE'),
       recurrenceRule: 'FREQ=WEEKLY',
     }
     const fetchMock = stubFetch(200, {
-      data: { title: '코스', items: [] },
-      meta: { verified: true },
+      data: { id: { day: '2026-12-27', number: 1 }, courses: [], swapsLeft: 3, lacksMeal: false },
     })
     const planner = new DatePlannerUseCase(
       {
@@ -92,7 +91,7 @@ describe('DatePlannerUseCase', () => {
       new ApiClient(authWith('token'))
     )
 
-    const { data } = await planner.getAIRecommendation('c1', '2026-12-27')
+    const { error } = await planner.getAIRecommendation('c1', '2026-12-27')
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body))
     const time = { startDatetime: at(27, 14), endDatetime: at(27, 16) }
     expect(body.schedules).toEqual([
@@ -100,7 +99,7 @@ describe('DatePlannerUseCase', () => {
       time,
       time,
     ])
-    expect(data?.verified).toBe(true)
+    expect(error).toBeNull()
   })
 })
 

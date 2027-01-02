@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react'
+import type { CourseFood } from '@/domain/course/entities/CourseAnswers'
+import type { Place, PlaceKind } from '@/domain/course/entities/DateCourse'
+import { placeSearchUseCase } from '@/infrastructure/di/usecases'
+
+interface Found {
+  places: Place[] | null
+  error: string | null
+}
+
+const NO_FOODS: CourseFood[] = []
+
+/** Places of an area by kind. Kept only while the screen is open, so nothing is stored. */
+export function useNearbyPlaces(area: string, kind: PlaceKind, foods: CourseFood[] = NO_FOODS) {
+  const [found, setFound] = useState<Partial<Record<PlaceKind, Found>>>({})
+  const current = found[kind]
+  const isMissing = !current
+
+  useEffect(() => {
+    if (!isMissing) return
+    let isCurrent = true
+    void placeSearchUseCase
+      .findNearby(area, kind, foods)
+      .catch(() => ({ data: null, error: '장소를 불러오지 못했습니다.' }))
+      .then(({ data, error }) => {
+        if (isCurrent) setFound((all) => ({ ...all, [kind]: { places: data, error } }))
+      })
+    return () => {
+      isCurrent = false
+    }
+  }, [area, kind, foods, isMissing])
+
+  return {
+    places: current?.places ?? null,
+    error: current?.error ?? null,
+    isLoading: isMissing,
+    retry: () => setFound((all) => ({ ...all, [kind]: undefined })),
+  }
+}

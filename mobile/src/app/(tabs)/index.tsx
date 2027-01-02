@@ -8,11 +8,13 @@ import { toMonthItems } from '@/hooks/monthLayout'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
+import { getPlacesInOrder, useDayRoute } from '@/hooks/useDayRoute'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
+import { RouteSheet } from '../../features/RouteSheet'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
 import { useOpenCourse } from '../../features/useOpenCourse'
 import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
@@ -52,6 +54,8 @@ export default function CalendarScreen() {
         )
       : [selectedDate]
   const selectedSchedules = schedulesOn(selectedDate)
+  const route = useDayRoute()
+  const places = getPlacesInOrder(selectedSchedules)
   const selectedSavedAnniversaries = anniversaries.savedOn(selectedDate)
   const selectedMilestones = anniversaries.milestonesOn(selectedDate)
   const isEmpty =
@@ -124,6 +128,7 @@ export default function CalendarScreen() {
         }
       >
         <Notice message={error} onRetry={retry} />
+        <Notice message={route.error} onDismiss={route.clearError} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
         {view !== 'agenda' && (
           // The grid takes the full width: the seven columns need it for titles.
@@ -150,6 +155,17 @@ export default function CalendarScreen() {
             />
           </View>
         ))}
+        {view !== 'agenda' && places.length > 1 && (
+          <Button
+            small
+            kind="soft"
+            icon="location_on"
+            label="이날 경로 보기"
+            loading={route.isLoading}
+            onPress={() => void route.open(places)}
+            style={styles.route}
+          />
+        )}
         {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
         {isLoaded && !error && isEmpty && (
           <View style={styles.suggest}>
@@ -187,6 +203,7 @@ export default function CalendarScreen() {
         anniversaryForm={anniversaries.form}
         day={selectedDate}
       />
+      <RouteSheet stops={route.stops} onClose={route.close} />
       <CalendarViewSheet
         visible={isViewSheetOpen}
         value={view}
@@ -212,6 +229,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   agenda: { gap: space.xs, paddingTop: space.xs },
+  route: { alignSelf: 'flex-start', borderRadius: radius.full },
   pillCta: { borderRadius: radius.full },
   suggest: {
     flexDirection: 'row',

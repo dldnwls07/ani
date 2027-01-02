@@ -19,6 +19,8 @@ export const MAX_AREA_LENGTH = 30
 export const MAX_AVOID_LENGTH = 60
 /** Courses one account can ask for in a day. `consume_course_quota` in the database enforces it. */
 export const DAILY_COURSE_LIMIT = 3
+/** Places the AI swaps in one recommendation. `consume_course_swap` in the database enforces it. */
+export const SWAPS_PER_RECOMMENDATION = 3
 
 /** Lasting tastes of one person, saved and filled in the next time. */
 export interface DatePreferences {
@@ -56,7 +58,7 @@ export const EMPTY_ANSWERS: CourseAnswers = {
   partnerAvoid: '',
 }
 
-function isOneOf<T extends string>(options: readonly T[], value: unknown): value is T {
+export function isOneOf<T extends string>(options: readonly T[], value: unknown): value is T {
   return (options as readonly unknown[]).includes(value)
 }
 
@@ -66,13 +68,13 @@ function parseChoice<T extends string>(options: readonly T[], value: unknown): T
   return isOneOf(options, value) ? value : undefined
 }
 
-function parseChoices<T extends string>(options: readonly T[], value: unknown): T[] | undefined {
+export function parseChoices<T extends string>(options: readonly T[], value: unknown): T[] | undefined {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value) || value.length > options.length) return undefined
   return value.every((item) => isOneOf(options, item)) ? [...new Set(value)] : undefined
 }
 
-function parseText(maxLength: number, value: unknown): string | undefined {
+export function parseText(maxLength: number, value: unknown): string | undefined {
   if (value === undefined || value === null) return ''
   if (typeof value !== 'string') return undefined
   const text = value.replace(/\s+/g, ' ').trim()

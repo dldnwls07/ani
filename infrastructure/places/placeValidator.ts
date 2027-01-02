@@ -1,7 +1,8 @@
 import { sanitizeExternalUrl } from '@/domain/shared/url'
+import type { Coordinates, Place } from '@/domain/course/entities/DateCourse'
 import { isInArea } from '@/infrastructure/places/courseArea'
 
-export interface PlaceResult {
+export interface PlaceResult extends Partial<Coordinates> {
   name: string
   address: string
   roadAddress?: string
@@ -30,6 +31,8 @@ interface NaverLocalItem {
   roadAddress?: string
   category?: string
   telephone?: string
+  mapx?: string
+  mapy?: string
 }
 
 interface KakaoLocalDocument {
@@ -39,9 +42,24 @@ interface KakaoLocalDocument {
   category_name?: string
   place_url?: string
   phone?: string
+  x?: string
+  y?: string
+}
+
+/** Nothing when the service left them out, so a place is never drawn at 0, 0. */
+function parseCoordinates(lng: unknown, lat: unknown, scale = 1): Partial<Coordinates> {
+  const result = { lat: Number(lat) / scale, lng: Number(lng) / scale }
+  const isInKorea = result.lat > 32 && result.lat < 39.5 && result.lng > 124 && result.lng < 132.5
+  return isInKorea ? result : {}
+}
+
+export function toPlace({ name, address, roadAddress, mapUrl, source, lat, lng }: PlaceResult): Place {
+  return { name, address: roadAddress || address, mapUrl, source, lat, lng }
 }
 
 const DEFAULT_FETCH_TIMEOUT_MS = 6000
+/** Five is the most Naver gives. */
+const RESULT_COUNT = { naver: 5, kakao: 10 }
 const NAVER_LOCAL_SEARCH_URL = 'https://naverapihub.apigw.ntruss.com/search/v1/local'
 
 const NAVER_MAP_SEARCH_URL = 'https://map.naver.com/p/search'
@@ -165,7 +183,7 @@ export async function searchNaver(
 
   const query = area ? `${placeName} ${area}` : placeName
   // `random` is Naver's name for the order of accuracy.
-  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=5&sort=random&format=json`
+  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=${RESULT_COUNT.naver}&sort=random&format=json`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -203,6 +221,7 @@ export async function searchNaver(
             phone: item.telephone ?? '',
             source: 'naver' as const,
             verified: true,
+            ...parseCoordinates(item.mapx, item.mapy, 1e7),
           }
         }),
       quotaExceeded: false,
@@ -226,7 +245,7 @@ export async function searchKakao(
   }
 
   const query = area ? `${area} ${placeName}` : placeName
-  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=5`
+  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=${RESULT_COUNT.kakao}`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -262,6 +281,7 @@ export async function searchKakao(
           phone: doc.phone ?? '',
           source: 'kakao' as const,
           verified: true,
+          ...parseCoordinates(doc.x, doc.y),
         })),
       quotaExceeded: false,
       failed: false,

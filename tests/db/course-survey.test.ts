@@ -1,10 +1,10 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DAILY_COURSE_LIMIT } from '@/domain/course/entities/CourseAnswers'
+import { DAILY_COURSE_LIMIT, SWAPS_PER_RECOMMENDATION } from '@/domain/course/entities/CourseAnswers'
 import { createTestDb, runAs, SCHEMA_SQL, USER_A, USER_B, USER_X } from './testDb'
 
 const COUPLE = '10000000-0000-0000-0000-000000000001'
-const CONSUME = 'SELECT consume_course_quota() AS left'
+const CONSUME = `SELECT (consume_course_quota()->>'left')::INT AS left`
 const save = (user: string, avoid = '고수') =>
   `INSERT INTO date_preferences(user_id, avoid) VALUES ('${user}', '${avoid}')
    ON CONFLICT (user_id) DO UPDATE SET avoid = EXCLUDED.avoid`
@@ -71,12 +71,43 @@ describe('date course survey', () => {
 
   it.each([
     'UPDATE course_usage SET used_count = 0',
+    `UPDATE course_usage SET swap_counts = '{0,0,0}'`,
     'DELETE FROM course_usage',
     'TRUNCATE course_usage',
     `INSERT INTO course_usage VALUES ('${USER_A}', '2030-01-01', -100)`,
   ])('refuses to change usage directly: %s', async (query) => {
     await runAs(db, USER_A, CONSUME)
     expect(await runAs(db, USER_A, query)).toMatchObject({ ok: false })
+  })
+
+  const swap = (number: number, daysAgo = 0) =>
+    `SELECT consume_course_swap((NOW() AT TIME ZONE 'Asia/Seoul')::DATE - ${daysAgo}, ${number}) AS left`
+
+  it('limits swaps for each recommendation on its own', async () => {
+    await runAs(db, USER_A, CONSUME)
+    await runAs(db, USER_A, CONSUME)
+    const left: unknown[] = []
+    for (let i = 0; i <= SWAPS_PER_RECOMMENDATION; i += 1) {
+      const result = await runAs<{ left: number }>(db, USER_A, swap(1))
+      left.push(result.ok && result.rows[0].left)
+    }
+    expect(left).toEqual([2, 1, 0, -1])
+    expect(await runAs(db, USER_A, swap(2))).toMatchObject({ rows: [{ left: 2 }] })
+  })
+
+  it('has no swaps for recommendations that were not made, are old, or belong to others', async () => {
+    await runAs(db, USER_A, CONSUME)
+    await db.exec(`INSERT INTO course_usage(user_id, used_on, used_count) VALUES
+      ('${USER_A}', (NOW() AT TIME ZONE 'Asia/Seoul')::DATE - 1, 1),
+      ('${USER_A}', (NOW() AT TIME ZONE 'Asia/Seoul')::DATE - 2, 1)`)
+    const none = { rows: [{ left: -1 }] }
+    for (const number of [0, -1, 2, 99]) {
+      expect(await runAs(db, USER_A, swap(number))).toMatchObject(none)
+    }
+    expect(await runAs(db, USER_B, swap(1))).toMatchObject(none)
+    expect(await runAs(db, USER_A, swap(1, 2))).toMatchObject(none)
+    expect(await runAs(db, USER_A, swap(1, 1))).toMatchObject({ rows: [{ left: 2 }] })
+    expect(await runAs(db, null, swap(1), 'anon')).toMatchObject({ ok: false })
   })
 
   it('refuses to count for someone who is not signed in', async () => {

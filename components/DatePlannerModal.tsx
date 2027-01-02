@@ -3,6 +3,8 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { Heart, Sparkles, Calendar, Check, X, Loader2, ArrowRight, ShieldCheck, Info, AlertCircle } from 'lucide-react'
 import { useDateCourse } from '@/hooks/useDateCourse'
+import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
+import { showToast } from '@/hooks/useToast'
 import { getPlaceCategoryLabel } from '@/hooks/wishCategories'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { format } from 'date-fns'
@@ -12,7 +14,6 @@ export function DatePlannerModal() {
   const {
     isOpen,
     isGenerating,
-    isVerified,
     result,
     generateError,
     localDate,
@@ -24,7 +25,12 @@ export function DatePlannerModal() {
     addToCalendar,
     reset,
     close,
-  } = useDateCourse()
+  } = useDateCourse({
+    onSaved: () => {
+      useDatePlannerStore.getState().clear()
+      showToast('데이트 코스를 캘린더에 담았어요')
+    },
+  })
 
   return (
     <AnimatePresence>
@@ -138,14 +144,12 @@ export function DatePlannerModal() {
                   )}
 
                   <div className="bg-white p-8 rounded-[3rem] shadow-sm border border-gray-100 relative overflow-hidden">
-                    {isVerified && (
-                      <div className="absolute top-0 right-0 bg-green-500 px-6 py-2 rounded-bl-3xl flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-white" />
-                        <span className="text-[10px] font-black text-white uppercase tracking-wider">
-                          실제 장소 확인됨
-                        </span>
-                      </div>
-                    )}
+                    <div className="absolute top-0 right-0 bg-green-500 px-6 py-2 rounded-bl-3xl flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-white" />
+                      <span className="text-[10px] font-black text-white uppercase tracking-wider">
+                        실제 장소 확인됨
+                      </span>
+                    </div>
                     <div className="text-center space-y-3 mt-4">
                       <h3 className="text-2xl font-black text-gray-800 leading-tight">{result.title}</h3>
                       <div className="flex items-center justify-center gap-2">
@@ -158,7 +162,6 @@ export function DatePlannerModal() {
 
                   <div className="space-y-4">
                     {result.items.map((item, idx) => {
-                      const isAI = item.isAI !== false
                       const safeMapUrl = sanitizeExternalUrl(item.mapUrl)
                       return (
                         <motion.div
@@ -166,17 +169,11 @@ export function DatePlannerModal() {
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: idx * 0.1 }}
-                          className={`p-6 rounded-[2.5rem] border shadow-sm flex items-start gap-5 group transition-all ${
-                            isAI
-                              ? 'bg-white border-gray-100 hover:border-rose-200'
-                              : 'bg-gray-50 border-gray-200 opacity-80'
-                          }`}
+                          className="p-6 rounded-[2.5rem] border shadow-sm flex items-start gap-5 group transition-all X"
                         >
                           <div className="flex flex-col items-center gap-2 shrink-0">
                             <div
-                              className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xs ${
-                                isAI ? 'bg-rose-50 text-rose-500' : 'bg-gray-200 text-gray-500'
-                              }`}
+                              className="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xs bg-rose-50 text-rose-500"
                             >
                               {item.time}
                             </div>
@@ -188,30 +185,24 @@ export function DatePlannerModal() {
                           <div className="flex-1 min-w-0 pt-1">
                             <div className="flex items-center justify-between mb-2">
                               <span
-                                className={`px-3 py-1 text-[10px] font-black rounded-full uppercase tracking-wider flex items-center gap-1 ${
-                                  isAI ? 'bg-rose-50 text-rose-400' : 'bg-gray-200 text-gray-500'
-                                }`}
+                                className="px-3 py-1 text-[10px] font-black rounded-full uppercase tracking-wider flex items-center gap-1 bg-rose-50 text-rose-400"
                               >
-                                {isAI ? <Sparkles className="w-3 h-3" /> : <Calendar className="w-3 h-3" />}
-                                {isAI ? getPlaceCategoryLabel(item.category) : '기존 일정'}
+                                <Sparkles className="w-3 h-3" />
+                                {getPlaceCategoryLabel(item.category)}
                               </span>
                             </div>
                             <h4
-                              className={`text-lg font-black flex items-center gap-2 truncate ${
-                                isAI ? 'text-gray-800' : 'text-gray-500'
-                              }`}
+                              className="text-lg font-black flex items-center gap-2 truncate text-gray-800"
                             >
                               {item.place}
                             </h4>
                             <p
-                              className={`text-sm font-bold mt-2 leading-relaxed ${
-                                isAI ? 'text-gray-500' : 'text-gray-400 italic'
-                              }`}
+                              className="text-sm font-bold mt-2 leading-relaxed text-gray-500"
                             >
                               {item.recommendation}
                             </p>
 
-                            {isAI && safeMapUrl && (
+                            {safeMapUrl && (
                               <a
                                 href={safeMapUrl}
                                 target="_blank"

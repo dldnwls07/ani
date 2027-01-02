@@ -8,6 +8,7 @@ import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUse
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { CourseSurveyUseCase } from '@/application/course/usecases/CourseSurveyUseCase'
 import { DatePlannerUseCase } from '@/application/course/usecases/DatePlannerUseCase'
+import { PlaceSearchUseCase } from '@/application/course/usecases/PlaceSearchUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { IRealtimeClient } from '@/domain/shared/ports/IRealtimeClient'
 import { ApiClient } from '@/infrastructure/http/ApiClient'
@@ -38,6 +39,8 @@ export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
 export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
 export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
+export const placeSearchUseCase = new PlaceSearchUseCase(apiClient)
+
 export const datePlannerUseCase = new DatePlannerUseCase(
   scheduleRepository,
   wishlistRepository,

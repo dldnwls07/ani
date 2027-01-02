@@ -1,12 +1,21 @@
 import { NextResponse } from 'next/server'
 import { checkRateLimit, requireAuthenticatedUser } from '@/infrastructure/api/authGuard'
-import { consumeCourseQuota } from '@/infrastructure/api/courseQuota'
+import { getCourseQuota } from '@/infrastructure/api/courseQuota'
 import {
-  assertPlannerConfigured,
-  PlannerError,
-  runDatePlannerHarness,
-} from '@/infrastructure/ai/datePlannerHarness'
-import { DAILY_COURSE_LIMIT, parseCourseAnswers } from '@/domain/course/entities/CourseAnswers'
+  isCalendarDate,
+  readJsonObject,
+  throwQuotaUnavailable,
+  toErrorResponse,
+} from '@/infrastructure/api/routeHelpers'
+import { runDatePlannerHarness } from '@/infrastructure/ai/datePlannerHarness'
+import { PlannerError } from '@/infrastructure/ai/plannerError'
+import { assertPlannerConfigured } from '@/infrastructure/ai/plannerModel'
+import {
+  DAILY_COURSE_LIMIT,
+  parseCourseAnswers,
+  SWAPS_PER_RECOMMENDATION,
+} from '@/domain/course/entities/CourseAnswers'
+import type { Recommendation } from '@/domain/course/entities/DateCourse'
 import { getFreeRanges, MinuteRange } from '@/domain/course/utils/freeTime'
 
 interface IncomingSchedule {
@@ -29,24 +38,9 @@ interface IncomingWishlist {
 const MAX_SCHEDULES = 50
 const MAX_WISHLISTS = 30
 const MAX_TEXT_LENGTH = 120
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const RATE_LIMIT = { limit: 5, windowMs: 60_000 }
 const MINUTE_MS = 60_000
 const DAY_MINUTES = 24 * 60
-
-function isValidCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  )
-}
 
 function truncate(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return ''
@@ -60,19 +54,11 @@ export async function POST(req: Request) {
   const rate = checkRateLimit(`date-planner:${auth.user.id}`, RATE_LIMIT)
   if (!rate.allowed) return rate.errorResponse
 
-  let body: Record<string, unknown>
-  try {
-    const raw: unknown = await req.json()
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return NextResponse.json({ error: '잘못된 요청 본문입니다.' }, { status: 400 })
-    }
-    body = raw as Record<string, unknown>
-  } catch {
-    return NextResponse.json({ error: 'JSON 본문을 해석할 수 없습니다.' }, { status: 400 })
-  }
+  const { body, errorResponse } = await readJsonObject(req)
+  if (errorResponse) return errorResponse
 
   const targetDate = typeof body.targetDate === 'string' ? body.targetDate.trim() : ''
-  if (!DATE_PATTERN.test(targetDate) || !isValidCalendarDate(targetDate)) {
+  if (!isCalendarDate(targetDate)) {
     return NextResponse.json(
       { error: 'targetDate는 유효한 YYYY-MM-DD 날짜여야 합니다.' },
       { status: 400 }
@@ -144,25 +130,29 @@ export async function POST(req: Request) {
     assertPlannerConfigured()
 
     // From here on the request costs money, so it is counted even if no course comes out of it.
-    const remaining = await consumeCourseQuota(auth.token).catch((error: unknown) => {
-      console.error('[DatePlanner API] Quota check failed:', error)
-      throw new PlannerError('추천 횟수를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.', 503)
-    })
-    if (remaining < 0) {
+    const { day, left } = await getCourseQuota()
+      .takeRecommendation(auth.token)
+      .catch(throwQuotaUnavailable)
+    if (left < 0) {
       throw new PlannerError(
         `오늘 추천 ${DAILY_COURSE_LIMIT}번을 모두 썼어요. 내일 다시 받을 수 있어요.`,
         429
       )
     }
 
-    return NextResponse.json(
-      await runDatePlannerHarness({ targetDate, freeRanges, scheduleHints, savedPlaces, answers })
-    )
-  } catch (error: unknown) {
-    if (error instanceof PlannerError) {
-      return NextResponse.json({ error: error.message }, { status: error.statusCode })
+    const recommendation: Recommendation = {
+      id: { day, number: DAILY_COURSE_LIMIT - left },
+      swapsLeft: SWAPS_PER_RECOMMENDATION,
+      ...(await runDatePlannerHarness({
+        targetDate,
+        freeRanges,
+        scheduleHints,
+        savedPlaces,
+        answers,
+      })),
     }
-    console.error('[DatePlanner API] Unexpected error:', error)
-    return NextResponse.json({ error: '데이트 코스 생성 중 오류가 발생했습니다.' }, { status: 500 })
+    return NextResponse.json({ data: recommendation })
+  } catch (error: unknown) {
+    return toErrorResponse(error, 'DatePlanner API')
   }
 }

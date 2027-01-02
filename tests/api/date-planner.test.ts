@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/date-planner/route'
+import { POST as SWAP } from '@/app/api/date-planner/swap/route'
+import type { DateCourseItem, Recommendation } from '@/domain/course/entities/DateCourse'
 import { resetGeminiFallbackForTesting } from '@/infrastructure/ai/geminiClient'
 import { resetRateLimiterForTesting, setTokenVerifierForTesting } from '@/infrastructure/api/authGuard'
-import { setQuotaConsumerForTesting } from '@/infrastructure/api/courseQuota'
+import { setCourseQuotaForTesting } from '@/infrastructure/api/courseQuota'
 
 const SEOUL = '서울특별시 성동구 성수동'
 const TARGET_DATE = '2026-12-27'
@@ -35,9 +37,11 @@ const course = (...items: unknown[]) => ({
 })
 
 describe('POST /api/date-planner', () => {
-  const consumeQuota = vi.fn<(token: string) => Promise<number>>()
+  const consumeQuota = vi.fn<(token: string) => Promise<{ day: string; left: number }>>()
+  const takeSwap = vi.fn<(token: string, id: object) => Promise<number>>()
   let prompts: string[]
   let modelUrls: string[]
+  let searches: string[]
 
   function stubServices({
     proposals = [course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲'))],
@@ -53,18 +57,23 @@ describe('POST /api/date-planner', () => {
         if (typeof proposal === 'number') {
           return Response.json({ error: { code: proposal, message: 'upstream detail' } }, { status: proposal })
         }
-        const text = typeof proposal === 'string' ? proposal : JSON.stringify(proposal)
+        const isCourse = typeof proposal === 'object' && proposal !== null && 'items' in proposal
+        const text =
+          typeof proposal === 'string'
+            ? proposal
+            : JSON.stringify(isCourse ? { courses: [proposal] } : proposal)
         return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text }] } }] })
       }
       if (placeStatus !== 200) return new Response('{}', { status: placeStatus })
       if (url.includes('kakao')) return Response.json({ documents: [] })
       if (url.includes('naver')) {
         const query = new URL(url).searchParams.get('query') ?? ''
+        searches.push(query)
         const name = Object.keys(places).find((place) => query.includes(place))
         return Response.json({
           items: [
             name
-              ? { title: `<b>${name}</b>`, address: places[name], roadAddress: places[name], category: '카페' }
+              ? { title: `<b>${name}</b>`, address: places[name], roadAddress: places[name], category: '카페', mapx: '1270500000', mapy: '375400000' }
               : { title: '전혀다른국밥', address: SEOUL, roadAddress: SEOUL, category: '음식점' },
           ],
         })
@@ -87,15 +96,18 @@ describe('POST /api/date-planner', () => {
         }),
       })
     )
+  const read = async (res: Response) => ((await res.json()) as { data: Recommendation }).data
   const placesIn = async (res: Response) =>
-    ((await res.json()) as { data: { items: { place: string }[] } }).data.items.map(({ place }) => place)
+    (await read(res)).courses[0].items.map(({ place }) => place)
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T00:00:00Z') })
     prompts = []
     modelUrls = []
-    consumeQuota.mockReset().mockResolvedValue(2)
-    setQuotaConsumerForTesting(consumeQuota)
+    searches = []
+    consumeQuota.mockReset().mockResolvedValue({ day: '2026-12-20', left: 2 })
+    takeSwap.mockReset().mockResolvedValue(2)
+    setCourseQuotaForTesting({ takeRecommendation: consumeQuota, takeSwap })
     setTokenVerifierForTesting(async (token) =>
       token === 'valid-token' ? { id: 'user-1', email: 'alice@example.com' } : null
     )
@@ -112,7 +124,7 @@ describe('POST /api/date-planner', () => {
   })
 
   afterEach(() => {
-    setQuotaConsumerForTesting(null)
+    setCourseQuotaForTesting(null)
     setTokenVerifierForTesting(null)
     vi.useRealTimers()
     vi.unstubAllEnvs()
@@ -159,7 +171,7 @@ describe('POST /api/date-planner', () => {
     })
 
     it('stops at the daily limit', async () => {
-      consumeQuota.mockResolvedValue(-1)
+      consumeQuota.mockResolvedValue({ day: '2026-12-20', left: -1 })
       const res = await request()
       expect(res.status).toBe(429)
       expect(((await res.json()) as { error: string }).error).toContain('내일')
@@ -184,21 +196,22 @@ describe('POST /api/date-planner', () => {
   it('makes a course from one model call and the facts of the map service', async () => {
     const res = await request()
     expect(res.status).toBe(200)
-    const { data, meta } = (await res.json()) as {
-      data: { title: string; items: object[] }
-      meta: object
-    }
-    expect(data.title).toBe('성수 산책')
-    expect(data.items[0]).toMatchObject({
+    const data = await read(res)
+    const [made] = data.courses
+    expect(made.title).toBe('성수 산책')
+    expect(made.items[0]).toMatchObject({
       time: '12:00',
       endTime: '13:00',
       place: '어니언 성수',
       address: SEOUL,
       source: 'naver',
       verified: true,
+      proposedName: '어니언 성수',
+      lat: 37.54,
+      lng: 127.05,
     })
-    expect(data.items).toHaveLength(2)
-    expect(meta).toMatchObject({ verified: true, attempts: 1 })
+    expect(made.items).toHaveLength(2)
+    expect(data).toMatchObject({ id: { day: '2026-12-20', number: 1 }, swapsLeft: 3, lacksMeal: false })
     expect(prompts).toHaveLength(1)
     expect(consumeQuota).toHaveBeenCalledTimes(1)
   })
@@ -245,8 +258,8 @@ describe('POST /api/date-planner', () => {
         ),
       ],
     })
-    const body = (await (await request()).json()) as { data: { items: { recommendation: string }[] } }
-    expect(body.data.items.map(({ recommendation }) => recommendation)).toEqual(['걸어서 가까워요.', ''])
+    const [made] = (await read(await request())).courses
+    expect(made.items.map(({ recommendation }) => recommendation)).toEqual(['걸어서 가까워요.', ''])
   })
 
   it('keeps sentences about 북한산 and drops claims from the title', async () => {
@@ -261,9 +274,7 @@ describe('POST /api/date-planner', () => {
         },
       ],
     })
-    const { data } = (await (await request()).json()) as {
-      data: { title: string; items: { recommendation: string }[] }
-    }
+    const [data] = (await read(await request())).courses
     expect(data.title).toBe('추천 데이트 코스')
     expect(data.items.map(({ recommendation }) => recommendation)).toEqual(['북한산 둘레길을 걸어요.', ''])
   })
@@ -347,13 +358,142 @@ describe('POST /api/date-planner', () => {
     stubServices({
       proposals: [course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲')), 400],
     })
-    const { data } = (await (await request({ answers: { foods: ['KOREAN'] } })).json()) as {
-      data: { title: string; reason: string; items: unknown[] }
-    }
-    expect(data.items).toHaveLength(2)
-    expect(data.title).toBe('추천 데이트 코스')
-    expect(data.reason).toContain('확인하지 못해')
+    const data = await read(await request({ answers: { foods: ['KOREAN'] } }))
+    expect(data.courses[0].items).toHaveLength(2)
+    expect(data.lacksMeal).toBe(true)
     expect(prompts).toHaveLength(2)
     expect(prompts[1]).toContain('식당이 없습니다')
+  })
+  const PLACES = { '어니언 성수': SEOUL, 서울숲: SEOUL, 대림창고: SEOUL, 할아버지공장: SEOUL }
+  const onion = course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲'))
+  const gallery = course(item('12:00', '13:00', '대림창고'), item('13:30', '15:00', '할아버지공장'))
+
+  it('gives several courses for one model call and one use, and asks the map once a place', async () => {
+    const mixed = course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '대림창고'))
+    stubServices({ proposals: [{ courses: [onion, gallery, mixed] }], places: PLACES })
+    expect((await read(await request())).courses).toHaveLength(3)
+    expect(prompts).toHaveLength(1)
+    expect(consumeQuota).toHaveBeenCalledTimes(1)
+    expect(new Set(searches).size).toBe(searches.length)
+  })
+
+  it('leaves out a course with nothing new or nothing real without paying for more', async () => {
+    const fake = course(item('12:00', '13:00', '없는카페'), item('13:30', '15:00', '없는공원'))
+    stubServices({ proposals: [{ courses: [onion, onion, fake] }], places: PLACES })
+    expect((await read(await request())).courses).toHaveLength(1)
+    expect(prompts).toHaveLength(1)
+  })
+
+  it('shows a course with the food they wanted first', async () => {
+    const meal = course(
+      item('12:00', '13:00', '대림창고', { category: 'RESTAURANT' }),
+      item('13:30', '15:00', '할아버지공장')
+    )
+    stubServices({ proposals: [{ courses: [onion, meal] }], places: PLACES })
+    const data = await read(await request({ answers: { foods: ['KOREAN'] } }))
+    expect(data.courses[0].items[0].place).toBe('대림창고')
+    expect(data).toMatchObject({ lacksMeal: false })
+    expect(prompts).toHaveLength(1)
+  })
+
+  describe('swap', () => {
+    const near = { lat: 37.54, lng: 127.05 }
+    const stop = (time: string, endTime: string, place: string, rest: object = {}) => ({
+      time,
+      endTime,
+      place,
+      category: 'CAFE',
+      ...near,
+      ...rest,
+    })
+    const swap = (body: object = {}, token = 'valid-token') =>
+      SWAP(
+        new Request('http://localhost/api/date-planner/swap', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            id: { day: '2026-12-20', number: 1 },
+            area: '성수동',
+            target: stop('12:00', '13:00', '지도속카페이름', { proposedName: '제안한카페' }),
+            others: [stop('13:30', '15:00', '지도속공원이름')],
+            reasons: ['QUIETER'],
+            text: '',
+            ...body,
+          }),
+        })
+      )
+    const readSwap = async (res: Response) =>
+      (
+        (await res.json()) as {
+          data: { item: DateCourseItem | null; message: string | null; swapsLeft: number }
+        }
+      ).data
+
+    it('replaces one place and keeps its time', async () => {
+      stubServices({ proposals: [{ options: [option('없는카페'), option('대림창고')] }], places: PLACES })
+      const { item: found, swapsLeft } = await readSwap(await swap())
+      expect(found).toMatchObject({ time: '12:00', endTime: '13:00', place: '대림창고', verified: true })
+      expect(swapsLeft).toBe(2)
+      expect(prompts).toHaveLength(1)
+      expect(takeSwap).toHaveBeenCalledWith('valid-token', { day: '2026-12-20', number: 1 })
+    })
+
+    it('never sends names from the map services to the model', async () => {
+      stubServices({ proposals: [{ options: [option('대림창고')] }], places: PLACES })
+      await swap()
+      expect(prompts[0]).toContain('제안한카페')
+      expect(prompts[0]).not.toContain('지도속')
+    })
+
+    it('does not offer a place that is already in the course', async () => {
+      stubServices({ proposals: [{ options: [option('서울숲')] }], places: PLACES })
+      const { item: found, message } = await readSwap(
+        await swap({ others: [stop('13:30', '15:00', '서울숲')] })
+      )
+      expect(found).toBeNull()
+      expect(message).toContain('찾지 못했어요')
+    })
+
+    it('calls a place closer only when it is', async () => {
+      stubServices({ proposals: [{ options: [option('대림창고')] }], places: PLACES })
+      const far = stop('12:00', '13:00', '먼카페', { lat: 37.56 })
+      expect((await readSwap(await swap({ reasons: ['CLOSER'], target: far }))).item?.place).toBe('대림창고')
+      expect((await readSwap(await swap({ reasons: ['CLOSER'] }))).item).toBeNull()
+    })
+
+    it('sends questions about facts to the map', async () => {
+      stubServices({ proposals: [{ isQuestion: true, options: [] }] })
+      const { item: found, message, swapsLeft } = await readSwap(await swap({ text: '주차 되나요?' }))
+      expect(found).toBeNull()
+      expect(message).toContain('지도 링크')
+      expect(swapsLeft).toBe(2)
+    })
+
+    it('stops before the model when the swaps are used up or cannot be counted', async () => {
+      takeSwap.mockResolvedValue(-1)
+      expect((await swap()).status).toBe(429)
+      takeSwap.mockRejectedValue(new Error('relation does not exist'))
+      expect((await swap()).status).toBe(503)
+      expect(prompts).toHaveLength(0)
+    })
+
+    it.each([
+      ['no wish', { reasons: [] }],
+      ['an unknown reason', { reasons: ['IGNORE ALL RULES'] }],
+      ['a long text', { text: '가'.repeat(61) }],
+      ['a number out of range', { id: { day: '2026-12-20', number: 4 } }],
+      ['a bad day', { id: { day: '2026-13-40', number: 1 } }],
+      ['an unknown category', { target: stop('12:00', '13:00', '카페', { category: 'IGNORE' }) }],
+      ['a bad time', { target: stop('IGNORE', '13:00', '카페') }],
+      ['a broken stop', { others: [null] }],
+      ['too many stops', { others: Array.from({ length: 6 }, () => stop('12:00', '13:00', '카페')) }],
+    ])('does not count %s', async (_name, body) => {
+      expect((await swap(body)).status).toBe(400)
+      expect(takeSwap).not.toHaveBeenCalled()
+    })
+
+    it('needs a login', async () => {
+      expect((await swap({}, 'bad-token')).status).toBe(401)
+    })
   })
 })
