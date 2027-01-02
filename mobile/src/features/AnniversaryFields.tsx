@@ -1,19 +1,16 @@
 import { ReactNode } from 'react'
-import { useAnniversaryForm } from '@/hooks/useAnniversaryForm'
+import type { AnniversaryForm } from '@/hooks/useAnniversaryForm'
 import { FormGroup, FormTitleInput, SheetForm } from '../ui/Form'
 import { Button, Notice, SwitchRow } from '../ui/primitives'
 import { DateField } from './ScheduleRangeFields'
 
 interface AnniversaryFieldsProps {
-  initialDay: Date
-  onSaved: () => void
+  form: AnniversaryForm
   /** Shown above the fields. */
   top?: ReactNode
 }
 
-export function AnniversaryFields({ initialDay, onSaved, top }: AnniversaryFieldsProps) {
-  const form = useAnniversaryForm({ initialDay, onSaved })
-
+export function AnniversaryFields({ form, top }: AnniversaryFieldsProps) {
   return (
     <SheetForm
       footer={

@@ -61,6 +61,23 @@ export function setSessionAutoRefresh(enabled: boolean): void {
 const SIGN_OUT_FAILED =
   '로그아웃하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.'
 
+/**
+ * Ends a session that cannot be read and always opens the sign-in. Even when the old session could
+ * not be ended, signing in replaces it, and staying would leave no way out of the error screen.
+ */
+export function useSignInAgain() {
+  const [leaving, setLeaving] = useState(false)
+
+  const signInAgain = useCallback(async () => {
+    setLeaving(true)
+    await attempt(() => authUseCase.signOut(), SIGN_OUT_FAILED)
+    discardPendingRefreshes()
+    clearSessionStores()
+  }, [])
+
+  return { leaving, signInAgain }
+}
+
 /** Stays signed in when signing out fails: the saved session would come back on the next start. */
 export function useSignOut() {
   const [signingOut, setSigningOut] = useState(false)

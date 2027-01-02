@@ -14,14 +14,9 @@ interface WishSheetProps {
 
 export function WishSheet({ visible, onClose, onSaved }: WishSheetProps) {
   const paddingBottom = useSheetBottomPadding()
-  const form = useWishForm({
-    onSaved: (wish) => {
-      onSaved(wish)
-      onClose()
-    },
-  })
+  const form = useWishForm({ onSaved, onDone: onClose })
   const close = () => {
-    form.clearError()
+    form.leave()
     onClose()
   }
 

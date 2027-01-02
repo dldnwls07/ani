@@ -82,6 +82,10 @@ describe('a new schedule', () => {
     await run((f) => f.repeat?.setRule({ frequency: 'WEEKLY', interval: 1, until: '2020-01-01' }))
     await run((f) => f.save())
     expect(form().error).toContain('반복 종료일')
+
+    await run((f) => f.repeat?.setRule({ frequency: 'WEEKLY', interval: 1, until: '20270-01-01' }))
+    await run((f) => f.save())
+    expect(form().error).toContain('다시 확인')
     expect(useCase.createSchedule).not.toHaveBeenCalled()
   })
 

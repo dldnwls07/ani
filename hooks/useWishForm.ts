@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { WishCategory, WishItem } from '@/domain/wishlist/entities/WishItem'
 import { wishlistUseCase } from '@/infrastructure/di/usecases'
@@ -7,8 +7,19 @@ import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { showToast } from './useToast'
 
-/** State of the form that saves a place. Lives in the sheet, so typing does not redraw the list. */
-export function useWishForm({ onSaved }: { onSaved: (wish: WishItem) => void }) {
+const FAILED = '장소를 저장하지 못했습니다'
+
+/**
+ * State of the form that saves a place. Lives in the sheet, so typing does not redraw the list.
+ * `onSaved` always runs, `onDone` only when the sheet has not been closed since.
+ */
+export function useWishForm({
+  onSaved,
+  onDone,
+}: {
+  onSaved: (wish: WishItem) => void
+  onDone: () => void
+}) {
   const userId = useAuthStore((s) => s.user?.id)
   const coupleId = useCoupleStore((s) => s.couple?.id)
   const [title, setTitle] = useState('')
@@ -16,7 +27,21 @@ export function useWishForm({ onSaved }: { onSaved: (wish: WishItem) => void }) 
   const [category, setCategory] = useState<WishCategory>('RESTAURANT')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Changes when the sheet closes, so a late answer leaves the next entry alone. */
+  const visit = useRef(0)
   const canSave = title.trim().length > 0 && !saving
+
+  const clearText = () => {
+    setTitle('')
+    setUrl('')
+  }
+
+  /** Keeps what was typed for the next time, unless it is being saved right now. */
+  const leave = () => {
+    visit.current += 1
+    setError(null)
+    if (saving) clearText()
+  }
 
   const save = async () => {
     if (!canSave || !userId || !coupleId) return
@@ -28,6 +53,7 @@ export function useWishForm({ onSaved }: { onSaved: (wish: WishItem) => void }) 
       return
     }
 
+    const current = visit.current
     setSaving(true)
     const { data, error: saveError } = await attempt(
       () =>
@@ -42,13 +68,15 @@ export function useWishForm({ onSaved }: { onSaved: (wish: WishItem) => void }) 
     )
     setSaving(false)
     if (saveError !== null) {
-      setError(`장소를 저장하지 못했습니다: ${saveError}`)
+      if (current === visit.current) setError(`${FAILED}: ${saveError}`)
+      else showToast(FAILED)
       return
     }
-    setTitle('')
-    setUrl('')
     onSaved(data)
     showToast('장소를 저장했어요')
+    if (current !== visit.current) return
+    clearText()
+    onDone()
   }
 
   return {
@@ -61,7 +89,7 @@ export function useWishForm({ onSaved }: { onSaved: (wish: WishItem) => void }) 
     saving,
     canSave,
     error,
-    clearError: () => setError(null),
+    leave,
     save,
   }
 }

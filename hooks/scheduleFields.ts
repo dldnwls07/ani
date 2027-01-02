@@ -15,7 +15,7 @@ import {
   toEditableRange,
   toStoredRange,
 } from '@/domain/schedule/utils/scheduleDate'
-import { formatLocalDate } from '@/domain/shared/localDate'
+import { formatLocalDate, isLocalDateString } from '@/domain/shared/localDate'
 import { getDeviceTimeZone } from '@/domain/shared/timeZone'
 import { DateRange, Result, UUID } from '@/domain/shared/types'
 
@@ -81,6 +81,9 @@ export function toChanges(
   }
   if (recurrence && !canRepeat(stored)) {
     return { data: null, error: '1년이 넘는 일정은 반복할 수 없습니다.' }
+  }
+  if (recurrence?.until && !isLocalDateString(recurrence.until)) {
+    return { data: null, error: '반복 종료일을 다시 확인해 주세요.' }
   }
   if (recurrence?.until && recurrence.until < formatLocalDate(range.start)) {
     return { data: null, error: '반복 종료일이 시작일보다 빠릅니다.' }

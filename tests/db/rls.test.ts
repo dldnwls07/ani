@@ -105,6 +105,23 @@ describe('access rules', () => {
       )
     })
 
+    it('repairs rows from before the constraints instead of failing on them', async () => {
+      await db.exec(`
+        ALTER TABLE schedules DROP CONSTRAINT schedules_type_check, DROP CONSTRAINT schedules_times_check,
+          ALTER COLUMN is_all_day DROP NOT NULL;
+        ALTER TABLE wishlists DROP CONSTRAINT wishlists_category_check;
+        INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, schedule_type, is_all_day)
+        VALUES ('${coupleId}', '${USER_A}', 'Old', '2027-01-05T12:00Z', '2027-01-05T11:00Z', 'SECRET', NULL);
+        INSERT INTO wishlists(couple_id, creator_id, title, category) VALUES ('${coupleId}', '${USER_A}', 'Old', 'HOTEL');
+      `)
+      await db.exec(SCHEMA_SQL)
+      const schedules = 'SELECT schedule_type, is_all_day, end_datetime = start_datetime AS is_instant FROM schedules'
+      expect((await db.query(schedules)).rows).toEqual([
+        { schedule_type: 'PRIVATE', is_all_day: false, is_instant: true },
+      ])
+      expect((await db.query('SELECT category FROM wishlists')).rows).toEqual([{ category: 'ETC' }])
+    })
+
     it('shows visitors without a login nothing, and lets them do nothing', async () => {
       await insertSchedule(USER_A, 'Date Night')
       for (const table of ['profiles', 'couples', 'schedules', 'wishlists', 'anniversaries', 'messages']) {

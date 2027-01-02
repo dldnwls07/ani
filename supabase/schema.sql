@@ -859,12 +859,18 @@ $$;
 -- Allowed values (migrations/20270102210000_value_constraints.sql)
 -- ============================================================
 -- The values the apps rely on, so no client can store a row that they cannot read.
+-- Rows from before are repaired to what the apps already show for them.
 UPDATE public.schedules SET is_all_day = FALSE WHERE is_all_day IS NULL;
-UPDATE public.schedules SET schedule_type = 'PRIVATE' WHERE schedule_type IS NULL;
+UPDATE public.schedules SET end_datetime = start_datetime WHERE end_datetime < start_datetime;
+-- Nobody knows who may see these, so only their creator does.
+UPDATE public.schedules SET schedule_type = 'PRIVATE'
+  WHERE schedule_type IS NULL OR schedule_type NOT IN ('SHARED', 'PRIVATE', 'HIDDEN');
 UPDATE public.anniversaries SET is_recurring = TRUE WHERE is_recurring IS NULL;
 UPDATE public.wishlists SET agreed_by = '{}' WHERE agreed_by IS NULL;
-UPDATE public.wishlists SET category = 'ETC' WHERE category IS NULL;
-UPDATE public.messages SET message_type = 'TEXT' WHERE message_type IS NULL;
+UPDATE public.wishlists SET category = 'ETC'
+  WHERE category IS NULL OR category NOT IN ('CAFE', 'RESTAURANT', 'EXHIBITION', 'TRIP', 'ETC');
+UPDATE public.messages SET message_type = 'TEXT'
+  WHERE message_type IS NULL OR message_type NOT IN ('TEXT', 'IMAGE', 'SYSTEM');
 
 ALTER TABLE public.couples
   DROP CONSTRAINT IF EXISTS couples_invite_code_check,

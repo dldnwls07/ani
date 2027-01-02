@@ -1,25 +1,33 @@
 import { act, renderHook } from '@testing-library/react-native'
+import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { DateCourseItem } from '@/domain/course/entities/DateCourse'
 import type { CoupleTableSubscription } from '@/domain/shared/ports/IRealtimeClient'
+import type { Result } from '@/domain/shared/types'
 import type { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
+import { useAnniversaryForm } from '@/hooks/useAnniversaryForm'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useDateCourse } from '@/hooks/useDateCourse'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
+import { useSignInAgain } from '@/hooks/useSessionActions'
+import { useToast } from '@/hooks/useToast'
+import { useWishForm } from '@/hooks/useWishForm'
 import { useWishlist } from '@/hooks/useWishlist'
 import {
   anniversaryUseCase,
+  authUseCase,
   realtimeClient,
   scheduleUseCase,
   wishlistUseCase,
 } from '@/infrastructure/di/usecases'
 
 jest.mock('@/infrastructure/di/usecases', () => ({
-  anniversaryUseCase: { getAnniversaries: jest.fn(), deleteAnniversary: jest.fn() },
+  anniversaryUseCase: { addAnniversary: jest.fn(), getAnniversaries: jest.fn(), deleteAnniversary: jest.fn() },
+  authUseCase: { signOut: jest.fn() },
   realtimeClient: { subscribeToCoupleTable: jest.fn() },
   scheduleUseCase: { createSchedule: jest.fn() },
-  wishlistUseCase: { getWishlist: jest.fn(), toggleAgree: jest.fn() },
+  wishlistUseCase: { createWish: jest.fn(), getWishlist: jest.fn(), toggleAgree: jest.fn() },
 }))
 
 const OFFLINE = new Error('offline')
@@ -69,6 +77,63 @@ describe('useWishlist', () => {
     expect(wishlistUseCase.getWishlist).toHaveBeenCalledTimes(1)
     await act(async () => onDelete('w'))
     expect(wishlistUseCase.getWishlist).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('entry forms', () => {
+  /** A request that ends when the test says so. */
+  function deferred<T>() {
+    let finish!: (value: T) => void
+    const promise = new Promise<T>((resolve) => (finish = resolve))
+    return { promise, finish }
+  }
+  const callbacks = () => ({ onSaved: jest.fn(), onDone: jest.fn() })
+  const toast = () => useToast.getState().toast?.message
+
+  it('leaves the next wish alone when an earlier one is saved late', async () => {
+    const request = deferred<Result<WishItem>>()
+    jest.mocked(wishlistUseCase.createWish).mockReturnValue(request.promise)
+    const on = callbacks()
+    const { result } = await renderHook(() => useWishForm(on))
+    await act(async () => result.current.setTitle('A'))
+    await act(async () => void result.current.save())
+    await act(async () => result.current.leave())
+    await act(async () => result.current.setTitle('B'))
+    expect(result.current.canSave).toBe(false)
+
+    await act(async () => request.finish({ data: wish, error: null }))
+    expect(on.onSaved).toHaveBeenCalledWith(wish)
+    expect(on.onDone).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({ title: 'B', canSave: true })
+  })
+
+  it('reports an anniversary that failed after the sheet was closed, and never saves it twice', async () => {
+    const request = deferred<Result<Anniversary>>()
+    const add = jest.mocked(anniversaryUseCase.addAnniversary).mockReturnValue(request.promise)
+    const on = callbacks()
+    const { result } = await renderHook(() => useAnniversaryForm({ initialDay: new Date(2027, 0, 5), ...on }))
+    await act(async () => result.current.setTitle('생일'))
+    await act(async () => void result.current.save())
+    await act(async () => result.current.reset())
+    await act(async () => result.current.setTitle('생일'))
+    await act(async () => void result.current.save())
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(add.mock.calls[0][0].date).toBe('2027-01-05')
+
+    await act(async () => request.finish({ data: null, error: 'offline' }))
+    expect(toast()).toBe('기념일을 저장하지 못했습니다')
+    expect(result.current).toMatchObject({ error: null, title: '생일', canSave: true })
+    expect(on.onSaved).not.toHaveBeenCalled()
+  })
+})
+
+describe('useSignInAgain', () => {
+  it('opens the sign-in even when the old session cannot be ended', async () => {
+    jest.mocked(authUseCase.signOut).mockResolvedValue({ data: null, error: 'storage' })
+    useAuthStore.setState({ user: null, isAuthenticated: false, isInitialized: true, sessionError: '읽지 못함' })
+    const { result } = await renderHook(() => useSignInAgain())
+    await act(async () => result.current.signInAgain())
+    expect(useAuthStore.getState()).toMatchObject({ sessionError: null, isInitialized: true, isAuthenticated: false })
   })
 })
 

@@ -49,14 +49,18 @@ function readSchedules(raw: unknown, toDayMinute: (time: number) => number) {
   for (const schedule of parseList(raw, 'schedules', MAX_SCHEDULES)) {
     const startsAt = Date.parse(String(schedule.startDatetime))
     const endsAt = Date.parse(String(schedule.endDatetime))
+    const title = truncate(schedule.title)
     // A course on top of a schedule that was left out without a word would be worse than none.
-    if (!(startsAt <= endsAt)) throw badRequest('일정의 시간이 올바르지 않습니다.')
+    if (Number.isNaN(startsAt) || Number.isNaN(endsAt)) {
+      throw badRequest(`일정${title && ` "${title}"`}의 시간을 읽을 수 없습니다. 일정을 확인해 주세요.`)
+    }
 
-    const range = { start: toDayMinute(startsAt), end: toDayMinute(endsAt) }
+    // The calendar shows a schedule that ends before it starts as its start, so it counts as that.
+    const range = { start: toDayMinute(startsAt), end: toDayMinute(Math.max(startsAt, endsAt)) }
     // A schedule that fills the day (a trip, a holiday) says where they are, not that they are busy.
     if (range.end - range.start < DAY_MINUTES) busy.push(range)
     const location = schedule.locationData as { name?: unknown } | null | undefined
-    const hint = [truncate(schedule.title), truncate(location?.name)].filter(Boolean)
+    const hint = [title, truncate(location?.name)].filter(Boolean)
     if (hint.length > 0) scheduleHints.push(hint.join(' / '))
   }
   return { busy, scheduleHints }

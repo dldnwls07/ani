@@ -1,17 +1,17 @@
 'use client'
 
-import { useSignOut } from '@/hooks/useSessionActions'
+import { useSignInAgain } from '@/hooks/useSessionActions'
 import type { SessionFailure } from '@/hooks/useSessionSync'
 
 /** Shown instead of a page while the saved session cannot be read. */
 export function SessionErrorNotice({ failure }: { failure: SessionFailure }) {
-  const { signingOut, error, signOut } = useSignOut()
-  const isBusy = failure.isRetrying || signingOut
+  const { leaving, signInAgain } = useSignInAgain()
+  const isBusy = failure.isRetrying || leaving
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-white p-10 text-center space-y-4">
       <p role="alert" className="text-sm font-bold text-red-500">
-        {error ?? failure.message}
+        {failure.message}
       </p>
       <button
         type="button"
@@ -24,12 +24,12 @@ export function SessionErrorNotice({ failure }: { failure: SessionFailure }) {
       </button>
       <button
         type="button"
-        onClick={() => void signOut()}
+        onClick={() => void signInAgain()}
         disabled={isBusy}
-        aria-busy={signingOut}
+        aria-busy={leaving}
         className="px-5 py-2.5 text-gray-500 text-xs font-bold disabled:opacity-50"
       >
-        로그아웃
+        다시 로그인하기
       </button>
     </div>
   )

@@ -33,7 +33,7 @@ export function toUserMessage({ code = '', message = '' }: SupabaseFailure): str
   // Our own functions raise Korean texts for the person, and English ones for developers.
   if (code === RAISED_IN_A_FUNCTION && /[가-힣]/.test(message)) return message
   // postgrest-js reports a request that never got an answer as an error without a code.
-  if (!code && /fetch|network/i.test(message)) {
+  if (!code && /fetch|network|load failed/i.test(message)) {
     return '서버에 연결하지 못했습니다. 네트워크 상태를 확인해 주세요.'
   }
   return MESSAGES[code] ?? UNKNOWN

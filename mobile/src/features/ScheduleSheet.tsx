@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { ATTENDEE_OPTIONS, EDIT_SCOPE_OPTIONS, getDeleteLabel } from '@/hooks/scheduleLabels'
+import { useAnniversaryForm } from '@/hooks/useAnniversaryForm'
 import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { FormGroup, FormRow, FormTextRow, FormTitleInput, SheetForm } from '../ui/Form'
 import { Button, Notice, Segmented, SwitchRow } from '../ui/primitives'
@@ -28,8 +29,15 @@ export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetPr
   const [kind, setKind] = useState<EntryKind>('schedule')
   const isEdit = form.editing !== null
 
+  const anniversary = useAnniversaryForm({
+    initialDay: day,
+    onSaved: onAnniversarySaved,
+    onDone: () => close(),
+  })
+
   const close = () => {
     form.close()
+    anniversary.reset()
     setKind('schedule')
   }
 
@@ -42,14 +50,7 @@ export function ScheduleSheet({ form, day, onAnniversarySaved }: ScheduleSheetPr
       {kind === 'schedule' || isEdit ? (
         <ScheduleFields form={form} top={switcher} />
       ) : (
-        <AnniversaryFields
-          initialDay={day}
-          onSaved={() => {
-            onAnniversarySaved()
-            close()
-          }}
-          top={switcher}
-        />
+        <AnniversaryFields form={anniversary} top={switcher} />
       )}
     </Sheet>
   )

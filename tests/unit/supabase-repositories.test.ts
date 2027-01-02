@@ -136,6 +136,7 @@ describe('messages for failures', () => {
     ['a broken rule', { code: '23514', message: 'violates check constraint' }, /^입력한 내용/],
     ['an expired login', { code: 'PGRST303', message: 'JWT expired' }, /^로그인이 만료/],
     ['no connection', { message: 'TypeError: Network request failed' }, /^서버에 연결하지/],
+    ['no connection in Safari', { message: 'TypeError: Load failed' }, /^서버에 연결하지/],
     ['anything else', { code: 'XX000', message: 'internal' }, /^요청을 처리하지/],
   ])('translates %s', (_name, failure, expected) => {
     expect(toUserMessage(failure)).toMatch(expected)

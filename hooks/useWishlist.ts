@@ -24,6 +24,8 @@ export function useWishlist() {
     let active = true
     void attempt(() => wishlistUseCase.getWishlist(coupleId), TRY_LATER).then(({ data, error }) => {
       if (!active) return
+      // The newest answer is the one that is shown.
+      setAgreeError(null)
       if (error !== null) {
         setLoadError(`저장한 장소를 불러오지 못했습니다: ${error}`)
         return
@@ -71,7 +73,7 @@ export function useWishlist() {
             setLoadError(null)
             reload()
           },
-    error: loadError ?? agreeError,
+    error: agreeError ?? loadError,
     clearError: () => {
       setLoadError(null)
       setAgreeError(null)

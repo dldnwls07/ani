@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import { useSignOut } from '@/hooks/useSessionActions'
+import { useSignInAgain } from '@/hooks/useSessionActions'
 import { Button, Notice } from '../ui/primitives'
 import { space } from '../ui/theme'
 import { EntryScreen } from './EntryScreen'
@@ -12,18 +12,18 @@ interface SessionErrorScreenProps {
 
 /** The saved session could not be read, so nobody knows yet whether to show the app or the sign-in. */
 export function SessionErrorScreen({ message, isRetrying, onRetry }: SessionErrorScreenProps) {
-  const { signingOut, error, signOut } = useSignOut()
+  const { leaving, signInAgain } = useSignInAgain()
   return (
     <EntryScreen title="다시 연결하기" subtitle="저장된 내용은 그대로 있어요">
       <View style={styles.actions}>
-        <Notice message={error ?? message} />
-        <Button label="다시 시도" loading={isRetrying} disabled={signingOut} onPress={onRetry} />
+        <Notice message={message} />
+        <Button label="다시 시도" loading={isRetrying} disabled={leaving} onPress={onRetry} />
         <Button
           kind="outline"
-          label="로그아웃"
-          loading={signingOut}
+          label="다시 로그인하기"
+          loading={leaving}
           disabled={isRetrying}
-          onPress={() => void signOut()}
+          onPress={() => void signInAgain()}
         />
       </View>
     </EntryScreen>

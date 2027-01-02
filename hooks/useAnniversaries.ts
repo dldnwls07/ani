@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Anniversary } from '@/domain/couple/entities/Anniversary'
 import { doesAnniversaryOccurOn, getMilestones } from '@/domain/couple/utils/anniversary'
 import { anniversaryUseCase } from '@/infrastructure/di/usecases'
@@ -15,7 +15,7 @@ export function useAnniversaries() {
   const [anniversaries, setAnniversaries] = useState<readonly Anniversary[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loadCount, setLoadCount] = useState(0)
-  const [removingId, setRemovingId] = useState<string | null>(null)
+  const removing = useRef(new Set<string>())
 
   useEffect(() => {
     if (!coupleId) return
@@ -38,13 +38,13 @@ export function useAnniversaries() {
   const milestonesOn = (day: Date) => (connectionDate ? getMilestones(connectionDate, day) : [])
 
   const remove = async (id: string) => {
-    if (removingId) return
-    setRemovingId(id)
+    if (removing.current.has(id)) return
+    removing.current.add(id)
     const { error: deleteError } = await attempt(
       () => anniversaryUseCase.deleteAnniversary(id),
       TRY_LATER
     )
-    setRemovingId(null)
+    removing.current.delete(id)
     if (deleteError !== null) {
       setError(`기념일을 삭제하지 못했습니다: ${deleteError}`)
       return
