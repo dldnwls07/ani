@@ -249,6 +249,25 @@ describe('POST /api/date-planner', () => {
     expect(body.data.items.map(({ recommendation }) => recommendation)).toEqual(['걸어서 가까워요.', ''])
   })
 
+  it('keeps sentences about 북한산 and drops claims from the title', async () => {
+    stubServices({
+      proposals: [
+        {
+          ...course(
+            item('12:00', '13:00', '어니언 성수', { recommendation: '북한산 둘레길을 걸어요.' }),
+            item('13:30', '15:00', '서울숲', { recommendation: '늘 한산한 곳이에요.' })
+          ),
+          title: '3만원으로 즐기는 성수',
+        },
+      ],
+    })
+    const { data } = (await (await request()).json()) as {
+      data: { title: string; items: { recommendation: string }[] }
+    }
+    expect(data.title).toBe('추천 데이트 코스')
+    expect(data.items.map(({ recommendation }) => recommendation)).toEqual(['북한산 둘레길을 걸어요.', ''])
+  })
+
   it('tries once more with the reasons, then counts as one use', async () => {
     stubServices({
       proposals: [

@@ -4,8 +4,10 @@ import {
   generateGeminiText,
 } from '@/infrastructure/ai/geminiClient'
 import { buildCoursePrompt, COURSE_PERSONA, CoursePromptInput } from '@/infrastructure/ai/coursePrompt'
+import { keepOneArea } from '@/infrastructure/places/courseArea'
 import {
   getPlaceProviderStatus,
+  PlaceCheck,
   PlaceResult,
   verifySinglePlace,
 } from '@/infrastructure/places/placeValidator'
@@ -57,7 +59,7 @@ export class PlannerError extends Error {
 const VALID_CATEGORIES = new Set(['RESTAURANT', 'CAFE', 'WALK', 'EXHIBITION', 'ETC'])
 const TOTAL_BUDGET_MS = 45000
 const PER_CALL_TIMEOUT_MS = 20000
-/** Every attempt is a paid call, so there is one retry and nothing else calls the model. */
+/** Every attempt is a paid call. The Gemini client may add one on the fallback model. */
 const MAX_ATTEMPTS = 2
 const MAX_STOPS = 6
 const MAX_OPTIONS = 3
@@ -97,20 +99,13 @@ function text(value: unknown): string {
 }
 
 /** Things no search result confirms, which the model is told to leave out but sometimes writes. */
-const UNVERIFIABLE_CLAIM = /\d\s*(만|천)?\s*원|영업|휴무|예약|할인|웨이팅|평점|별점|붐비|한산|한적|줄 서/
+const UNVERIFIABLE_CLAIM = /\d\s*(만|천)?\s*원|영업|휴무|예약|할인|웨이팅|평점|별점|붐비|(?<![북남])한산|한적|줄 서/
 
 function dropUnverifiableClaims(value: string): string {
   return value
     .split(/(?<=[.!?])\s+/)
     .filter((sentence) => !UNVERIFIABLE_CLAIM.test(sentence))
     .join(' ')
-}
-
-/** The model wraps long forms and the two map services differ: 서울특별시 and 서울, 충청남도 and 충남. */
-function getRegion({ address, roadAddress }: PlaceResult): string {
-  const first = (roadAddress || address || '').trim().split(/\s+/)[0] ?? ''
-  const long = /^(충청|전라|경상)([남북])도$/.exec(first)
-  return long ? `${long[1][0]}${long[2]}` : first.slice(0, 2)
 }
 
 function parseOptions(raw: unknown): PlaceOption[] {
@@ -161,8 +156,6 @@ function pickFittingStops(
   return fitting
 }
 
-type PlaceCheck = Awaited<ReturnType<typeof verifySinglePlace>>
-
 /** Looks the options up in order and stops at the first one a map service knows. */
 async function findFirstOption(
   { options }: ProposedStop,
@@ -179,8 +172,12 @@ async function findFirstOption(
   }
   return found
 
-  function lookUp({ place }: PlaceOption) {
-    return verifySinglePlace(place, area, Math.min(PLACE_TIMEOUT_MS, getRemainingMs(deadlineMs)))
+  async function lookUp({ place }: PlaceOption): Promise<PlaceCheck> {
+    const timeoutMs = Math.min(PLACE_TIMEOUT_MS, deadlineMs - Date.now())
+    // Out of time only loses this stop. The ones already found still make a course.
+    return timeoutMs > 0
+      ? verifySinglePlace(place, area, timeoutMs)
+      : { matched: null, quotaExceeded: false, allProvidersFailed: true }
   }
 }
 
@@ -188,6 +185,7 @@ async function findFirstOption(
 async function verifyStops(
   stops: ProposedStop[],
   area: string,
+  requestedArea: string,
   deadlineMs: number,
   problems: string[]
 ): Promise<VerifiedDateItem[]> {
@@ -203,8 +201,9 @@ async function verifyStops(
       : new PlannerError('장소 검증 API 호출에 실패했습니다. 잠시 후 다시 시도해 주세요.', 503)
   }
 
+  const places = found.map(({ check }) => check.matched).filter((p): p is PlaceResult => p !== null)
+  const nearby = new Set(keepOneArea(places, requestedArea))
   const verified: VerifiedDateItem[] = []
-  let region: string | null = null
   for (const { stop, option, check } of found) {
     const { matched } = check
     if (!matched) {
@@ -215,9 +214,8 @@ async function verifyStops(
       problems.push(`"${option.place}": 같은 장소가 두 번 나왔습니다.`)
       continue
     }
-    region ??= getRegion(matched)
-    if (getRegion(matched) !== region) {
-      problems.push(`"${option.place}": 다른 장소와 너무 멉니다.`)
+    if (!nearby.has(matched)) {
+      problems.push(`"${option.place}": 고른 지역이 아니거나 다른 장소와 너무 멉니다.`)
       continue
     }
     verified.push({
@@ -309,7 +307,7 @@ export async function runDatePlannerHarness(input: CoursePromptInput): Promise<{
       if (!proposal) problems.push('응답이 JSON 형식이 아닙니다.')
       const fitting = pickFittingStops(proposal?.items, input.freeRanges, problems)
       const area = input.answers.area || text(proposal?.area)
-      items = await verifyStops(fitting, area, deadlineMs, problems)
+      items = await verifyStops(fitting, area, input.answers.area, deadlineMs, problems)
     } catch (err: unknown) {
       // The first course lacked a meal but is real. It beats an error the user has paid a use for.
       if (usable) break
@@ -319,7 +317,7 @@ export async function runDatePlannerHarness(input: CoursePromptInput): Promise<{
     const hasMeal = items.some(({ category }) => category === 'RESTAURANT')
     if (items.length >= minItems && (!usable || hasMeal)) {
       usable = {
-        title: text(proposal?.title) || '추천 데이트 코스',
+        title: dropUnverifiableClaims(text(proposal?.title)) || '추천 데이트 코스',
         description: dropUnverifiableClaims(text(proposal?.description)),
         reason: dropUnverifiableClaims(text(proposal?.reason)),
         items,

@@ -15,8 +15,10 @@ interface DatePlannerState {
   /** What the last course was asked with, for another try. */
   answers: CourseAnswers | null
   isModalOpen: boolean
+  /** Changes when the questions should start again. */
+  surveyKey: number
 
-  /** Starts over for another day. A course being made, or one for the same day, stays. */
+  /** Asks again from this day. A course being made, or one for the same day, stays. */
   selectDate: (date: string) => void
   openModal: (date?: string) => void
   closeModal: () => void
@@ -42,10 +44,13 @@ let run = 0
 
 export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
   ...EMPTY,
+  surveyKey: 0,
 
   selectDate: (date) => {
-    const { isGenerating, targetDate } = get()
-    if (!isGenerating && date !== targetDate) set({ ...EMPTY, targetDate: date })
+    const { isGenerating, targetDate, surveyKey } = get()
+    if (isGenerating) return
+    // The day may have been changed in the questions since, so they restart for the same day too.
+    set({ ...(date !== targetDate && EMPTY), targetDate: date, surveyKey: surveyKey + 1 })
   },
 
   openModal: (date) => {
@@ -60,7 +65,8 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
 
   generate: async (coupleId, date, answers) => {
     // A second tap must not pay for a second course.
-    if (get().isGenerating) return
+    const previous = get()
+    if (previous.isGenerating) return
     const current = ++run
     set({ ...EMPTY, isGenerating: true, targetDate: date, answers: answers ?? null })
 
@@ -74,12 +80,22 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     set(
       data && !error
         ? { isGenerating: false, result: data, isVerified: data.verified === true }
-        : { isGenerating: false, error: error || FAILED }
+        : {
+            isGenerating: false,
+            error: error || FAILED,
+            // Courses are few a day, so a failed retry gives the last one back.
+            ...(previous.result && {
+              result: previous.result,
+              isVerified: previous.isVerified,
+              targetDate: previous.targetDate,
+              answers: previous.answers,
+            }),
+          }
     )
   },
 
   clear: () => {
     run += 1
-    set(EMPTY)
+    set(({ surveyKey }) => ({ ...EMPTY, surveyKey: surveyKey + 1 }))
   },
 }))

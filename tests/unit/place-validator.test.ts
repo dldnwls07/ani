@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { keepOneArea } from '@/infrastructure/places/courseArea'
 import { isNameMatch, searchNaver } from '@/infrastructure/places/placeValidator'
 
 describe('searchNaver (NAVER API HUB)', () => {
@@ -159,10 +160,32 @@ describe('isNameMatch', () => {
     ['서울숲', '서울숲 카페', SEONGSU],
     ['성수 카페', '카페 성수점', SEONGSU],
     ['스타벅스 성수역점', '스타벅스 서울숲점', SEONGSU],
+    ['해운대 해수욕장', '송정해수욕장', '부산광역시 해운대구 송정동'],
+    ['망원시장', '마포시장', '망원동 서울 마포구 망원동'],
+    ['국립현대미술관 서울', '국립현대미술관 과천관', '서울 경기도 과천시'],
     ['아크앤북 서점', '아크앤북', SEONGSU],
     ['없는카페ZZZ', '카페', ''],
     ['!!', '??', ''],
   ])('does not take %s for %s', (proposed, found, location) => {
     expect(isNameMatch(proposed, found, location)).toBe(false)
+  })
+})
+
+describe('keepOneArea', () => {
+  const at = (address: string) => ({ name: address, address, source: 'naver' as const, verified: true })
+  const seongsu = at('서울특별시 성동구 성수동2가')
+  const ttukseom = at('서울 성동구 성수동1가')
+  const gangnam = at('서울특별시 강남구 신사동')
+  const busan = at('부산광역시 해운대구 우동')
+  const busanLong = at('부산 해운대구 중동')
+
+  it.each([
+    ['a wrong first result', '', [busan, seongsu, gangnam], [seongsu, gangnam]],
+    ['the area they asked for', '성수동', [gangnam, seongsu, ttukseom], [seongsu, ttukseom]],
+    ['nothing when all of it is elsewhere', '성수동', [gangnam], []],
+    ['a city and a district', '부산 해운대', [seongsu, seongsu, busan, busanLong], [busan, busanLong]],
+    ['the province for names not in addresses', '홍대입구', [gangnam, seongsu, busan], [gangnam, seongsu]],
+  ])('keeps %s', (_name, area, places, expected) => {
+    expect(keepOneArea(places, area)).toEqual(expected)
   })
 })

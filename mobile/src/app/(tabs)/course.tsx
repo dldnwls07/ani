@@ -10,7 +10,7 @@ import { Screen } from '../../ui/Screen'
 import { colors, space } from '../../ui/theme'
 
 export default function CourseScreen() {
-  const { isGenerating, result, targetDate } = useDatePlannerStore()
+  const { isGenerating, result, surveyKey } = useDatePlannerStore()
   const { setup, error, reload } = useCourseSetup()
 
   // The partner may have answered, or a new day begun, since the tab was last open.
@@ -21,7 +21,7 @@ export default function CourseScreen() {
   // What the partner avoids must be known before a course is made, so nothing is asked until then.
   // A later reload that fails keeps the answers given so far.
   if (!isGenerating && setup) {
-    return <CourseSurvey key={targetDate} setup={setup} />
+    return <CourseSurvey key={surveyKey} setup={setup} />
   }
 
   return (

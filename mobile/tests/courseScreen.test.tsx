@@ -88,6 +88,23 @@ it('keeps the answers and the reason when a course cannot be made', async () => 
   expect(screen.getByText('한식')).toBeTruthy()
 })
 
+it('gives the last course back when another one cannot be made', async () => {
+  await open()
+  await skipToSummary()
+  await press(/^코스 추천받기/)
+  recommend.mockResolvedValue({ data: null, error: '찾지 못했어요' })
+  await press(/^다시 추천/)
+  expect(screen.getByText('성수 산책')).toBeTruthy()
+  expect(screen.getByText('찾지 못했어요')).toBeTruthy()
+})
+
+it('starts again from the day tapped on the calendar', async () => {
+  await open()
+  await press('다음')
+  await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
+  expect(screen.getByText('언제 만나요?')).toBeTruthy()
+})
+
 it('does not ask when today is used up', async () => {
   await open({ remaining: 0 })
   expect(screen.getByText(/내일 다시/)).toBeTruthy()

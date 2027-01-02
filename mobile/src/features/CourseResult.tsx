@@ -76,7 +76,7 @@ export function CourseResult({ result, remaining }: CourseResultProps) {
         </Txt>
         {Boolean(result.reason) && <Txt color={colors.inkSoft}>{result.reason}</Txt>}
       </View>
-      <Notice message={course.saveError} />
+      <Notice message={course.saveError ?? course.generateError} />
       <View style={styles.timeline}>
         {result.items.map((item, index) => (
           <TimelineItem
