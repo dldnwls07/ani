@@ -10,6 +10,7 @@ import {
   SocialProvider,
 } from '@/domain/user/repositories/IAuthRepository'
 import { MapProvider, User } from '@/domain/user/entities/User'
+import { evaluatePassword } from '@/domain/user/utils/password'
 import { Result } from '@/domain/shared/types'
 
 export class AuthUseCase {
@@ -25,6 +26,15 @@ export class AuthUseCase {
     nickname: string,
     preferredMap?: MapProvider
   ): Promise<Result<User>> {
+    const check = evaluatePassword(password)
+    if (!check.isValid) {
+      return {
+        data: null,
+        error: check.hasSpace
+          ? '비밀번호에는 공백을 넣을 수 없습니다.'
+          : '비밀번호는 영문과 숫자를 포함해 8자 이상이어야 합니다.',
+      }
+    }
     return this.authRepository.signUp(email, password, nickname, preferredMap)
   }
 

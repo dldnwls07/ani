@@ -4,26 +4,25 @@ import type { CourseSetup } from '@/application/course/usecases/CourseSurveyUseC
 import { MAX_AREA_LENGTH, MAX_AVOID_LENGTH } from '@/domain/course/entities/CourseAnswers'
 import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
 import { SURVEY_STEPS, SurveyStep, useCourseSurvey } from '@/hooks/useCourseSurvey'
-import { Icon, IconName } from '../ui/Icon'
+import { Icon } from '../ui/Icon'
 import { Button, Card, Field, Notice, Txt } from '../ui/primitives'
 import { Screen, ScreenFooter } from '../ui/Screen'
-import { borders, colors, formRow, radius, shadows, space } from '../ui/theme'
+import { colors, formRow, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
 import { SurveyOptionGrid, SurveyOptionList, SurveyProgress } from './SurveyChoices'
 
-const QUESTIONS: Record<SurveyStep, { name: string; title: string; icon: IconName; hint?: string }> = {
-  date: { name: '날짜', title: '언제 만나요?', icon: 'calendar_today' },
+const QUESTIONS: Record<SurveyStep, { name: string; title: string; hint?: string }> = {
+  date: { name: '날짜', title: '언제 만나요?' },
   area: {
     name: '지역',
     title: '어디서 만나요?',
-    icon: 'location_on',
     hint: '비워 두면 가까운 곳에서 찾아요',
   },
-  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', icon: 'favorite', hint: '여러 개 선택' },
-  food: { name: '음식', title: '뭐 먹고 싶어요?', icon: 'restaurant', hint: '여러 개 선택' },
-  budget: { name: '예산', title: '둘이 합쳐 얼마쯤 쓸까요?', icon: 'verified' },
-  transport: { name: '이동', title: '어떻게 다녀요?', icon: 'directions_walk' },
+  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', hint: '여러 개 선택' },
+  food: { name: '음식', title: '뭐 먹고 싶어요?', hint: '여러 개 선택' },
+  budget: { name: '예산', title: '둘이 합쳐 얼마쯤 쓸까요?' },
+  transport: { name: '이동', title: '어떻게 다녀요?' },
 }
 
 const USED_UP = '오늘 추천을 모두 썼어요. 내일 다시 받을 수 있어요.'
@@ -45,7 +44,7 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
           <Txt variant="labelLg" color={colors.inkSoft} tabular>
             {survey.isEditing ? '답 바꾸기' : `질문 ${survey.stepNumber}/${SURVEY_STEPS.length}`}
           </Txt>
-          <RemainingPill remaining={setup.remaining} />
+          <RemainingText remaining={setup.remaining} />
         </>
       }
       footer={
@@ -64,23 +63,15 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
       {!survey.isEditing && (
         <SurveyProgress current={survey.stepNumber} total={SURVEY_STEPS.length} />
       )}
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Icon name={question.icon} size={20} color={colors.primary} />
-        </View>
-        <View style={styles.question}>
-          <Txt variant="overline" color={colors.onPrimaryTint}>
-            {question.name}
+      <View style={styles.question}>
+        <Txt variant="headlineLg" accessibilityRole="header">
+          {question.title}
+        </Txt>
+        {question.hint && (
+          <Txt variant="bodyMd" color={colors.inkSoft}>
+            {question.hint}
           </Txt>
-          <Txt variant="headlineLg" accessibilityRole="header">
-            {question.title}
-          </Txt>
-          {question.hint && (
-            <Txt variant="bodyMd" color={colors.inkSoft}>
-              {question.hint}
-            </Txt>
-          )}
-        </View>
+        )}
       </View>
       {/* Said before the questions, not after six answers. */}
       <Notice message={step === 'date' && setup.remaining === 0 ? USED_UP : null} />
@@ -89,14 +80,15 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
   )
 }
 
-function RemainingPill({ remaining }: { remaining: number }) {
-  const isEmpty = remaining === 0
+function RemainingText({ remaining }: { remaining: number }) {
   return (
-    <View style={[styles.pill, isEmpty ? styles.pillEmpty : styles.pillActive]}>
-      <Txt variant="labelSmStrong" color={isEmpty ? colors.onPrimaryTint : colors.inkSoft} tabular>
-        오늘 {remaining}번 남음
-      </Txt>
-    </View>
+    <Txt
+      variant="labelSm"
+      color={remaining === 0 ? colors.onPrimaryTint : colors.inkSoft}
+      tabular
+    >
+      오늘 {remaining}번 남음
+    </Txt>
   )
 }
 
@@ -114,7 +106,7 @@ function Answer({
     case 'date':
       return (
         <>
-          <Card style={styles.monthCard}>
+          <Card style={styles.flatCard}>
             <View style={styles.monthHeader}>
               <Txt variant="titleLg" tabular>
                 {calendar.formatTitle()}
@@ -135,7 +127,7 @@ function Answer({
       )
     case 'area':
       return (
-        <Card style={styles.inputCard}>
+        <Card style={styles.flatCard}>
           <Field
             label="지역"
             icon="location_on"
@@ -173,7 +165,7 @@ function Answer({
               onChange: (foodOther) => update({ foodOther }),
             }}
           />
-          <Card style={styles.inputCard}>
+          <Card style={styles.flatCard}>
             <Field
               label="피하고 싶은 것"
               placeholder="예: 땅콩, 날것, 매운 음식"
@@ -244,7 +236,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
           <Txt variant="labelLg" color={colors.inkSoft}>
             답 확인
           </Txt>
-          <RemainingPill remaining={remaining} />
+          <RemainingText remaining={remaining} />
         </>
       }
       footer={
@@ -260,9 +252,6 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
       }
     >
       <View style={styles.question}>
-        <Txt variant="overline" color={colors.onPrimaryTint}>
-          맞춤 코스 준비 완료
-        </Txt>
         <Txt variant="headlineLg" accessibilityRole="header">
           이대로 찾아볼까요?
         </Txt>
@@ -282,13 +271,6 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
               onPress={() => survey.edit(step)}
               style={[formRow, styles.summaryRow, index === 0 && styles.firstRow]}
             >
-              <View style={[styles.rowIcon, hasValue && styles.rowIconFilled]}>
-                <Icon
-                  name={question.icon}
-                  size={16}
-                  color={hasValue ? colors.onPrimaryTint : colors.inkMuted}
-                />
-              </View>
               <Txt variant="labelMd" color={colors.inkSoft}>
                 {question.name}
               </Txt>
@@ -299,7 +281,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
               >
                 {value || '상관없음'}
               </Txt>
-              <Icon name="chevron_right" size={18} color={colors.inkSoft} />
+              <Icon name="chevron_right" size={18} color={colors.inkMuted} />
             </Touchable>
           )
         })}
@@ -310,23 +292,19 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  hero: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingTop: space.xs },
-  heroIcon: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryTint,
-    borderRadius: radius.md,
-  },
-  question: { flex: 1, gap: 4 },
-  pill: { paddingHorizontal: space.md, paddingVertical: 4, borderRadius: radius.full },
-  pillActive: { backgroundColor: colors.track },
-  pillEmpty: { backgroundColor: colors.primaryTint },
+  question: { gap: space.xs },
   group: { gap: space.md },
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  monthCard: { gap: space.md, padding: space.lg, borderRadius: radius.xl, ...shadows.card },
-  inputCard: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, ...shadows.card },
+  flatCard: {
+    gap: space.md,
+    padding: space.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.lg,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
   partnerNote: {
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
@@ -336,22 +314,15 @@ const styles = StyleSheet.create({
   summary: {
     padding: 0,
     gap: 0,
-    borderWidth: borders.hairline,
+    backgroundColor: colors.card,
+    borderWidth: 1,
     borderColor: colors.hairline,
-    borderRadius: radius.xl,
+    borderRadius: radius.lg,
     overflow: 'hidden',
-    ...shadows.card,
+    shadowOpacity: 0,
+    elevation: 0,
   },
-  summaryRow: { minHeight: 58, paddingVertical: space.md },
+  summaryRow: { minHeight: 54, paddingVertical: space.md },
   firstRow: { borderTopWidth: 0 },
-  rowIcon: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
-  },
-  rowIconFilled: { backgroundColor: colors.primaryTint },
   summaryValue: { flex: 1, textAlign: 'right' },
 })

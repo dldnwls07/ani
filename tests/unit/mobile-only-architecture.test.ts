@@ -81,4 +81,19 @@ describe('Mobile-only architecture guardrails', () => {
     expect(found.length).toBeGreaterThan(0)
     expect(found.filter((text) => !allowed.some((pattern) => pattern.test(text)))).toEqual([])
   })
+
+  it('keeps app source code free of pictographic emojis', () => {
+    const emojiPattern = /(?![©®™])\p{Extended_Pictographic}/u
+    const dirs = ['mobile/src', 'hooks', 'domain', 'application', 'infrastructure', 'app']
+    const hits = dirs
+      .flatMap((dir) => listFiles(path.join(ROOT, dir)))
+      .filter((file) => file.endsWith('.ts') || file.endsWith('.tsx'))
+      .flatMap((file) =>
+        fs
+          .readFileSync(path.join(ROOT, file), 'utf8')
+          .split(/\r?\n/)
+          .flatMap((line, index) => (emojiPattern.test(line) ? [`${file}:${index + 1}`] : []))
+      )
+    expect(hits).toEqual([])
+  })
 })

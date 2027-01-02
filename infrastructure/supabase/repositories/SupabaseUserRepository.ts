@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '../client'
 import { change, query } from '../query'
 import { isMapProvider, MapProvider, User } from '@/domain/user/entities/User'
+import { stripEmojis } from '@/domain/shared/emoji'
 import { IUserRepository } from '@/domain/user/repositories/IUserRepository'
 import { Result, UUID } from '@/domain/shared/types'
 
@@ -24,7 +25,7 @@ function toEntity(row: ProfileRow, email = ''): User {
     nickname: row.nickname,
     avatarUrl: row.avatar_url ?? undefined,
     coupleId: row.couple_id ?? undefined,
-    statusMessage: row.status_message ?? '온라인',
+    statusMessage: stripEmojis(row.status_message ?? '') || '온라인',
     statusUpdatedAt: row.status_updated_at ?? row.created_at,
     ...(isMapProvider(row.preferred_map) && { preferredMap: row.preferred_map }),
     createdAt: row.created_at,
@@ -80,7 +81,7 @@ export class SupabaseUserRepository implements IUserRepository {
   async updateStatus(id: UUID, message: string): Promise<Result<void>> {
     return this.update(
       id,
-      { status_message: message, status_updated_at: new Date().toISOString() },
+      { status_message: stripEmojis(message) || '온라인', status_updated_at: new Date().toISOString() },
       '상태를 변경할 수 없습니다.'
     )
   }

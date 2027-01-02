@@ -1,3 +1,4 @@
+import { stripEmojis } from '@/domain/shared/emoji'
 import { COURSE_PERSONA } from '@/infrastructure/ai/coursePrompt'
 import { GeminiClient, GeminiClientError } from '@/infrastructure/ai/geminiClient'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
@@ -40,12 +41,10 @@ function extractJson(reply: string): Record<string, unknown> | null {
 }
 
 const NO_EMOJI_RULE = '이모지, 이모티콘, 장식용 기호(하트, 별 등)는 절대 쓰지 마세요.'
-const EMOJI =
-  /[ \t]*(?:(?![©®™])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3])+/gu
 
 /** A text the model wrote, without the emoji it adds even when told not to. */
 export function text(value: unknown): string {
-  return typeof value === 'string' ? value.replace(EMOJI, '').trim() : ''
+  return typeof value === 'string' ? stripEmojis(value) : ''
 }
 
 /** Things no search result confirms, which the model is told to leave out but sometimes writes. */

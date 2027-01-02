@@ -34,6 +34,11 @@ function Menu({ onOpenCalendar }: { onOpenCalendar: () => void }) {
       <Notice message={error ?? mapError} />
       <MapPreferenceField
         value={preferredMap}
+        hint={
+          preferredMap === null
+            ? '자주 쓰는 지도를 고르면 코스 링크를 그 지도 위주로 보여 드려요'
+            : undefined
+        }
         onChange={(map) => void updatePreferredMap(map)}
       />
       {canConnectCalendar() && (

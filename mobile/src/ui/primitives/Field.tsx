@@ -1,3 +1,4 @@
+import { ReactNode } from 'react'
 import { StyleProp, StyleSheet, TextInput, TextInputProps, TextStyle, View } from 'react-native'
 import { Icon, IconName } from '../Icon'
 import { colors, MIN_TOUCH_TARGET, radius, space, typography } from '../theme'
@@ -24,12 +25,14 @@ export function Input({
 interface FieldProps extends TextInputProps {
   label: string
   icon?: IconName
+  right?: ReactNode
   inputStyle?: StyleProp<TextStyle>
 }
 
 export function Field({
   label,
   icon,
+  right,
   inputStyle,
   ...input
 }: FieldProps) {
@@ -45,8 +48,14 @@ export function Field({
         <Input
           label={label}
           {...input}
-          style={[styles.input, icon && styles.inputWithIcon, inputStyle]}
+          style={[
+            styles.input,
+            icon && styles.inputWithIcon,
+            Boolean(right) && styles.inputWithRight,
+            inputStyle,
+          ]}
         />
+        {right && <View style={styles.fieldRight}>{right}</View>}
       </View>
     </View>
   )
@@ -55,6 +64,7 @@ export function Field({
 const styles = StyleSheet.create({
   field: { gap: 6 },
   fieldIcon: { position: 'absolute', left: 12, top: 0, bottom: 0, zIndex: 1, justifyContent: 'center' },
+  fieldRight: { position: 'absolute', right: 4, top: 0, bottom: 0, zIndex: 1, justifyContent: 'center' },
   input: {
     ...typography.bodyMd,
     // A line height on TextInput shifts the text off-centre on iOS.
@@ -69,4 +79,5 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   inputWithIcon: { paddingLeft: 40 },
+  inputWithRight: { paddingRight: 48 },
 })

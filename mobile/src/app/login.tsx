@@ -1,17 +1,18 @@
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
 import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
+import { evaluatePassword } from '@/domain/user/utils/password'
 import { OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
 import { EntryScreen } from '../features/EntryScreen'
 import { MapPreferenceField } from '../features/MapPreferenceField'
 import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
 import { oauthRedirectUrl } from '../oauthRedirectUrl'
-import { Button, Field, Notice, Txt } from '../ui/primitives'
-import { colors, MIN_TOUCH_TARGET, space } from '../ui/theme'
+import { Icon } from '../ui/Icon'
+import { Button, Field, IconButton, Notice, Txt } from '../ui/primitives'
+import { colors, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
-
-const MIN_PASSWORD_LENGTH = 6
 
 async function openOAuthPage(url: string): Promise<OAuthReturnParams | null> {
   const result = await WebBrowser.openAuthSessionAsync(url, oauthRedirectUrl)
@@ -24,11 +25,17 @@ export default function LoginScreen() {
     openOAuthPage,
     idTokenSources,
   })
+  const [showPassword, setShowPassword] = useState(false)
   const isSignup = form.mode === 'signup'
-  const canSubmit =
-    form.email.includes('@') &&
-    form.password.length >= MIN_PASSWORD_LENGTH &&
-    (!isSignup || form.nickname.trim().length > 0)
+  const passwordCheck = evaluatePassword(form.password)
+  const canSubmit = isSignup
+    ? form.email.includes('@') && passwordCheck.isValid && form.nickname.trim().length > 0
+    : form.email.includes('@') && form.password.length > 0
+
+  const switchMode = (nextMode: 'login' | 'signup') => {
+    setShowPassword(false)
+    form.switchMode(nextMode)
+  }
 
   return (
     <EntryScreen title="우리사이">
@@ -54,18 +61,60 @@ export default function LoginScreen() {
           value={form.email}
           onChangeText={form.setEmail}
         />
-        <Field
-          label={isSignup ? `비밀번호 (${MIN_PASSWORD_LENGTH}자 이상)` : '비밀번호'}
-          icon="lock"
-          secureTextEntry
-          autoCapitalize="none"
-          // "new-password" opens the iOS strong password panel, which comes up blank and without a
-          // keyboard when the person arrives from another field.
-          autoComplete="current-password"
-          value={form.password}
-          onChangeText={form.setPassword}
-          onSubmitEditing={() => canSubmit && void form.submit()}
-        />
+        <View style={styles.passwordGroup}>
+          <Field
+            label="비밀번호"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            // "new-password" opens the iOS strong password panel, which comes up blank and without a
+            // keyboard when the person arrives from another field.
+            autoComplete="current-password"
+            value={form.password}
+            onChangeText={form.setPassword}
+            onSubmitEditing={() => canSubmit && void form.submit()}
+            right={
+              <IconButton
+                icon={showPassword ? 'visibility_off' : 'visibility'}
+                label={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
+                size={36}
+                iconSize={18}
+                color={colors.inkSoft}
+                onPress={() => setShowPassword((prev) => !prev)}
+              />
+            }
+          />
+          {isSignup && (
+            <>
+              <View style={styles.rules} accessibilityLabel="비밀번호 조건">
+                {passwordCheck.rules.map((rule) => (
+                  <View
+                    key={rule.id}
+                    accessible
+                    accessibilityLabel={`${rule.label}, ${rule.met ? '충족' : '미충족'}`}
+                    style={styles.rule}
+                  >
+                    {rule.met ? (
+                      <Icon name="check" size={13} color={colors.onSuccessTint} />
+                    ) : (
+                      <View style={styles.ruleDot} />
+                    )}
+                    <Txt
+                      variant="labelSm"
+                      color={rule.met ? colors.onSuccessTint : colors.inkSoft}
+                    >
+                      {rule.label}
+                    </Txt>
+                  </View>
+                ))}
+              </View>
+              {passwordCheck.hasSpace && (
+                <Txt variant="bodySm" color={colors.onPrimaryTint}>
+                  공백은 넣을 수 없어요
+                </Txt>
+              )}
+            </>
+          )}
+        </View>
         <Notice message={form.notice} tone="success" />
         <Notice message={form.error} />
         <Button
@@ -77,7 +126,7 @@ export default function LoginScreen() {
         <Touchable
           accessibilityRole="button"
           disabled={form.loading}
-          onPress={() => form.switchMode(isSignup ? 'login' : 'signup')}
+          onPress={() => switchMode(isSignup ? 'login' : 'signup')}
           style={styles.link}
         >
           <Txt variant="bodySm" color={colors.inkSoft}>
@@ -109,6 +158,15 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   form: { gap: space.lg },
+  passwordGroup: { gap: 6 },
+  rules: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingTop: 2 },
+  rule: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  ruleDot: {
+    width: 6,
+    height: 6,
+    backgroundColor: colors.outline,
+    borderRadius: radius.full,
+  },
   divider: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: { flex: 1, height: 1, backgroundColor: colors.hairline },
   link: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
