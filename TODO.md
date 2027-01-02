@@ -166,7 +166,8 @@
 - [x] 화면에서 `@/infrastructure/*`를 직접 가져오지 못하도록 ESLint로 차단
 - [x] 저장소, API 보호, 세션 암호화 저장, 일정 입력, 우리 탭 테스트 추가
 - [x] 운영 DB에 `20270102180000_occurrence_parent.sql`, `20270102210000_value_constraints.sql` 적용 (2027-01-02, 백업 후 적용, 기존 행은 그대로)
-- [ ] 소유자 승인 필요: `zapier-webhook` Edge Function 배포(POST만 허용, 잘못된 요청은 400, `start_date` 추가)
+- [x] `zapier-webhook` Edge Function을 운영에 처음 배포(2027-01-02, 함수가 비밀값을 직접 검사하므로 JWT 검사는 끔)
+- [ ] 소유자: Zapier 알림을 쓰려면 Supabase Secrets에 `SUPABASE_WEBHOOK_SECRET`, `ZAPIER_WEBHOOK_URL`을 넣고 `schedules` INSERT용 Database Webhook 생성(그 전에는 모든 요청을 거절)
 
 ### Phase 21: Cloud Run 배포 (2027-01-02)
 - [x] 루트 `Dockerfile`과 `.dockerignore` 추가(`node:22-slim`, 운영 의존성만 설치), 로컬 컨테이너에서 API 응답 확인
