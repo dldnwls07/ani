@@ -36,6 +36,14 @@ export function getScheduleShortTime(schedule: Schedule, day: Date): string {
   return dayNumber > 1 ? '이어짐' : format(new Date(schedule.startDatetime), 'HH:mm')
 }
 
+/** What a row has to say under its title, beyond the time column. */
+export function getScheduleExtraTime(schedule: Schedule, day: Date): string | null {
+  if (getScheduleEndTime(schedule, day)) return null
+  const short = getScheduleShortTime(schedule, day)
+  const full = getScheduleTimeLabel(schedule, day)
+  return full === short ? null : full.replace(`${short} · `, '')
+}
+
 export const ATTENDEE_LABELS = { ME: '나', PARTNER: '상대', BOTH: '함께' } as const
 
 export const ATTENDEE_FILTER_LABELS: Record<AttendeeFilter, string> = {
