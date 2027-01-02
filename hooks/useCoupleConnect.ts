@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addMinutes, min, parseISO } from 'date-fns'
 import { Couple, INVITE_MINUTES, InviteCode } from '@/domain/couple/entities/Couple'
 import { Result } from '@/domain/shared/types'
@@ -31,6 +31,14 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
   const [copied, setCopied] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const busyRef = useRef(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
 
   // Without this, closing the app would lose a code that was already sent.
   useEffect(() => {
@@ -41,6 +49,7 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
       if (data) {
         const startedAt = min([parseISO(data.createdAt), new Date()])
         setInvite({ couple: data, expiresAt: addMinutes(startedAt, INVITE_MINUTES) })
+        if (data.connectionDate) setConnectionDate(data.connectionDate)
       }
       setError(loadError)
       setInviteLoaded(true)
@@ -52,11 +61,17 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
 
   /** Runs a step and shows why it failed. */
   const run = async (failure: string, step: () => Promise<Result<void>>) => {
+    if (busyRef.current) return
+    busyRef.current = true
     setLoading(true)
     setError(null)
-    const { error: stepError } = await attempt(step, failure)
-    setError(stepError)
-    setLoading(false)
+    try {
+      const { error: stepError } = await attempt(step, failure)
+      setError(stepError)
+    } finally {
+      busyRef.current = false
+      setLoading(false)
+    }
   }
 
   const createCode = () =>
@@ -76,17 +91,34 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
         invite?.couple.connectionDate ?? connectionDate
       )
       if (created.error !== null) return created
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = null
+      }
       // Counted from now and not from the server's time, so a wrong phone clock does not matter.
       setInvite({ couple: created.data, expiresAt: addMinutes(new Date(), INVITE_MINUTES) })
+      if (created.data.connectionDate) setConnectionDate(created.data.connectionDate)
       setCopied(false)
       return { data: undefined, error: null }
     })
 
   const changeInviteDate = (date: string) => {
     if (!invite || date === invite.couple.connectionDate) return Promise.resolve()
+    // Expired invites cannot match anyway, and recreating may have already deleted the DB row.
+    if (Date.now() >= invite.expiresAt.getTime()) {
+      setError(null)
+      setConnectionDate(date)
+      setInvite((cur) =>
+        cur && cur.couple.id === invite.couple.id
+          ? { ...cur, couple: { ...cur.couple, connectionDate: date } }
+          : cur
+      )
+      return Promise.resolve()
+    }
     return run('처음 만난 날을 바꾸지 못했습니다.', async () => {
       const changed = await coupleUseCase.changeConnectionDate(invite.couple.id, date)
       if (changed.error === null) {
+        setConnectionDate(date)
         setInvite((cur) =>
           cur && cur.couple.id === invite.couple.id
             ? { ...cur, couple: { ...cur.couple, connectionDate: date } }
@@ -101,8 +133,12 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
   const copyCode = async () => {
     try {
       await copyText(invite?.couple.inviteCode ?? '')
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null
+        setCopied(false)
+      }, 2000)
     } catch {
       setError('클립보드 복사에 실패했습니다. 코드를 직접 선택해 복사해 주세요.')
     }
@@ -132,7 +168,7 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
       setInviteCode(value.trim().toUpperCase())
     },
     canJoin: InviteCode.isValid(inviteCode) && connectionDate !== '' && !loading,
-    canCreate: connectionDate !== '',
+    canCreate: connectionDate !== '' && !loading,
     inviteLoaded,
     invite,
     changeInviteDate,

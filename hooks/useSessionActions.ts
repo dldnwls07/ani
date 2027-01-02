@@ -215,5 +215,7 @@ export function useConnectionDate() {
     showToast('처음 만난 날을 바꿨어요')
   }
 
-  return { connectionDate, saving, error, changeConnectionDate }
+  const clearError = useCallback(() => setError(null), [])
+
+  return { connectionDate, saving, error, changeConnectionDate, clearError }
 }

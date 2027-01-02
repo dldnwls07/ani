@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AppState } from 'react-native'
 
 const secondsUntil = (until: Date, now: number) =>
   Math.max(0, Math.ceil((until.getTime() - now) / 1000))
@@ -7,14 +8,30 @@ const secondsUntil = (until: Date, now: number) =>
 export function useSecondsLeft(until: Date): number {
   const [now, setNow] = useState(() => Date.now())
   const left = secondsUntil(until, now)
+  const isDone = left === 0
+
   useEffect(() => {
-    if (secondsUntil(until, Date.now()) === 0) return
-    const timer = setInterval(() => {
+    if (isDone) return
+    if (secondsUntil(until, Date.now()) === 0) {
+      const immediate = setTimeout(() => setNow(Date.now()), 0)
+      return () => clearTimeout(immediate)
+    }
+    const sync = () => {
       const next = Date.now()
       setNow(next)
-      if (secondsUntil(until, next) === 0) clearInterval(timer)
+      return secondsUntil(until, next) === 0
+    }
+    const timer = setInterval(() => {
+      if (sync()) clearInterval(timer)
     }, 1000)
-    return () => clearInterval(timer)
-  }, [until])
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && sync()) clearInterval(timer)
+    })
+    return () => {
+      clearInterval(timer)
+      subscription.remove()
+    }
+  }, [until, isDone])
+
   return left
 }

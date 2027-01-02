@@ -39,7 +39,7 @@ jest.mock('../src/features/SocialSignIn', () => ({
 jest.mock('@react-native-community/datetimepicker', () => {
   const React = jest.requireActual('react')
   const { Text } = jest.requireActual('react-native')
-  return function MockDateTimePicker({
+  function MockDateTimePicker({
     onChange,
   }: {
     onChange?: (event: { type: string }, date?: Date) => void
@@ -49,6 +49,11 @@ jest.mock('@react-native-community/datetimepicker', () => {
       { onPress: () => onChange?.({ type: 'set' }, new Date(2026, 0, 2)) },
       '날짜 휠'
     )
+  }
+  return {
+    __esModule: true,
+    default: MockDateTimePicker,
+    DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() },
   }
 })
 jest.mock('react-native-safe-area-context', () => ({
@@ -124,6 +129,25 @@ it('updates the first day in place on iOS without opening a nested modal', async
   expect(coupleUseCase.changeConnectionDate).toHaveBeenCalledWith('couple', '2026-01-02')
   expect(useCoupleStore.getState().couple?.connectionDate).toBe('2026-01-02')
   expect(screen.getByRole('header', { name: '설정' })).toBeOnTheScreen()
+})
+
+it('clears a previous date error when settings closes and reopens', async () => {
+  jest
+    .mocked(coupleUseCase.changeConnectionDate)
+    .mockResolvedValueOnce({ data: null, error: '저장 실패' })
+  const onClose = jest.fn()
+  const { rerender } = await render(<SettingsSheet visible onClose={onClose} />)
+
+  await fireEvent.press(screen.getByRole('button', { name: '처음 만난 날' }))
+  await fireEvent.press(screen.getByText('날짜 휠'))
+  await fireEvent.press(screen.getByRole('button', { name: '확인' }))
+  expect(await screen.findByText(/저장 실패/)).toBeOnTheScreen()
+
+  await fireEvent.press(screen.getByRole('button', { name: '닫기' }))
+  expect(onClose).toHaveBeenCalledTimes(1)
+  await rerender(<SettingsSheet visible={false} onClose={onClose} />)
+  await rerender(<SettingsSheet visible onClose={onClose} />)
+  expect(screen.queryByText(/저장 실패/)).toBeNull()
 })
 
 it('shows live password requirements on signup, toggles visibility, and allows 6-char login', async () => {

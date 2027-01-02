@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker'
-import { format } from 'date-fns'
+import DateTimePicker, {
+  DateTimePickerAndroid,
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker'
+import { endOfDay, format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { Icon } from './Icon'
@@ -29,6 +32,12 @@ interface IosDatePickerProps {
 
 function toDateValue(value: string, fallback: Date): Date {
   return parseLocalDateString(value) ?? fallback
+}
+
+/** Stable end-of-today reference so frequent parent renders do not churn native picker props. */
+export function useTodayEnd(): Date {
+  const todayKey = formatLocalDate(new Date())
+  return useMemo(() => endOfDay(parseLocalDateString(todayKey)!), [todayKey])
 }
 
 export function IosDatePicker({
@@ -84,6 +93,16 @@ export function DatePickerField({
   maximumDate,
 }: DatePickerFieldProps) {
   const [open, setOpen] = useState(false)
+  const androidOpenedRef = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      if (Platform.OS === 'android' && androidOpenedRef.current) {
+        androidOpenedRef.current = false
+        void DateTimePickerAndroid.dismiss('date')
+      }
+    }
+  }, [])
 
   const parsed = parseLocalDateString(value)
   const displayText = parsed ? format(parsed, 'yyyy년 M월 d일', { locale: ko }) : ''
@@ -93,14 +112,24 @@ export function DatePickerField({
       onOpen()
       return
     }
-    setOpen(true)
-  }
-
-  const handleAndroidChange = (event: DateTimePickerEvent, selected?: Date) => {
-    setOpen(false)
-    if (event.type === 'set' && selected) {
-      onChange(formatLocalDate(selected))
+    if (Platform.OS === 'android') {
+      androidOpenedRef.current = true
+      DateTimePickerAndroid.open({
+        value: toDateValue(value, maximumDate ?? new Date()),
+        mode: 'date',
+        display: 'spinner',
+        minimumDate,
+        maximumDate,
+        onChange: (event: DateTimePickerEvent, selected?: Date) => {
+          androidOpenedRef.current = false
+          if (event.type === 'set' && selected) {
+            onChange(formatLocalDate(selected))
+          }
+        },
+      })
+      return
     }
+    setOpen(true)
   }
 
   return (
@@ -126,17 +155,6 @@ export function DatePickerField({
           </Txt>
         </Touchable>
       </View>
-
-      {Platform.OS === 'android' && open && !onOpen && (
-        <DateTimePicker
-          value={toDateValue(value, maximumDate ?? new Date())}
-          mode="date"
-          display="spinner"
-          minimumDate={minimumDate}
-          maximumDate={maximumDate}
-          onChange={handleAndroidChange}
-        />
-      )}
 
       {Platform.OS === 'ios' && !onOpen && (
         <Sheet visible={open} onClose={() => setOpen(false)} title={label}>

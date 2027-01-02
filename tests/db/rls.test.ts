@@ -57,8 +57,8 @@ describe('access rules', () => {
     it('does not let a client date an invite into the future', async () => {
       const created = await as(
         USER_A,
-        `INSERT INTO couples(invite_code, partner_1_id, created_at)
-         VALUES ('AAA111', '${USER_A}', '2099-01-01T00:00:00Z') RETURNING created_at <= NOW() AS is_past`
+        `INSERT INTO couples(invite_code, partner_1_id, connection_date, created_at)
+         VALUES ('AAA111', '${USER_A}', '${FIRST_DAY}', '2099-01-01T00:00:00Z') RETURNING created_at <= NOW() AS is_past`
       )
       expect(created).toMatchObject({ rows: [{ is_past: true }] })
     })
@@ -86,6 +86,9 @@ describe('access rules', () => {
     })
 
     it('has no way to match without a first day', async () => {
+      expect(
+        await as(USER_A, `INSERT INTO couples(invite_code, partner_1_id) VALUES ('NOD111', '${USER_A}')`)
+      ).toMatchObject(DENIED)
       await db.exec(`INSERT INTO couples(invite_code, partner_1_id) VALUES ('AAA111', '${USER_A}')`)
       expect(await as(USER_B, `SELECT match_couple('AAA111')`)).toMatchObject(refusedWith('does not exist'))
       expect(await as(USER_B, `SELECT match_couple('AAA111', NULL)`)).toMatchObject(refusedWith('처음 만난 날이'))
@@ -171,6 +174,7 @@ describe('access rules', () => {
     it('does not match someone twice', async () => {
       expect(await insertCouple(USER_X, 'XXX999')).toMatchObject(OK)
       expect(await match(USER_A, 'XXX999')).toMatchObject(refusedWith('이미 커플에'))
+      expect(await match(USER_A, 'XXX999', '2026-09-09')).toMatchObject(refusedWith('이미 커플에'))
     })
 
     it('shows partners each other, and outsiders neither them nor the couple', async () => {

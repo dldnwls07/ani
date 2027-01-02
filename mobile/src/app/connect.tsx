@@ -5,7 +5,7 @@ import { type Invite, useCoupleConnect } from '@/hooks/useCoupleConnect'
 import { useSignOut } from '@/hooks/useSessionActions'
 import { EntryScreen } from '../features/EntryScreen'
 import { useSecondsLeft } from '../features/useSecondsLeft'
-import { DatePickerField } from '../ui/DatePickerField'
+import { DatePickerField, useTodayEnd } from '../ui/DatePickerField'
 import { Button, Field, LoadingRow, Notice, Segmented, Txt } from '../ui/primitives'
 import { colors, COMPACT_HEIGHT, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
@@ -87,10 +87,11 @@ function FirstDayField({
   disabled?: boolean
   onChange: (date: string) => void
 }) {
+  const todayEnd = useTodayEnd()
   return (
     <DatePickerField
       label="처음 만난 날"
-      maximumDate={new Date()}
+      maximumDate={todayEnd}
       value={value}
       disabled={disabled}
       onChange={onChange}
@@ -101,7 +102,11 @@ function FirstDayField({
 function CreateCode({ connect }: { connect: Connect }) {
   return (
     <View style={styles.form}>
-      <FirstDayField value={connect.connectionDate} onChange={connect.setConnectionDate} />
+      <FirstDayField
+        value={connect.connectionDate}
+        disabled={connect.loading}
+        onChange={connect.setConnectionDate}
+      />
       <Button
         label="초대 코드 만들기"
         disabled={!connect.canCreate}
@@ -113,16 +118,24 @@ function CreateCode({ connect }: { connect: Connect }) {
 }
 
 function InviteTicket({ connect, invite }: { connect: Connect; invite: Invite }) {
-  const { inviteCode, connectionDate } = invite.couple
-  const secondsLeft = useSecondsLeft(invite.expiresAt)
-  const isExpired = secondsLeft === 0
   return (
     <View style={styles.form}>
       <FirstDayField
-        value={connectionDate ?? ''}
+        value={invite.couple.connectionDate ?? ''}
         disabled={connect.loading}
         onChange={(date) => void connect.changeInviteDate(date)}
       />
+      <InviteCodePanel connect={connect} invite={invite} />
+    </View>
+  )
+}
+
+function InviteCodePanel({ connect, invite }: { connect: Connect; invite: Invite }) {
+  const { inviteCode } = invite.couple
+  const secondsLeft = useSecondsLeft(invite.expiresAt)
+  const isExpired = secondsLeft === 0
+  return (
+    <>
       <View style={styles.invite}>
         <View style={styles.inviteHeader}>
           <Txt variant="labelMd">{isExpired ? '초대 코드' : '상대방에게 보내 주세요'}</Txt>
@@ -162,7 +175,7 @@ function InviteTicket({ connect, invite }: { connect: Connect; invite: Invite })
           onPress={() => void connect.checkConnection()}
         />
       )}
-    </View>
+    </>
   )
 }
 
@@ -178,7 +191,11 @@ function JoinWithCode({ connect }: { connect: Connect }) {
         onChangeText={connect.setInviteCode}
         inputStyle={styles.codeInput}
       />
-      <FirstDayField value={connect.connectionDate} onChange={connect.setConnectionDate} />
+      <FirstDayField
+        value={connect.connectionDate}
+        disabled={connect.loading}
+        onChange={connect.setConnectionDate}
+      />
       <Button
         label="연결하기"
         loading={connect.loading}
@@ -200,6 +217,7 @@ const styles = StyleSheet.create({
   },
   ticket: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
