@@ -238,9 +238,6 @@ function PlannerCard() {
           오늘 빈 시간에 맞춘 데이트 코스
         </Txt>
       </View>
-      <Txt variant="bodySm" color={colors.onCharcoal} style={styles.plannerText}>
-        기존 일정과 저장한 장소를 반영해 실제 장소를 찾아요
-      </Txt>
       <Button
         kind="outline"
         label="코스 추천받기"
@@ -302,5 +299,4 @@ const styles = StyleSheet.create({
   todayText: { flex: 1, gap: 2 },
   planner: { backgroundColor: colors.charcoal, borderColor: colors.charcoal },
   plannerTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  plannerText: { opacity: 0.8 },
 })

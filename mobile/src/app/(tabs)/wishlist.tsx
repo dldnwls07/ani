@@ -75,9 +75,6 @@ export default function WishlistScreen() {
                   ? '아직 저장한 장소가 없어요'
                   : `저장한 ${WISH_CATEGORY_LABELS[filter]} 장소가 없어요`}
               </Txt>
-              <Txt variant="bodySm" color={colors.inkSoft}>
-                함께 가고 싶은 곳을 추가해 보세요
-              </Txt>
             </Card>
           )}
         </View>

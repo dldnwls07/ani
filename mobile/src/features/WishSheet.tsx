@@ -30,7 +30,6 @@ export function WishSheet({ visible, onClose, onSaved }: WishSheetProps) {
         <Notice message={form.error} />
         <Field
           label="장소명"
-          placeholder="가고 싶은 곳 이름"
           value={form.title}
           onChangeText={form.setTitle}
         />
@@ -54,7 +53,6 @@ export function WishSheet({ visible, onClose, onSaved }: WishSheetProps) {
         <Field
           label="참고 링크 (선택)"
           icon="link"
-          placeholder="네이버 지도나 인스타그램 링크"
           keyboardType="url"
           autoCapitalize="none"
           autoCorrect={false}

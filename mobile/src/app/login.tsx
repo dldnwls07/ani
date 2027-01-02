@@ -30,7 +30,7 @@ export default function LoginScreen() {
     (!isSignup || form.nickname.trim().length > 0)
 
   return (
-    <EntryScreen title="우리사이" subtitle="둘만의 일정과 일상을 가볍게 정리하는 공간">
+    <EntryScreen title="우리사이">
       <View style={styles.form}>
         {isSignup && (
           <Field
@@ -43,7 +43,6 @@ export default function LoginScreen() {
         )}
         <Field
           label="이메일"
-          placeholder="jihoon@example.com"
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="username"
@@ -52,9 +51,8 @@ export default function LoginScreen() {
           onChangeText={form.setEmail}
         />
         <Field
-          label="비밀번호"
+          label={isSignup ? `비밀번호 (${MIN_PASSWORD_LENGTH}자 이상)` : '비밀번호'}
           icon="lock"
-          placeholder={isSignup ? '6자 이상 입력하세요' : '비밀번호를 입력하세요'}
           secureTextEntry
           autoCapitalize="none"
           // "new-password" opens the iOS strong password panel, which comes up blank and without a

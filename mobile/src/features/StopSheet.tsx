@@ -187,7 +187,7 @@ function NearbyPlaces({ course, itemIndex, onPicked }: NearbyPlacesProps) {
       </Txt>
       <Segmented label="장소 종류" options={KIND_OPTIONS} value={kind} onChange={setKind} />
       <Txt variant="bodySm" color={colors.inkSoft}>
-        지도 검색 결과 그대로예요. 피할 음식이나 예산은 걸러지지 않았어요.
+        피할 음식은 직접 확인해 주세요
       </Txt>
       {isLoading && <LoadingRow label="장소를 찾고 있어요" />}
       <Notice message={error} onRetry={retry} />
