@@ -1,301 +1,224 @@
-import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { Link } from 'expo-router'
-import { addDays, format, formatDistanceToNowStrict, parseISO, startOfDay } from 'date-fns'
+import { useCallback, useEffect, useState } from 'react'
+import { AppState, StyleSheet, View } from 'react-native'
+import { useFocusEffect } from 'expo-router'
+import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
-import type { User } from '@/domain/user/entities/User'
+import { toMonthItems } from '@/hooks/monthLayout'
+import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
-import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { useCalendar } from '@/hooks/useCalendar'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
-import { getScheduleKey, getScheduleShortTime } from '@/hooks/scheduleLabels'
+import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { useSchedules } from '@/hooks/useSchedules'
-import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
-import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
-import { Icon, IconName } from '../../ui/Icon'
-import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
-import { ChipRow } from '../../ui/ChipRow'
+import { AgendaDay } from '../../features/AgendaDay'
+import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
+import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
+import { ScheduleSheet } from '../../features/ScheduleSheet'
+import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
+import { Icon } from '../../ui/Icon'
 import { Screen } from '../../ui/Screen'
-import { Sheet, useSheetBottomPadding } from '../../ui/Sheet'
-import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from '../../ui/theme'
 import { Touchable } from '../../ui/Touchable'
+import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from '../../ui/theme'
 
-const STATUS_ICONS: Record<StatusLabel, IconName> = {
-  카페: 'local_cafe',
-  '일하는 중': 'work',
-  '이동 중': 'directions_walk',
-  '식사 중': 'restaurant',
-  '집에서 휴식': 'home',
-}
+export default function CalendarScreen() {
+  const userId = useAuthStore((s) => s.user?.id)
+  const openPlannerModal = useDatePlannerStore((s) => s.openModal)
+  const calendar = useCalendar()
+  const { selectedDate, view, calendarDays, followToday } = calendar
+  const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
+  const anniversaries = useAnniversaries()
+  const form = useScheduleForm(selectedDate)
+  const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
 
-export default function HomeScreen() {
-  const user = useAuthStore((s) => s.user)
-  const { couple, partner } = useCoupleStore()
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  // The partner's anniversaries are not delivered live, so they load when the screen opens
+  // and when the app returns to it.
+  const { reload } = anniversaries
+  useFocusEffect(useCallback(() => reload(), [reload]))
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return
+      followToday()
+      reload()
+    })
+    return () => subscription.remove()
+  }, [followToday, reload])
 
-  if (!user || !couple) return null
+  const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
+  const agendaDays =
+    view === 'agenda'
+      ? calendarDays.filter(
+          (day) => schedulesOn(day).length > 0 || anniversaries.titlesOn(day).length > 0
+        )
+      : [selectedDate]
+  const selectedSchedules = schedulesOn(selectedDate)
+  const selectedSavedAnniversaries = anniversaries.savedOn(selectedDate)
+  const selectedMilestones = anniversaries.milestonesOn(selectedDate)
+  const isEmpty =
+    view === 'agenda'
+      ? agendaDays.length === 0
+      : selectedSchedules.length + selectedSavedAnniversaries.length + selectedMilestones.length === 0
+
+  const isWeek = view === 'week' && calendarDays.length >= 7
+  const overlineLabel = isWeek
+    ? format(selectedDate, 'yyyy년 M월', { locale: ko })
+    : format(selectedDate, 'yyyy')
+  const titleLabel = isWeek
+    ? `${format(calendarDays[0], 'M.d')} – ${format(calendarDays[calendarDays.length - 1], 'M.d')}`
+    : format(selectedDate, 'M월', { locale: ko })
 
   return (
     <>
       <Screen
         header={
           <>
-            <View style={styles.names}>
-              <View style={styles.monograms} aria-hidden>
-                <Monogram name={user.nickname} />
-                <Monogram name={partner?.nickname} accent />
-              </View>
+            <View style={styles.masthead}>
               <Txt
-                variant="headlineMd"
+                variant="overline"
+                color={colors.inkMuted}
+                tabular
                 accessibilityRole="header"
-                numberOfLines={1}
-                style={styles.shrink}
+                accessibilityLabel={
+                  isWeek
+                    ? `${overlineLabel}, ${titleLabel}`
+                    : format(selectedDate, 'yyyy년 M월', { locale: ko })
+                }
               >
-                {[user.nickname, partner?.nickname].filter(Boolean).join(' · ')}
+                {overlineLabel}
               </Txt>
+              <Touchable
+                accessibilityRole="button"
+                accessibilityLabel={`${titleLabel}, 보기 전환, 현재 ${CALENDAR_VIEWS[view].label} 보기`}
+                accessibilityState={{ expanded: isViewSheetOpen }}
+                hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.editorialMonth.lineHeight)}
+                onPress={() => setIsViewSheetOpen(true)}
+                style={styles.viewSwitch}
+              >
+                <Txt
+                  variant="editorialMonth"
+                  tabular
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={styles.title}
+                >
+                  {titleLabel}
+                </Txt>
+                <View style={styles.chevron}>
+                  <Icon name="chevron_right" size={20} color={colors.inkSoft} />
+                </View>
+              </Touchable>
             </View>
-            <IconButton
-              icon="settings"
-              label="설정"
-              size={36}
-              iconSize={17}
-              onPress={() => setIsSettingsOpen(true)}
-              style={styles.settings}
-            />
+            <View style={styles.actions}>
+              <MonthNavigation calendar={calendar} />
+              <IconButton
+                icon="add"
+                label="일정 추가"
+                size={36}
+                iconSize={20}
+                color={colors.onPrimary}
+                onPress={form.openAdd}
+                style={styles.add}
+              />
+            </View>
           </>
         }
       >
-        <DaysTogetherCard connectionDate={couple.connectionDate} />
-        <StatusCard partner={partner} />
-        <TodayCard />
-        <PlannerCard />
+        <Notice message={error} onRetry={retry} />
+        <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
+        {view !== 'agenda' && (
+          // The grid takes the full width: the seven columns need it for titles.
+          <View style={styles.grid}>
+            <MonthGrid
+              calendar={calendar}
+              items={toMonthItems(schedules, calendarDays, anniversaries.titlesOn, userId)}
+            />
+          </View>
+        )}
+        {agendaDays.map((day) => (
+          <View key={day.toISOString()} style={styles.agenda}>
+            <Txt variant="titleLg" accessibilityRole="header" tabular>
+              {format(day, 'M월 d일 EEEE', { locale: ko })}
+            </Txt>
+            <AgendaDay
+              day={day}
+              schedules={schedulesOn(day)}
+              anniversaries={anniversaries.savedOn(day)}
+              milestones={anniversaries.milestonesOn(day)}
+              userId={userId}
+              onEdit={form.openEdit}
+              onDeleteAnniversary={anniversaries.remove}
+            />
+          </View>
+        ))}
+        {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
+        {isLoaded && !error && isEmpty && (
+          <View style={styles.suggest}>
+            <Txt variant="bodySm" color={colors.inkMuted} style={styles.suggestText}>
+              {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
+            </Txt>
+            <Button
+              small
+              kind="soft"
+              icon="explore"
+              label="데이트 코스 추천받기"
+              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              style={styles.pillCta}
+            />
+          </View>
+        )}
+        {isLoaded && !error && view !== 'agenda' && !isEmpty && selectedSchedules.length === 0 && (
+          <View style={styles.suggest}>
+            <Txt variant="bodySm" color={colors.inkSoft} style={styles.suggestText}>
+              특별한 날에 맞춘 코스를 채워 볼까요?
+            </Txt>
+            <Button
+              small
+              kind="soft"
+              icon="explore"
+              label="코스 추천"
+              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              style={styles.pillCta}
+            />
+          </View>
+        )}
       </Screen>
-      <SettingsSheet visible={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <ScheduleSheet
+        form={form}
+        anniversaryForm={anniversaries.form}
+        day={selectedDate}
+      />
+      <CalendarViewSheet
+        visible={isViewSheetOpen}
+        value={view}
+        onSelect={calendar.setView}
+        onClose={() => setIsViewSheetOpen(false)}
+      />
     </>
   )
 }
 
-function Monogram({ name, accent }: { name?: string; accent?: boolean }) {
-  return (
-    <View style={[styles.monogram, accent && styles.monogramAccent]}>
-      <Txt variant="labelSm" color={accent ? colors.onPrimaryTint : colors.ink}>
-        {name?.[0] ?? '?'}
-      </Txt>
-    </View>
-  )
-}
-
-function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
-  if (!connectionDate) {
-    return (
-      <Card>
-        <Txt color={colors.inkSoft}>만난 날이 아직 등록되지 않았어요</Txt>
-      </Card>
-    )
-  }
-  const upcoming = getUpcomingMilestone(connectionDate)
-  return (
-    <Card style={styles.daysCard}>
-      <View style={styles.daysText}>
-        <Txt variant="labelSm" color={colors.inkSoft}>
-          우리가 만난 지
-        </Txt>
-        <Txt variant="displayLg" tabular>
-          D+{getDaysTogether(connectionDate)}
-        </Txt>
-        <Txt variant="bodySm" color={colors.inkSoft} tabular>
-          {format(parseISO(connectionDate), 'yyyy년 M월 d일')}부터
-        </Txt>
-      </View>
-      {upcoming && (
-        <Badge
-          icon="favorite_fill"
-          label={`${upcoming.label} · D-${upcoming.remainingDays || 'DAY'}`}
-          background={colors.primaryTint}
-          color={colors.onPrimaryTint}
-          style={styles.milestone}
-        />
-      )}
-    </Card>
-  )
-}
-
-function StatusCard({ partner }: { partner: User | null }) {
-  const { status, pendingStatus, error, updateStatus } = useMyStatus()
-  return (
-    <Card>
-      <Txt>
-        {partner ? (
-          <>
-            <Txt variant="labelLg">{partner.nickname}</Txt> · {partner.statusMessage} ·{' '}
-            <Txt color={colors.inkSoft} tabular>
-              {formatDistanceToNowStrict(parseISO(partner.statusUpdatedAt), {
-                locale: ko,
-                addSuffix: true,
-              })}
-            </Txt>
-          </>
-        ) : (
-          '상대방 정보를 불러오지 못했어요'
-        )}
-      </Txt>
-      <Notice message={error} />
-      <ChipRow accessibilityLabel="내 상태 선택">
-        {STATUS_LABELS.map((label) => {
-          const selected = status === label
-          return (
-            <Chip
-              key={label}
-              label={label}
-              icon={STATUS_ICONS[label]}
-              kind={selected ? 'tint' : 'track'}
-              textVariant="labelSm"
-              selected={selected}
-              loading={pendingStatus === label}
-              disabled={pendingStatus !== null}
-              onPress={() => void updateStatus(label)}
-              style={styles.status}
-            />
-          )
-        })}
-      </ChipRow>
-    </Card>
-  )
-}
-
-function TodayCard() {
-  const today = new Date()
-  const { schedules, error, isLoaded, retry } = useSchedules({
-    start: startOfDay(today),
-    end: addDays(startOfDay(today), 1),
-  })
-  const todays = schedules.filter((schedule) => doesScheduleOverlapDay(schedule, today))
-
-  return (
-    <Card>
-      <View style={styles.cardHeader}>
-        <Txt variant="titleMd" accessibilityRole="header">
-          오늘의 일정
-        </Txt>
-        <Link href="/calendar" asChild>
-          <Touchable accessibilityRole="link" hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.labelMd.lineHeight)}>
-            <Txt variant="labelMd" color={colors.inkSoft}>
-              캘린더 보기 →
-            </Txt>
-          </Touchable>
-        </Link>
-      </View>
-      <Notice message={error} onRetry={retry} />
-      {!isLoaded && todays.length === 0 && <LoadingRow label="일정을 불러오고 있어요" />}
-      {isLoaded && !error && todays.length === 0 && (
-        <Txt variant="bodySm" color={colors.inkSoft}>
-          오늘은 등록된 일정이 없어요
-        </Txt>
-      )}
-      {todays.length > 0 && (
-        <View>
-          {todays.map((schedule, index) => (
-            <View
-              key={getScheduleKey(schedule)}
-              style={[
-                styles.todayRow,
-                index === 0 ? styles.firstRow : styles.divided,
-                index === todays.length - 1 && styles.lastRow,
-              ]}
-            >
-              <Txt variant="labelMd" color={colors.inkSoft} tabular style={styles.time}>
-                {getScheduleShortTime(schedule, today)}
-              </Txt>
-              <View style={styles.todayText}>
-                <Txt variant="titleMd">{schedule.title}</Txt>
-                {schedule.locationData?.name && (
-                  <Txt variant="bodySm" color={colors.inkSoft}>
-                    {schedule.locationData.name}
-                  </Txt>
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-    </Card>
-  )
-}
-
-function PlannerCard() {
-  const openModal = useDatePlannerStore((s) => s.openModal)
-  return (
-    <Card style={styles.planner}>
-      <View style={styles.plannerTitle}>
-        <Icon name="explore" size={20} color={colors.onCharcoal} />
-        <Txt variant="titleLg" color={colors.onCharcoal} style={styles.shrink}>
-          오늘 빈 시간에 맞춘 데이트 코스
-        </Txt>
-      </View>
-      <Txt variant="bodySm" color={colors.onCharcoal} style={styles.plannerText}>
-        기존 일정과 저장한 장소를 반영해 실제 장소를 찾아요
-      </Txt>
-      <Button
-        kind="outline"
-        label="코스 추천받기"
-        onPress={() => openModal(format(new Date(), 'yyyy-MM-dd'))}
-      />
-    </Card>
-  )
-}
-
-function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const paddingBottom = useSheetBottomPadding()
-  const { signingOut, error, signOut } = useSignOut()
-  return (
-    <Sheet visible={visible} onClose={onClose} title="설정">
-      <View style={[styles.settingsContent, { paddingBottom }]}>
-        <Notice message={error} />
-        <Button
-          kind="outline"
-          label="로그아웃"
-          loading={signingOut}
-          onPress={() => void signOut()}
-        />
-      </View>
-    </Sheet>
-  )
-}
-
 const styles = StyleSheet.create({
-  shrink: { flexShrink: 1 },
-  names: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  monograms: { flexDirection: 'row' },
-  monogram: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
+  masthead: { flexShrink: 1, gap: 2 },
+  viewSwitch: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2 },
+  title: { flexShrink: 1 },
+  chevron: { transform: [{ rotate: '90deg' }] },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  add: { backgroundColor: colors.primary, borderRadius: radius.full },
+  grid: {
+    marginHorizontal: -space.md,
+    paddingHorizontal: space.xs,
+    paddingTop: space.sm,
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.full,
+    borderRadius: radius.lg,
   },
-  monogramAccent: {
-    marginLeft: -space.sm,
-    backgroundColor: colors.primaryTint,
-    borderColor: colors.primary,
+  agenda: { gap: space.xs, paddingTop: space.xs },
+  pillCta: { borderRadius: radius.full },
+  suggest: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingVertical: space.sm,
   },
-  settings: { backgroundColor: colors.track, borderRadius: radius.full },
-  settingsContent: { gap: space.lg, padding: space.xl },
-  daysCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  daysText: { flexShrink: 1, gap: space.xs },
-  milestone: { alignSelf: 'center' },
-  status: { paddingHorizontal: space.md },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  todayRow: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm },
-  firstRow: { paddingTop: 0 },
-  lastRow: { paddingBottom: 0 },
-  divided: { borderTopWidth: 1, borderTopColor: colors.hairline },
-  time: { width: 48, lineHeight: 22 },
-  todayText: { flex: 1, gap: 2 },
-  planner: { backgroundColor: colors.charcoal, borderColor: colors.charcoal },
-  plannerTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  plannerText: { opacity: 0.8 },
+  suggestText: { flex: 1 },
 })

@@ -1,23 +1,64 @@
-import { ReactNode } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ReactNode, useEffect, useRef } from 'react'
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ScrollViewInstance,
+  StyleSheet,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors, MAX_CONTENT_WIDTH, space } from './theme'
 
+interface ScreenProps {
+  header: ReactNode
+  children: ReactNode
+  /** Stays below the scrolling content and moves up with the keyboard. */
+  footer?: ReactNode
+  /** Keeps the newest content in view as it grows or the keyboard opens, for conversations. */
+  stickToEnd?: boolean
+}
+
 /** Scrolling page with a fixed top bar, limited to the phone column on wide windows. */
-export function Screen({ header, children }: { header: ReactNode; children: ReactNode }) {
+export function Screen({ header, children, footer, stickToEnd = false }: ScreenProps) {
   const insets = useSafeAreaInsets()
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const scrollToEnd = () => scrollRef.current?.scrollToEnd({ animated: false })
+
+  // The keyboard makes the page shorter without changing its content. On iOS the new height only
+  // counts once the keyboard has finished moving. Android lays out after this event, see onLayout.
+  useEffect(() => {
+    if (!stickToEnd) return
+    const subscription = Keyboard.addListener('keyboardDidShow', () =>
+      scrollRef.current?.scrollToEnd({ animated: false })
+    )
+    return () => subscription.remove()
+  }, [stickToEnd])
+
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={[styles.column, styles.header]}>{header}</View>
+    <KeyboardAvoidingView
+      // Android already shrinks the page for the keyboard. Adjusting twice hides the footer.
+      enabled={footer !== undefined && Platform.OS === 'ios'}
+      behavior="padding"
+      style={styles.screen}
+    >
+      <View style={[styles.column, styles.header, { paddingTop: insets.top + space.xl }]}>
+        {header}
+      </View>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.column, styles.content]}
+        onContentSizeChange={stickToEnd ? scrollToEnd : undefined}
+        onLayout={stickToEnd ? scrollToEnd : undefined}
       >
         {children}
       </ScrollView>
-    </View>
+      {footer}
+    </KeyboardAvoidingView>
   )
 }
 
@@ -31,7 +72,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.md,
     paddingHorizontal: space.xl,
-    paddingTop: space.xl,
     paddingBottom: space.md,
   },
   content: { gap: space.lg, paddingHorizontal: space.xl, paddingBottom: 32 },

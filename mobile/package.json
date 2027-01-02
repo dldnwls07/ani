@@ -59,6 +59,7 @@
     "moduleNameMapper": {
       "^react$": "<rootDir>/node_modules/react",
       "^react/(.*)$": "<rootDir>/node_modules/react/$1",
+      "^date-fns/locale$": "<rootDir>/node_modules/date-fns/locale.cjs",
       "^(zustand|date-fns|@babel/runtime)$": "<rootDir>/node_modules/$1",
       "^(zustand|date-fns|@babel/runtime)/(.*)$": "<rootDir>/node_modules/$1/$2",
       "^@/(.*)$": "<rootDir>/../$1"

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   addDays,
   addMonths,
@@ -33,6 +33,7 @@ export function useCalendar(initialDate?: Date) {
   const [view, setView] = useState<CalendarView>('month')
   // Only the visible days' schedules are loaded, so the selected day is always one of them.
   const [selectedDate, setSelectedDate] = useState(() => initialDate ?? new Date())
+  const lastTodayRef = useRef(new Date())
   const calendarDays = useMemo(() => getVisibleDays(view, selectedDate), [view, selectedDate])
   const visibleRange: DateRange = {
     start: calendarDays[0],
@@ -49,6 +50,15 @@ export function useCalendar(initialDate?: Date) {
     setSelectedDate(isSameMonth(month, today) ? today : month)
   }
 
+  /** After midnight, moves to the new today unless another day was picked. */
+  const followToday = useCallback(() => {
+    const previous = lastTodayRef.current
+    const today = new Date()
+    if (isSameDay(previous, today)) return
+    lastTodayRef.current = today
+    setSelectedDate((selected) => (isSameDay(selected, previous) ? today : selected))
+  }, [])
+
   return {
     view,
     setView,
@@ -58,6 +68,7 @@ export function useCalendar(initialDate?: Date) {
     setSelectedDate: (day: Date) => setSelectedDate(day),
     showNext: () => showPeriod(1),
     showPrevious: () => showPeriod(-1),
+    followToday,
     goToToday: () => setSelectedDate(new Date()),
     formatTitle: () => format(selectedDate, 'yyyy년 M월', { locale: ko }),
     isToday: (date: Date) => isSameDay(date, new Date()),
