@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
+import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { formatLocalDate } from '@/domain/shared/localDate'
 import { getCalendarTitle } from '@/hooks/calendarTitle'
@@ -11,6 +12,7 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
 import { getPlacesInOrder, useDayRoute } from '@/hooks/useDayRoute'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { useScheduleMove } from '@/hooks/useScheduleMove'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
@@ -31,9 +33,14 @@ export default function CalendarScreen() {
   const openCourse = useOpenCourse()
   const calendar = useCalendar()
   const { selectedDate, view, calendarDays, followToday } = calendar
-  const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
+  const loaded = useSchedules(calendar.visibleRange)
+  const { error, isLoaded, retry } = loaded
+  const { schedules, move, isMoving } = useScheduleMove(loaded.schedules)
   const anniversaries = useAnniversaries()
   const form = useScheduleForm(selectedDate)
+  const openEdit = (schedule: Schedule) => {
+    if (!isMoving(schedule)) form.openEdit(schedule)
+  }
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
 
   useScreenReturn(() => {
@@ -142,7 +149,7 @@ export default function CalendarScreen() {
             isComplete={isLoaded && !error}
             userId={userId}
             selectedDate={selectedDate}
-            onOpen={form.openEdit}
+            onOpen={openEdit}
             onAdd={(start) => {
               calendar.setSelectedDate(start)
               form.openAddAt(start)
@@ -151,6 +158,7 @@ export default function CalendarScreen() {
               calendar.setSelectedDate(day)
               calendar.setView('day')
             }}
+            onMove={move}
           />
         )}
         {!isTimetable && (
@@ -175,7 +183,7 @@ export default function CalendarScreen() {
                   anniversaries={anniversaries.savedOn(day)}
                   milestones={anniversaries.milestonesOn(day)}
                   userId={userId}
-                  onEdit={form.openEdit}
+                  onEdit={openEdit}
                   onDeleteAnniversary={anniversaries.remove}
                 />
               </View>

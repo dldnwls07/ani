@@ -12,7 +12,8 @@ import { borders, colors, MIN_TOUCH_TARGET, ownerMeta, radius, space } from '../
 import { Touchable } from '../ui/Touchable'
 import { BAR_TONES, columnWidth } from './MonthBars'
 import { DayNumber, getWeekdayColor } from './MonthGrid'
-import { HOUR_HEIGHT, TimetableColumn } from './TimetableColumn'
+import { HOUR_HEIGHT } from './TimetableBlockView'
+import { TimetableColumn } from './TimetableColumn'
 import { useNow } from './useNow'
 
 const LABELED_HOURS = Array.from({ length: 23 }, (_, index) => index + 1)
@@ -36,10 +37,13 @@ interface TimetableProps {
   onOpen: (schedule: Schedule) => void
   onAdd: (start: Date) => void
   onSelectDay: (day: Date) => void
+  /** Missing while nothing can be moved. */
+  onMove?: (schedule: Schedule, startMinute: number) => void
 }
 
 export function Timetable(props: TimetableProps) {
-  const { days, schedules, items, isComplete, userId, selectedDate, onOpen, onAdd, onSelectDay } = props
+  const { days, schedules, items, isComplete, userId, selectedDate, onOpen, onAdd, onSelectDay, onMove } = props
+  const [isDragging, setIsDragging] = useState(false)
   const now = useNow()
   const isDay = days.length === 1
   const showsToday = days.some((day) => isSameDay(day, now))
@@ -71,7 +75,9 @@ export function Timetable(props: TimetableProps) {
       </View>
       <AllDayRow days={days} items={items} onOpen={onOpen} />
       <ScrollView
+        testID="hours"
         style={styles.scroll}
+        scrollEnabled={!isDragging}
         contentOffset={{ x: 0, y: Math.max(0, firstHour * HOUR_HEIGHT - LABEL_ROOM) }}
         contentContainerStyle={styles.hours}
       >
@@ -100,6 +106,8 @@ export function Timetable(props: TimetableProps) {
             now={isSameDay(day, now) ? now : null}
             onOpen={onOpen}
             onAdd={onAdd}
+            onMove={onMove}
+            onDragChange={setIsDragging}
           />
         ))}
       </ScrollView>
