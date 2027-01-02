@@ -61,6 +61,7 @@ const TOTAL_BUDGET_MS = 45000
 const PER_CALL_TIMEOUT_MS = 20000
 /** Every attempt is a paid call. The Gemini client may add one on the fallback model. */
 const MAX_ATTEMPTS = 2
+const DEFAULT_TITLE = '추천 데이트 코스'
 const MAX_STOPS = 6
 const MAX_OPTIONS = 3
 const PLACE_TIMEOUT_MS = 6000
@@ -332,12 +333,16 @@ export async function runDatePlannerHarness(input: CoursePromptInput): Promise<{
     const hasMeal = items.some(({ category }) => category === 'RESTAURANT')
     if (items.length >= minItems && (!usable || hasMeal)) {
       usable = {
-        title: dropUnverifiableClaims(text(proposal?.title)) || '추천 데이트 코스',
+        title: dropUnverifiableClaims(text(proposal?.title)) || DEFAULT_TITLE,
         description: dropUnverifiableClaims(text(proposal?.description)),
         reason: dropUnverifiableClaims(text(proposal?.reason)),
         items,
       }
       if (hasMeal || !wantsMeal) break
+      // The model wrote its texts believing the meal was in.
+      usable.title = DEFAULT_TITLE
+      usable.description = ''
+      usable.reason = '고른 음식을 파는 곳은 지도에서 확인하지 못해 빠졌어요. 식당은 따로 정해 주세요.'
       problems.push('먹고 싶은 음식을 파는 식당이 없습니다.')
     }
     console.warn(`[DatePlanner] attempt ${attempts} kept ${items.length} places:`, problems)

@@ -347,8 +347,12 @@ describe('POST /api/date-planner', () => {
     stubServices({
       proposals: [course(item('12:00', '13:00', '어니언 성수'), item('13:30', '15:00', '서울숲')), 400],
     })
-    const res = await request({ answers: { foods: ['KOREAN'] } })
-    expect(await placesIn(res)).toEqual(['어니언 성수', '서울숲'])
+    const { data } = (await (await request({ answers: { foods: ['KOREAN'] } })).json()) as {
+      data: { title: string; reason: string; items: unknown[] }
+    }
+    expect(data.items).toHaveLength(2)
+    expect(data.title).toBe('추천 데이트 코스')
+    expect(data.reason).toContain('확인하지 못해')
     expect(prompts).toHaveLength(2)
     expect(prompts[1]).toContain('식당이 없습니다')
   })
