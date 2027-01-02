@@ -47,6 +47,11 @@ function getValidatedApiKey(): string {
   return apiKey
 }
 
+/** Throws when there is no usable key, so callers can stop before doing any work. */
+export function assertGeminiConfigured(): void {
+  getValidatedApiKey()
+}
+
 export interface GenerateGeminiTextOptions {
   contents: string | string[]
   systemInstruction?: string

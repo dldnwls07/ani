@@ -6,8 +6,9 @@ import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBoot
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
-import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
-import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
+import { CourseSurveyUseCase } from '@/application/course/usecases/CourseSurveyUseCase'
+import { DatePlannerUseCase } from '@/application/course/usecases/DatePlannerUseCase'
+import { PlaceSearchUseCase } from '@/application/course/usecases/PlaceSearchUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { IRealtimeClient } from '@/domain/shared/ports/IRealtimeClient'
 import { ApiClient } from '@/infrastructure/http/ApiClient'
@@ -17,6 +18,8 @@ import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/S
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
 import { SupabaseAnniversaryRepository } from '@/infrastructure/supabase/repositories/SupabaseAnniversaryRepository'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
+import { SupabaseCourseUsageRepository } from '@/infrastructure/supabase/repositories/SupabaseCourseUsageRepository'
+import { SupabaseDatePreferenceRepository } from '@/infrastructure/supabase/repositories/SupabaseDatePreferenceRepository'
 import { SupabaseWishlistRepository } from '@/infrastructure/supabase/repositories/SupabaseWishlistRepository'
 
 const authRepository = new SupabaseAuthRepository()
@@ -36,10 +39,15 @@ export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
 export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
 export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
-export const chatUseCase = new ChatUseCase(apiClient)
+export const placeSearchUseCase = new PlaceSearchUseCase(apiClient)
+
 export const datePlannerUseCase = new DatePlannerUseCase(
   scheduleRepository,
   wishlistRepository,
   apiClient
+)
+export const courseSurveyUseCase = new CourseSurveyUseCase(
+  new SupabaseDatePreferenceRepository(),
+  new SupabaseCourseUsageRepository()
 )
 export const realtimeClient: IRealtimeClient = new SupabaseRealtimeClient()

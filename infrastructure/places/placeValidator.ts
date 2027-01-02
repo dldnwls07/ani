@@ -1,6 +1,8 @@
 import { sanitizeExternalUrl } from '@/domain/shared/url'
+import type { Coordinates, Place } from '@/domain/course/entities/DateCourse'
+import { isInArea } from '@/infrastructure/places/courseArea'
 
-export interface PlaceResult {
+export interface PlaceResult extends Partial<Coordinates> {
   name: string
   address: string
   roadAddress?: string
@@ -29,6 +31,8 @@ interface NaverLocalItem {
   roadAddress?: string
   category?: string
   telephone?: string
+  mapx?: string
+  mapy?: string
 }
 
 interface KakaoLocalDocument {
@@ -38,9 +42,24 @@ interface KakaoLocalDocument {
   category_name?: string
   place_url?: string
   phone?: string
+  x?: string
+  y?: string
+}
+
+/** Nothing when the service left them out, so a place is never drawn at 0, 0. */
+function parseCoordinates(lng: unknown, lat: unknown, scale = 1): Partial<Coordinates> {
+  const result = { lat: Number(lat) / scale, lng: Number(lng) / scale }
+  const isInKorea = result.lat > 32 && result.lat < 39.5 && result.lng > 124 && result.lng < 132.5
+  return isInKorea ? result : {}
+}
+
+export function toPlace({ name, address, roadAddress, mapUrl, source, lat, lng }: PlaceResult): Place {
+  return { name, address: roadAddress || address, mapUrl, source, lat, lng }
 }
 
 const DEFAULT_FETCH_TIMEOUT_MS = 6000
+/** Five is the most Naver gives. */
+const RESULT_COUNT = { naver: 5, kakao: 10 }
 const NAVER_LOCAL_SEARCH_URL = 'https://naverapihub.apigw.ntruss.com/search/v1/local'
 
 const NAVER_MAP_SEARCH_URL = 'https://map.naver.com/p/search'
@@ -85,19 +104,70 @@ export function normalizePlaceName(name: string): string {
     .toLowerCase()
 }
 
-export function isNameMatch(proposed: string, found: string): boolean {
-  const p = normalizePlaceName(proposed)
-  const f = normalizePlaceName(found)
-  if (!p || !f) return false
-  if (p === f) return true
-  if (p.length >= 2 && f.includes(p)) return true
-  if (f.length >= Math.max(2, Math.floor(p.length * 0.5)) && p.includes(f)) return true
+/** Words that say what kind of place it is but not which one. */
+const GENERIC_NAMES = new Set(
+  (
+    '카페 식당 맛집 공원 술집 베이커리 레스토랑 갤러리 시장 해수욕장 해변 미술관 박물관 도서관 ' +
+    '서점 극장 영화관 전망대 수목원 식물원 동물원 아쿠아리움 백화점 산책로 거리'
+  ).split(' ')
+)
+const ADMIN_SUFFIX = /(특별자치시|특별자치도|특별시|광역시|시|도|군|구|읍|면|동)$/
+/** "성수점", "본점". Not 서점 or 백화점, which are kinds of shops. */
+const BRANCH = /(?<!서|백화|편의|전문|음식|면세|할인)점$/
 
-  const prefixLen = Math.floor(p.length * 0.7)
-  if (p.length >= 4 && prefixLen >= 3 && f.includes(p.slice(0, prefixLen))) {
-    return true
+const stripAdminSuffix = (word: string) => word.replace(/\d+가$/, '').replace(ADMIN_SUFFIX, '')
+
+/** 서울특별시 성수동2가 → 서울특별시, 서울, 성수동, 성수 */
+function getLocationWords(text: string): string[] {
+  const words = text.split(/\s+/).map((word) => normalizePlaceName(word).replace(/\d+가$/, ''))
+  return [...words, ...words.map(stripAdminSuffix)]
+    .filter((word) => word.length >= 2)
+    .sort((a, b) => b.length - a.length)
+}
+
+/** "어니언 성수점" is 어니언 at 성수. Without a name of its own, the whole name is the core. */
+function splitPlaceName(name: string, locations: string[]): { core: string; where: string } {
+  const [first, ...rest] = name.trim().split(/\s+/).map(normalizePlaceName).filter(Boolean)
+  const withoutBranch = (word: string) => word.replace(/[점관]$/, '')
+
+  let where = ''
+  const kept = [first ?? '']
+  for (const word of rest) {
+    if (BRANCH.test(word) || locations.includes(withoutBranch(word))) where = withoutBranch(word)
+    else kept.push(word)
   }
-  return false
+  let core = kept.join('')
+  const prefix = locations.find(
+    (location) => core.startsWith(location) && core.length - location.length >= 2
+  )
+  if (prefix) {
+    core = core.slice(prefix.length)
+    where ||= prefix
+  }
+  return GENERIC_NAMES.has(core)
+    ? { core: normalizePlaceName(name), where: '' }
+    : { core, where: stripAdminSuffix(where) }
+}
+
+/**
+ * Whether a search result is the proposed place. A name that only contains the other is not enough:
+ * 도산공원교차로 is not 도산공원, and GS25 경의선책거리점 is not 경의선책거리. Where it is may be
+ * missing from one name or said more broadly, but it never contradicts the address.
+ */
+export function isNameMatch(
+  proposed: string,
+  found: string,
+  foundAddress = '',
+  area = ''
+): boolean {
+  const p = normalizePlaceName(proposed)
+  if (!p) return false
+  if (p === normalizePlaceName(found)) return true
+
+  const locations = getLocationWords(`${area} ${foundAddress}`)
+  const a = splitPlaceName(proposed, locations)
+  const b = splitPlaceName(found, locations)
+  return a.core === b.core && (!a.where || !b.where || a.where === b.where || foundAddress.includes(a.where))
 }
 
 export async function searchNaver(
@@ -112,7 +182,8 @@ export async function searchNaver(
   }
 
   const query = area ? `${placeName} ${area}` : placeName
-  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=3&sort=comment&format=json`
+  // `random` is Naver's name for the order of accuracy.
+  const url = `${NAVER_LOCAL_SEARCH_URL}?query=${encodeURIComponent(query)}&display=${RESULT_COUNT.naver}&sort=random&format=json`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -150,6 +221,7 @@ export async function searchNaver(
             phone: item.telephone ?? '',
             source: 'naver' as const,
             verified: true,
+            ...parseCoordinates(item.mapx, item.mapy, 1e7),
           }
         }),
       quotaExceeded: false,
@@ -173,7 +245,7 @@ export async function searchKakao(
   }
 
   const query = area ? `${area} ${placeName}` : placeName
-  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=3`
+  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=${RESULT_COUNT.kakao}`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -209,6 +281,7 @@ export async function searchKakao(
           phone: doc.phone ?? '',
           source: 'kakao' as const,
           verified: true,
+          ...parseCoordinates(doc.x, doc.y),
         })),
       quotaExceeded: false,
       failed: false,
@@ -232,22 +305,37 @@ export function deduplicatePlaceResults(
       merged.push(kakaoItem)
     }
   }
-  return merged.slice(0, 5)
+  return merged
+}
+
+export interface PlaceCheck {
+  matched: PlaceResult | null
+  quotaExceeded: boolean
+  allProvidersFailed: boolean
+}
+
+interface PlaceMatches extends Omit<PlaceCheck, 'matched'> {
+  /** Every place with this name, the most likely first. */
+  matches: PlaceResult[]
 }
 
 export async function verifySinglePlace(
   placeName: string,
   area?: string,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
-): Promise<{
-  matched: PlaceResult | null
-  alternatives: PlaceResult[]
-  quotaExceeded: boolean
-  allProvidersFailed: boolean
-}> {
+): Promise<PlaceCheck> {
+  const { matches, ...check } = await findPlacesNamed(placeName, area, timeoutMs)
+  return { ...check, matched: matches[0] ?? null }
+}
+
+export async function findPlacesNamed(
+  placeName: string,
+  area?: string,
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
+): Promise<PlaceMatches> {
   const status = getPlaceProviderStatus()
   if (!status.anyConfigured) {
-    return { matched: null, alternatives: [], quotaExceeded: false, allProvidersFailed: true }
+    return { matches: [], quotaExceeded: false, allProvidersFailed: true }
   }
 
   const [naver, kakao] = await Promise.all([
@@ -266,9 +354,17 @@ export async function verifySinglePlace(
   const allProvidersFailed = configuredOutcomes.every((o) => o.failed)
   const quotaExceeded = configuredOutcomes.some((o) => o.quotaExceeded) && allProvidersFailed
 
-  const allResults = deduplicatePlaceResults(naver.results, kakao.results)
-  const matched = allResults.find((r) => isNameMatch(placeName, r.name)) ?? null
-  const alternatives = allResults.filter((r) => r !== matched).slice(0, 2)
-
-  return { matched, alternatives, quotaExceeded, allProvidersFailed }
+  const exactName = normalizePlaceName(placeName)
+  // Same names stay apart here: they can be branches in different towns.
+  const matches = [...naver.results, ...kakao.results].filter((r) =>
+    isNameMatch(placeName, r.name, `${r.address} ${r.roadAddress ?? ''}`, area)
+  )
+  // The same name exists in other towns, so the area counts before the exact spelling.
+  const rank = (r: PlaceResult) =>
+    (area && isInArea(r, area) ? 2 : 0) + (normalizePlaceName(r.name) === exactName ? 1 : 0)
+  return {
+    matches: matches.sort((a, b) => rank(b) - rank(a)),
+    quotaExceeded,
+    allProvidersFailed,
+  }
 }

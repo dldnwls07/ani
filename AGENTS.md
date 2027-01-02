@@ -1,6 +1,6 @@
 # couple_calendar (우리사이) — 커플 라이프 매니지먼트 앱
 
-커플 연결(초대 코드), 공유 캘린더, 위시리스트, AI 채팅, AI 데이트 코스 추천을 목표로 하는 앱입니다. Next.js 웹앱(API 서버)과 Expo 모바일 앱(`mobile/`)이 한 저장소에 있습니다.
+커플 연결(초대 코드), 공유 캘린더, 위시리스트, 질문에 답해 받는 AI 데이트 코스 추천을 목표로 하는 앱입니다. Next.js 웹앱(API 서버)과 Expo 모바일 앱(`mobile/`)이 한 저장소에 있습니다.
 
 **작업 대상은 모바일 앱입니다(2027-01-01 결정).** 기능, 디자인, 문서는 `mobile/`을 기준으로 합니다. 웹 화면(`app/`의 페이지, `components/`)은 요청이 있을 때만 고치거나 추가합니다. `app/api/`는 앱이 쓰는 서버이므로 계속 관리합니다.
 
@@ -13,7 +13,7 @@
 | `domain/` | 엔티티, 값 객체, 저장소 인터페이스, `shared/types.ts`(`Result<T>`). 바깥 계층을 import하지 않음 |
 | `application/` | 유스케이스. `domain`에만 의존해야 함 |
 | `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(조립 루트), `mock/`(단위 테스트용) |
-| `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{chat,date-planner}`), zustand 스토어 |
+| `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{date-planner,places}`), zustand 스토어 |
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
 | `assets/social/` | 웹·모바일 공용 로그인 제공사 로고(공식 파일). 다시 그리거나 색을 바꾸지 않음 |
 | `supabase/` | `schema.sql`(전체 스키마: 테이블·RLS·`match_couple`), `migrations/`(기존 DB에 적용할 변경. `schema.sql`에도 똑같이 넣고 테스트가 확인), Deno Edge Function (`tsc` 검사 제외) |
@@ -53,7 +53,12 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - 커플은 `partner_1`, `partner_2` 두 명입니다. 초대 코드는 `[A-Z0-9]{6}`이고, 본인 코드나 이미 연결된 코드로는 매칭할 수 없습니다.
 - 일정·위시리스트는 커플이 함께 보고 추가합니다. 일정 삭제는 만든 사람만 가능합니다.
 - 반복 일정에서 바꾸거나 뺀 날은 `schedules`에 원래 반복을 가리키는 행으로 저장합니다. 커플과 공개 범위는 트리거가 원래 반복에 맞춥니다. 뺄 수 있는 사람은 반복을 만든 사람뿐입니다.
-- `messages.sender_id`가 NULL이면 AI 메시지입니다.
+- AI와 자유롭게 대화하는 기능은 두지 않습니다(비용과 사실이 아닌 답 때문에 2027-01-02 결정). `messages` 테이블은 남아 있지만 앱이 쓰지 않습니다.
+- 코스 추천은 계정당 하루 3번(한국 시간)이고 `consume_course_quota()`가 AI 호출 전에 셉니다. 추천 한 번에 모델 답은 최대 2번 받습니다(기본 모델이 막히면 예비 모델 호출이 한 번 더 생깁니다). 일정과 겹치는지, 장소가 있는지는 모델이 아닌 코드가 확인합니다.
+- 추천 한 번에 코스를 최대 3개 보여 줍니다. 장소 하나를 AI에게 바꿔 달라는 요청은 추천 한 번에 3번(코스 3개 합산)이고 `consume_course_swap()`이 AI 호출 전에 셉니다. 식당·카페·볼거리 목록은 AI 없이 지도 검색 결과를 그대로 보여 줍니다.
+- 네이버·카카오 검색 결과(장소 이름, 주소)는 AI에 보내지 않습니다(카카오 약관의 제3자 제공 제한). AI에는 AI가 직접 낸 이름(`proposedName`)만 다시 보냅니다.
+- 일정에는 장소 이름만 저장합니다. 경로를 열 때 좌표를 다시 검색하고, 경로는 카카오맵 링크(`domain/course/utils/kakaoRoute.ts`)로 엽니다.
+- 가격, 영업시간, 예약처럼 확인할 수 없는 내용은 추천에 쓰지 않습니다.
 - 유스케이스는 실패를 예외 대신 `Result`의 `error`로 돌려줍니다. 호출부는 `error`를 확인하고 사용자에게 알립니다.
 - 추천 장소는 네이버·카카오 검색으로 확인된 것만 "검증됨"으로 표시합니다. 다른 장소로 바꿔 놓고 검증됨으로 표시하지 않습니다.
 - 네이버 API 약관상 검색 결과의 저장·캐시에는 제한이 있습니다. 저장 범위를 늘리기 전에 약관을 확인합니다.
@@ -79,7 +84,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 ## 알려진 문제
 
 - 주요 점검 항목(빌드, RLS 재귀·권한, 가짜 사용자, 추천 API 보호·실패 처리, SDK·의존성, 죽은 코드, README)은 모두 해결되었습니다.
-- 남은 기능 확장 범위(취향 설문, 영업 여부 확인, 다이어리, 하단 네비게이션 메뉴 연결, 커플 연결 해제)는 `README.md`의 "아직 구현되지 않은 범위"를 참고하세요.
+- 남은 기능 확장 범위(영업 여부 확인, 다이어리, 하단 네비게이션 메뉴 연결, 커플 연결 해제)는 `README.md`의 "아직 구현되지 않은 범위"를 참고하세요.
 - 과거 문서(`DELIVERY_REPORT.md`)는 2026-04 시점 기록이므로 현재 상태는 `README.md`와 `AGENTS.md`를 기준으로 봅니다.
 
 ## 작업 규칙

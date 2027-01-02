@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { POST as LOCATE } from '@/app/api/places/locate/route'
+import { POST as NEARBY } from '@/app/api/places/nearby/route'
+import { resetRateLimiterForTesting, setTokenVerifierForTesting } from '@/infrastructure/api/authGuard'
+import type { Place } from '@/domain/course/entities/DateCourse'
+
+const SEOUL = '서울특별시 성동구 성수동'
+const call = (handler: (req: Request) => Promise<Response>, body: object, token = 'valid-token') =>
+  handler(
+    new Request('http://localhost/api/places', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    })
+  )
+const read = async (res: Response) => ((await res.json()) as { data: (Place | null)[] }).data
+
+describe('places from the map services', () => {
+  let searches: string[]
+
+  function stubMaps(kakao: object[], status = 200) {
+    searches = []
+    vi.stubGlobal('fetch', async (input: unknown) => {
+      const url = new URL(String(input))
+      searches.push(url.searchParams.get('query') ?? '')
+      if (status !== 200) return new Response('{}', { status })
+      return Response.json(url.hostname.includes('kakao') ? { documents: kakao } : { items: [] })
+    })
+  }
+  const doc = (name: string, address = SEOUL, category = '음식점 > 한식', y = '37.54') => ({
+    category_name: category,
+    place_name: name,
+    address_name: address,
+    road_address_name: address,
+    place_url: 'https://place.map.kakao.com/1',
+    x: '127.05',
+    y,
+  })
+
+  beforeEach(() => {
+    setTokenVerifierForTesting(async (token) =>
+      token === 'valid-token' ? { id: 'user-1', email: 'alice@example.com' } : null
+    )
+    resetRateLimiterForTesting()
+    for (const key of ['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET', 'KAKAO_REST_API_KEY']) {
+      vi.stubEnv(key, 'test-key')
+    }
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    setTokenVerifierForTesting(null)
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('lists places of the area for the food they chose', async () => {
+    stubMaps([doc('성수국밥'), doc('부산밀면', '부산 해운대구 우동')])
+    const places = await read(
+      await call(NEARBY, { area: '성수동', kind: 'RESTAURANT', foods: ['KOREAN', 'DESSERT'] })
+    )
+    expect(places).toEqual([expect.objectContaining({ name: '성수국밥', lat: 37.54, lng: 127.05 })])
+    expect(searches.every((query) => query.includes('한식'))).toBe(true)
+  })
+
+  it('keeps restaurants and cafes out of the sights', async () => {
+    stubMaps([
+      doc('공원옆고깃집'),
+      doc('공원카페', SEOUL, '음식점 > 카페'),
+      doc('자동차전시장', SEOUL, '교통,수송 > 자동차 > 전시장'),
+      doc('서울숲', SEOUL, '여행 > 공원 > 도시근린공원'),
+    ])
+    const names = async (kind: string) =>
+      (await read(await call(NEARBY, { area: '성수동', kind, foods: [] }))).map((p) => p?.name)
+    expect(await names('SIGHT')).toEqual(['서울숲'])
+    expect(await names('CAFE')).toEqual(['공원카페'])
+    expect(await names('RESTAURANT')).toEqual(['공원옆고깃집'])
+  })
+
+  it('says so when the map services are down, and when there is simply nothing', async () => {
+    stubMaps([], 500)
+    expect((await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [] })).status).toBe(503)
+    stubMaps([])
+    expect(await read(await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [] }))).toEqual([])
+  })
+
+  it('locates saved names in order and leaves gaps for unknown ones', async () => {
+    stubMaps([doc('서울숲')])
+    expect(await read(await call(LOCATE, { names: ['우리집', '서울숲'] }))).toEqual([
+      null,
+      expect.objectContaining({ name: '서울숲', lat: 37.54 }),
+    ])
+  })
+
+  it('takes the branch near the day, across provinces too, and does not blame places for a failure', async () => {
+    stubMaps([
+      doc('공차', '부산 해운대구 우동', '음식점 > 카페', '35.16'),
+      doc('공차', '경기 파주시 탄현면', '음식점 > 카페', '37.75'),
+      doc('서울숲'),
+    ])
+    expect(await read(await call(LOCATE, { names: ['공차', '서울숲'] }))).toEqual([
+      expect.objectContaining({ address: '경기 파주시 탄현면' }),
+      expect.objectContaining({ name: '서울숲' }),
+    ])
+    stubMaps([], 500)
+    expect((await call(LOCATE, { names: ['공차', '서울숲'] })).status).toBe(503)
+  })
+
+  it.each([
+    [NEARBY, { area: '', kind: 'CAFE', foods: [] }],
+    [NEARBY, { area: '성수동', kind: 'HOTEL', foods: [] }],
+    [NEARBY, { area: '성수동', kind: 'CAFE', foods: ['IGNORE'] }],
+    [LOCATE, { names: [] }],
+    [LOCATE, { names: [''] }],
+    [LOCATE, { names: Array.from({ length: 11 }, () => '서울숲') }],
+    [LOCATE, { names: 'hello' }],
+  ])('rejects bad input', async (handler, body) => {
+    stubMaps([])
+    expect((await call(handler, body)).status).toBe(400)
+    expect(searches).toEqual([])
+  })
+
+  it('needs a login', async () => {
+    stubMaps([])
+    expect((await call(NEARBY, {}, 'bad')).status).toBe(401)
+    expect((await call(LOCATE, {}, 'bad')).status).toBe(401)
+  })
+})

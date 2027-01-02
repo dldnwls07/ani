@@ -8,11 +8,11 @@ import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import type { User } from '@/domain/user/entities/User'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
-import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { getScheduleKey, getScheduleShortTime } from '@/hooks/scheduleLabels'
 import { useSchedules } from '@/hooks/useSchedules'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
+import { useOpenCourse } from '../../features/useOpenCourse'
 import { Icon, IconName } from '../../ui/Icon'
 import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { ChipRow } from '../../ui/ChipRow'
@@ -224,7 +224,7 @@ function TodayCard() {
 }
 
 function PlannerCard() {
-  const openModal = useDatePlannerStore((s) => s.openModal)
+  const openCourse = useOpenCourse()
   return (
     <Card style={styles.planner}>
       <View style={styles.plannerTitle}>
@@ -239,7 +239,7 @@ function PlannerCard() {
       <Button
         kind="outline"
         label="코스 추천받기"
-        onPress={() => openModal(format(new Date(), 'yyyy-MM-dd'))}
+        onPress={() => openCourse(new Date())}
       />
     </Card>
   )

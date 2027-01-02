@@ -8,13 +8,15 @@ import { toMonthItems } from '@/hooks/monthLayout'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
-import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
+import { getPlacesInOrder, useDayRoute } from '@/hooks/useDayRoute'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
+import { RouteSheet } from '../../features/RouteSheet'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
+import { useOpenCourse } from '../../features/useOpenCourse'
 import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Icon } from '../../ui/Icon'
 import { Screen } from '../../ui/Screen'
@@ -23,7 +25,7 @@ import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from 
 
 export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
-  const openPlannerModal = useDatePlannerStore((s) => s.openModal)
+  const openCourse = useOpenCourse()
   const calendar = useCalendar()
   const { selectedDate, view, calendarDays, followToday } = calendar
   const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
@@ -52,6 +54,8 @@ export default function CalendarScreen() {
         )
       : [selectedDate]
   const selectedSchedules = schedulesOn(selectedDate)
+  const route = useDayRoute(format(selectedDate, 'yyyy-MM-dd'))
+  const places = getPlacesInOrder(selectedSchedules)
   const selectedSavedAnniversaries = anniversaries.savedOn(selectedDate)
   const selectedMilestones = anniversaries.milestonesOn(selectedDate)
   const isEmpty =
@@ -124,6 +128,7 @@ export default function CalendarScreen() {
         }
       >
         <Notice message={error} onRetry={retry} />
+        <Notice message={route.error} onDismiss={route.close} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
         {view !== 'agenda' && (
           // The grid takes the full width: the seven columns need it for titles.
@@ -136,9 +141,21 @@ export default function CalendarScreen() {
         )}
         {agendaDays.map((day) => (
           <View key={day.toISOString()} style={styles.agenda}>
-            <Txt variant="titleLg" accessibilityRole="header" tabular>
-              {format(day, 'M월 d일 EEEE', { locale: ko })}
-            </Txt>
+            <View style={styles.dayHead}>
+              <Txt variant="titleLg" accessibilityRole="header" tabular>
+                {format(day, 'M월 d일 EEEE', { locale: ko })}
+              </Txt>
+              {view !== 'agenda' && places.length > 1 && (
+                <Button
+                  small
+                  kind="soft"
+                  label="이날 경로 보기"
+                  loading={route.isLoading}
+                  onPress={() => void route.open(places)}
+                  style={styles.pillCta}
+                />
+              )}
+            </View>
             <AgendaDay
               day={day}
               schedules={schedulesOn(day)}
@@ -161,7 +178,7 @@ export default function CalendarScreen() {
               kind="soft"
               icon="explore"
               label="데이트 코스 추천받기"
-              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              onPress={() => openCourse(selectedDate)}
               style={styles.pillCta}
             />
           </View>
@@ -176,7 +193,7 @@ export default function CalendarScreen() {
               kind="soft"
               icon="explore"
               label="코스 추천"
-              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              onPress={() => openCourse(selectedDate)}
               style={styles.pillCta}
             />
           </View>
@@ -187,6 +204,7 @@ export default function CalendarScreen() {
         anniversaryForm={anniversaries.form}
         day={selectedDate}
       />
+      <RouteSheet stops={route.stops} onClose={route.close} />
       <CalendarViewSheet
         visible={isViewSheetOpen}
         value={view}
@@ -212,6 +230,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   agenda: { gap: space.xs, paddingTop: space.xs },
+  dayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
   pillCta: { borderRadius: radius.full },
   suggest: {
     flexDirection: 'row',

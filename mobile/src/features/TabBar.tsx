@@ -13,7 +13,7 @@ const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName
   index: { label: '캘린더', icon: 'calendar_today', activeIcon: 'calendar_today_fill' },
   us: { label: '우리', icon: 'favorite', activeIcon: 'favorite_fill' },
   wishlist: { label: '저장', icon: 'bookmark', activeIcon: 'bookmark_fill' },
-  ai: { label: 'AI', icon: 'chat_bubble', activeIcon: 'chat_bubble_fill' },
+  course: { label: '코스', icon: 'explore', activeIcon: 'explore' },
 }
 
 export function TabBar({ state, navigateToTab }: Pick<TabBarProps, 'state' | 'navigateToTab'>) {

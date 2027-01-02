@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createServerClient } from '@/infrastructure/supabase/serverClient'
 
 export interface AuthenticatedUser {
   id: string
@@ -9,15 +9,9 @@ export interface AuthenticatedUser {
 export type TokenVerifier = (token: string) => Promise<AuthenticatedUser | null>
 
 async function defaultVerifyToken(token: string): Promise<AuthenticatedUser | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !anonKey) {
-    return null
-  }
+  const client = createServerClient()
+  if (!client) return null
 
-  const client = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
   const { data, error } = await client.auth.getUser(token)
   if (error || !data.user) {
     return null
@@ -36,7 +30,10 @@ export function setTokenVerifierForTesting(verifier: TokenVerifier | null): void
 
 export async function requireAuthenticatedUser(
   req: Request
-): Promise<{ user: AuthenticatedUser; errorResponse: null } | { user: null; errorResponse: NextResponse }> {
+): Promise<
+  | { user: AuthenticatedUser; token: string; errorResponse: null }
+  | { user: null; errorResponse: NextResponse }
+> {
   const authHeader = req.headers.get('authorization') ?? ''
   const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim())
   const token = match?.[1]
@@ -56,7 +53,7 @@ export async function requireAuthenticatedUser(
         errorResponse: NextResponse.json({ error: '유효하지 않은 인증 세션입니다.' }, { status: 401 }),
       }
     }
-    return { user, errorResponse: null }
+    return { user, token, errorResponse: null }
   } catch {
     return {
       user: null,

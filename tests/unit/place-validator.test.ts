@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { keepOneArea } from '@/infrastructure/places/courseArea'
 import { isNameMatch, searchNaver } from '@/infrastructure/places/placeValidator'
 
 describe('searchNaver (NAVER API HUB)', () => {
@@ -52,8 +53,8 @@ describe('searchNaver (NAVER API HUB)', () => {
     expect(parsedUrl.origin).toBe('https://naverapihub.apigw.ntruss.com')
     expect(parsedUrl.pathname).toBe('/search/v1/local')
     expect(parsedUrl.searchParams.get('query')).toBe('어니언 성수동')
-    expect(parsedUrl.searchParams.get('display')).toBe('3')
-    expect(parsedUrl.searchParams.get('sort')).toBe('comment')
+    expect(parsedUrl.searchParams.get('display')).toBe('5')
+    expect(parsedUrl.searchParams.get('sort')).toBe('random')
     expect(parsedUrl.searchParams.get('format')).toBe('json')
 
     const headers = calledInit.headers as Record<string, string>
@@ -99,7 +100,7 @@ describe('searchNaver (NAVER API HUB)', () => {
 
     expect(results.map((place) => place.name)).toEqual(['H&M 명동', 'A&lt;B'])
     expect(results[0].mapUrl).toBe(`https://map.naver.com/p/search/${encodeURIComponent('H&M 명동')}`)
-    expect(isNameMatch('H&M', results[0].name)).toBe(true)
+    expect(isNameMatch('H&M', results[0].name, '서울 중구 명동1가')).toBe(true)
   })
 
   it('skips network call when credentials are missing', async () => {
@@ -136,5 +137,60 @@ describe('searchNaver (NAVER API HUB)', () => {
       quotaExceeded: false,
       failed: true,
     })
+  })
+})
+
+describe('isNameMatch', () => {
+  const SEONGSU = '서울 성수동 서울특별시 성동구 성수동2가'
+
+  it.each([
+    ['어니언 성수', '어니언', SEONGSU],
+    ['어니언', '어니언 성수점', SEONGSU],
+    ['대림창고', '성수동 대림창고', SEONGSU],
+    ['해운대 해수욕장', '해운대해수욕장', '부산광역시 해운대구'],
+    ['국립현대미술관 서울', '국립현대미술관 서울관', '서울 종로구'],
+    ['부산 톤쇼우', '톤쇼우 광안점', '부산광역시 수영구 광안동'],
+    ['어니언 성수', '어니언 본점', SEONGSU],
+    ['씨라이프 부산아쿠아리움', '씨라이프부산아쿠아리움', '부산 해운대구'],
+  ])('takes %s and %s for one place', (proposed, found, location) => {
+    expect(isNameMatch(proposed, found, location)).toBe(true)
+  })
+
+  it.each([
+    ['도산공원', '도산공원교차로', '서울 강남구 신사동'],
+    ['경의선책거리', 'GS25 경의선책거리점', '홍대 서울특별시 마포구'],
+    ['서울숲', '서울숲 카페', SEONGSU],
+    ['성수 카페', '카페 성수점', SEONGSU],
+    ['스타벅스 성수역점', '스타벅스 서울숲점', SEONGSU],
+    ['해운대 해수욕장', '송정해수욕장', '부산광역시 해운대구 송정동'],
+    ['망원시장', '마포시장', '망원동 서울 마포구 망원동'],
+    ['국립현대미술관 서울', '국립현대미술관 과천관', '경기도 과천시', '서울'],
+    ['아크앤북 서점', '아크앤북', SEONGSU],
+    ['없는카페ZZZ', '카페', ''],
+    ['!!', '??', ''],
+  ])('does not take %s for %s', (proposed, found, location, area = '') => {
+    expect(isNameMatch(proposed, found, location, area)).toBe(false)
+  })
+})
+
+describe('keepOneArea', () => {
+  const at = (address: string) => ({ name: address, address, source: 'naver' as const, verified: true })
+  const seongsu = at('서울특별시 성동구 성수동2가')
+  const ttukseom = at('서울 성동구 성수동1가')
+  const gangnam = at('서울특별시 강남구 신사동')
+  const busan = at('부산광역시 해운대구 우동')
+  const busanLong = at('부산 해운대구 중동')
+
+  it.each([
+    ['a wrong first result', '', [busan, seongsu, gangnam], [seongsu, gangnam]],
+    ['the area they asked for', '성수동', [gangnam, seongsu, ttukseom], [seongsu, ttukseom]],
+    ['nothing when all of it is elsewhere', '성수동', [gangnam], []],
+    ['the asked area over a wrong majority', '해운대', [gangnam, seongsu, busan], [busan]],
+    ['new towns by their own name', '성수신도시', [gangnam, seongsu], [seongsu]],
+    ['a whole city', '부산', [seongsu, busan, busanLong], [busan, busanLong]],
+    ['a city and a district', '부산 해운대', [seongsu, seongsu, busan, busanLong], [busan, busanLong]],
+    ['the province for names not in addresses', '홍대입구', [gangnam, seongsu, busan], [gangnam, seongsu]],
+  ])('keeps %s', (_name, area, places, expected) => {
+    expect(keepOneArea(places, area)).toEqual(expected)
   })
 })
