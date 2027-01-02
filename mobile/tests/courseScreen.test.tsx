@@ -114,7 +114,7 @@ it('starts at the summary with the saved answers the next time', async () => {
   await open()
   expect(screen.getByText('한식')).toBeOnTheScreen()
 
-  await press('코스 추천받기 · 오늘 2번 남음')
+  await press('코스 추천받기')
   expect(recommend).toHaveBeenCalledWith(
     'couple',
     TOMORROW,
@@ -299,7 +299,7 @@ it('accepts custom other answers in multi- and single-select questions and forwa
   expect(screen.getByRole('button', { name: '예산 3만 원 안쪽, 바꾸기' })).toBeOnTheScreen()
   expect(screen.getByRole('button', { name: '이동 자전거, 바꾸기' })).toBeOnTheScreen()
 
-  await press('코스 추천받기 · 오늘 2번 남음')
+  await press('코스 추천받기')
   expect(recommend).toHaveBeenCalledWith(
     'couple',
     TOMORROW,

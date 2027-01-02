@@ -1,5 +1,6 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Keyboard,
@@ -51,6 +52,20 @@ function slideTo(offset: Animated.Value, toValue: number, duration: number) {
   })
 }
 
+/** The system's "reduce motion" setting. A ref, as it only matters the next time a sheet opens. */
+function useReduceMotion() {
+  const reduceMotion = useRef(false)
+  useEffect(() => {
+    const update = (isReduced: boolean) => {
+      reduceMotion.current = isReduced
+    }
+    void AccessibilityInfo.isReduceMotionEnabled().then(update)
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', update)
+    return () => subscription.remove()
+  }, [])
+  return reduceMotion
+}
+
 export function Sheet({
   visible,
   onClose,
@@ -65,12 +80,18 @@ export function Sheet({
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
   const [offset] = useState(() => new Animated.Value(0))
+  const reduceMotion = useReduceMotion()
 
   useEffect(() => {
     if (!visible) return
+    if (reduceMotion.current) {
+      // The modal still fades in.
+      offset.setValue(0)
+      return
+    }
     offset.setValue(48)
     slideTo(offset, 0, motion.normal).start()
-  }, [offset, visible])
+  }, [offset, reduceMotion, visible])
 
   const drag = useMemo(
     () =>

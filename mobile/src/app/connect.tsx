@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { useCoupleConnect } from '@/hooks/useCoupleConnect'
 import { useSignOut } from '@/hooks/useSessionActions'
 import { EntryScreen } from '../features/EntryScreen'
 import { DatePickerField } from '../ui/DatePickerField'
-import { Button, Card, Field, Notice, Segmented, Txt } from '../ui/primitives'
-import { colors, radius, space, typography } from '../ui/theme'
+import { Button, Field, Notice, Segmented, Txt } from '../ui/primitives'
+import { colors, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 
 type Step = 'create' | 'join'
 
@@ -43,7 +44,21 @@ export default function ConnectScreen() {
       ) : (
         <CreateCode connect={connect} />
       )}
-      <Button kind="outline" label="로그아웃" loading={signingOut} onPress={() => void signOut()} />
+      <Touchable
+        accessibilityRole="button"
+        accessibilityLabel="로그아웃"
+        busy={signingOut}
+        onPress={() => void signOut()}
+        style={styles.signOut}
+      >
+        {signingOut ? (
+          <ActivityIndicator size="small" color={colors.inkSoft} />
+        ) : (
+          <Txt variant="labelMd" color={colors.inkSoft}>
+            로그아웃
+          </Txt>
+        )}
+      </Touchable>
     </EntryScreen>
   )
 }
@@ -73,22 +88,21 @@ function CreateCode({ connect }: { connect: Connect }) {
 function InviteTicket({ connect }: { connect: Connect }) {
   return (
     <View style={styles.form}>
-      <Card>
-        <Txt color={colors.inkSoft}>상대방에게 보내 주세요</Txt>
+      <View style={styles.invite}>
+        <Txt variant="labelMd">상대방에게 보내 주세요</Txt>
         <View style={styles.ticket}>
           <Txt variant="monoLg" selectable>
             {connect.generatedCode}
           </Txt>
           <Button
             small
-            kind="outline"
+            kind="soft"
             icon={connect.copied ? 'check' : 'content_copy'}
             label={connect.copied ? '복사됨' : '복사'}
             onPress={() => void connect.copyCode()}
-            style={styles.copy}
           />
         </View>
-      </Card>
+      </View>
       <Button
         label="연결됐는지 확인하기"
         loading={connect.loading}
@@ -122,6 +136,7 @@ function JoinWithCode({ connect }: { connect: Connect }) {
 
 const styles = StyleSheet.create({
   form: { gap: space.lg },
+  invite: { gap: space.sm },
   ticket: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -129,12 +144,12 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    backgroundColor: colors.track,
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: colors.hairline,
+    borderColor: colors.outline,
     borderRadius: radius.md,
   },
-  copy: { paddingVertical: space.sm },
   codeInput: { ...typography.monoLg, lineHeight: undefined },
+  signOut: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
 })

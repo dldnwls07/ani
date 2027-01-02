@@ -1,12 +1,11 @@
 import { ActivityIndicator, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
 import { Icon, IconName } from '../Icon'
-import { colors, MIN_TOUCH_TARGET, radius, shadows, space } from '../theme'
+import { colors, COMPACT_HEIGHT, MIN_TOUCH_TARGET, radius, shadows, space } from '../theme'
 import { Touchable } from '../Touchable'
 import { Txt } from './Txt'
 
-const CHIP_HEIGHT = 36
 /** Invisible touch area above and below a chip or a segment. */
-export const CHIP_TOUCH_SLOP = (MIN_TOUCH_TARGET - CHIP_HEIGHT) / 2
+export const CHIP_TOUCH_SLOP = (MIN_TOUCH_TARGET - COMPACT_HEIGHT) / 2
 
 const CHIP_COLORS = {
   tint: { background: colors.primaryTint, text: colors.onPrimaryTint, border: colors.primary },
@@ -130,7 +129,7 @@ const styles = StyleSheet.create({
   chipSpinner: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
   chipSpinnerMark: { transform: [{ scale: 0.7 }] },
   chip: {
-    minHeight: CHIP_HEIGHT,
+    minHeight: COMPACT_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -157,7 +156,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: CHIP_HEIGHT,
+    minHeight: COMPACT_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: space.sm,

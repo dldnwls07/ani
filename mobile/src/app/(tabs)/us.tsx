@@ -52,7 +52,7 @@ export default function UsScreen() {
               <Txt
                 variant="headlineMd"
                 accessibilityRole="header"
-                numberOfLines={1}
+                numberOfLines={2}
                 style={styles.shrink}
               >
                 {[user.nickname, partner?.nickname].filter(Boolean).join(' · ')}
@@ -81,7 +81,7 @@ export default function UsScreen() {
 function Monogram({ name, accent }: { name?: string; accent?: boolean }) {
   return (
     <View style={[styles.monogram, accent && styles.monogramAccent]}>
-      <Txt variant="labelSm" color={accent ? colors.onPrimaryTint : colors.ink}>
+      <Txt variant="labelSm" maxFontSizeMultiplier={1.4} color={accent ? colors.onPrimaryTint : colors.ink}>
         {name?.[0] ?? '?'}
       </Txt>
     </View>
@@ -100,27 +100,31 @@ function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
   }
   const upcoming = getUpcomingMilestone(connectionDate, today)
   return (
-    <Card style={styles.daysCard}>
-      <View style={styles.daysText}>
-        <Txt variant="labelSm" color={colors.inkSoft}>
+    <Card>
+      <View accessible style={styles.since}>
+        <Txt variant="labelMd" color={colors.inkSoft}>
           우리가 만난 지
         </Txt>
-        <Txt variant="displayLg" tabular>
-          D+{getDaysTogether(connectionDate, today)}
-        </Txt>
+        <View style={styles.days}>
+          <Txt variant="displayLg" tabular>
+            {getDaysTogether(connectionDate, today)}
+          </Txt>
+          <Txt variant="titleLg">일째</Txt>
+        </View>
+      </View>
+      <View style={styles.daysFooter}>
         <Txt variant="bodySm" color={colors.inkSoft} tabular>
           {format(since, 'yyyy년 M월 d일')}부터
         </Txt>
+        {upcoming && (
+          <Badge
+            icon="favorite_fill"
+            label={`${upcoming.label} · D-${upcoming.remainingDays || 'DAY'}`}
+            background={colors.primaryTint}
+            color={colors.onPrimaryTint}
+          />
+        )}
       </View>
-      {upcoming && (
-        <Badge
-          icon="favorite_fill"
-          label={`${upcoming.label} · D-${upcoming.remainingDays || 'DAY'}`}
-          background={colors.primaryTint}
-          color={colors.onPrimaryTint}
-          style={styles.milestone}
-        />
-      )}
     </Card>
   )
 }
@@ -130,20 +134,28 @@ function StatusCard({ partner }: { partner: User | null }) {
   const updatedAt = partner && parseISO(partner.statusUpdatedAt)
   return (
     <Card>
-      <Txt>
-        {partner ? (
-          <>
-            <Txt variant="labelLg">{partner.nickname}</Txt> · {partner.statusMessage}
-            {updatedAt && isValid(updatedAt) && (
-              <Txt color={colors.inkSoft} tabular>
-                {` · ${formatDistanceToNowStrict(updatedAt, { locale: ko, addSuffix: true })}`}
-              </Txt>
-            )}
-          </>
-        ) : (
-          '상대방 정보를 불러오지 못했어요'
-        )}
-      </Txt>
+      {partner ? (
+        <View style={styles.partnerStatus}>
+          <Txt variant="labelMd" color={colors.inkSoft} tabular>
+            {[
+              partner.nickname,
+              updatedAt &&
+                isValid(updatedAt) &&
+                formatDistanceToNowStrict(updatedAt, { locale: ko, addSuffix: true }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Txt>
+          <Txt variant="titleLg">{partner.statusMessage}</Txt>
+        </View>
+      ) : (
+        <Txt>상대방 정보를 불러오지 못했어요</Txt>
+      )}
+      <View style={styles.myStatus}>
+        <Txt variant="labelMd" color={colors.inkSoft}>
+          내 상태
+        </Txt>
+      </View>
       <Notice message={error} />
       <ChipRow accessibilityLabel="내 상태 선택">
         {STATUS_LABELS.map((label) => {
@@ -247,9 +259,17 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   settings: { backgroundColor: colors.track, borderRadius: radius.full },
-  daysCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  daysText: { flexShrink: 1, gap: space.xs },
-  milestone: { alignSelf: 'center' },
+  since: { gap: space.xs },
+  days: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
+  daysFooter: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  partnerStatus: { gap: 2 },
+  myStatus: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.hairline },
   status: { paddingHorizontal: space.md },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   todayRow: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm },

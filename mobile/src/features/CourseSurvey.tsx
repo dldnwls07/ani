@@ -127,17 +127,15 @@ function Answer({
       )
     case 'area':
       return (
-        <Card style={styles.flatCard}>
-          <Field
-            label="지역"
-            icon="location_on"
-            placeholder="예: 성수동, 부산 해운대"
-            maxLength={MAX_AREA_LENGTH}
-            returnKeyType="done"
-            value={answers.area}
-            onChangeText={(area) => update({ area })}
-          />
-        </Card>
+        <Field
+          label="지역"
+          icon="location_on"
+          placeholder="예: 성수동, 부산 해운대"
+          maxLength={MAX_AREA_LENGTH}
+          returnKeyType="done"
+          value={answers.area}
+          onChangeText={(area) => update({ area })}
+        />
       )
     case 'mood':
       return (
@@ -165,7 +163,7 @@ function Answer({
               onChange: (foodOther) => update({ foodOther }),
             }}
           />
-          <Card style={styles.flatCard}>
+          <View style={styles.group}>
             <Field
               label="피하고 싶은 것"
               placeholder="예: 땅콩, 날것, 매운 음식"
@@ -184,7 +182,7 @@ function Answer({
                 </Txt>
               </View>
             )}
-          </Card>
+          </View>
         </>
       )
     case 'budget':
@@ -243,7 +241,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
         <ScreenFooter>
           <Button
             kind="charcoal"
-            label={isUsedUp ? '오늘은 다 썼어요' : `코스 추천받기 · 오늘 ${remaining}번 남음`}
+            label={isUsedUp ? '오늘은 다 썼어요' : '코스 추천받기'}
             disabled={isUsedUp || survey.isPastDate}
             onPress={survey.submit}
             style={styles.grow}
@@ -258,7 +256,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
         {isUsedUp && <Txt color={colors.inkSoft}>{USED_UP}</Txt>}
       </View>
       <Notice message={survey.error} />
-      <Card style={styles.summary}>
+      <Card style={[styles.flatCard, styles.summary]}>
         {SURVEY_STEPS.map((step, index) => {
           const question = QUESTIONS[step]
           const value = survey.summary[step]
@@ -291,17 +289,14 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
+  grow: { flexGrow: 1 },
   question: { gap: space.xs },
   group: { gap: space.md },
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flatCard: {
-    gap: space.md,
     padding: space.lg,
-    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.hairline,
-    borderRadius: radius.lg,
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -311,17 +306,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningTint,
     borderRadius: radius.md,
   },
-  summary: {
-    padding: 0,
-    gap: 0,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
+  summary: { padding: 0, gap: 0 },
   summaryRow: { minHeight: 54, paddingVertical: space.md },
   firstRow: { borderTopWidth: 0 },
   summaryValue: { flex: 1, textAlign: 'right' },

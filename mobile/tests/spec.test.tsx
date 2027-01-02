@@ -1,8 +1,12 @@
 import { render, screen } from '@testing-library/react-native'
-import { Insets, StyleSheet } from 'react-native'
+import { AccessibilityInfo, Animated, Insets, StyleSheet } from 'react-native'
 import { Button, Chip, Field, IconButton, Segmented, SwitchRow } from '../src/ui/primitives'
-import { isDismissDrag } from '../src/ui/Sheet'
-import { colors, MIN_TOUCH_TARGET, ownerMeta, scheduleColors } from '../src/ui/theme'
+import { isDismissDrag, Sheet } from '../src/ui/Sheet'
+import { colors, MIN_TOUCH_TARGET, ownerMeta, scheduleColors, typography } from '../src/ui/theme'
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}))
 
 const noop = () => {}
 
@@ -49,6 +53,12 @@ describe('text contrast', () => {
   })
 })
 
+describe('text size', () => {
+  it.each(Object.entries(typography))('%s is at least 12', (_name, { fontSize }) => {
+    expect(fontSize).toBeGreaterThanOrEqual(12)
+  })
+})
+
 describe('touch targets', () => {
   it.each([
     ['Button', '저장', <Button key="b" label="저장" onPress={noop} />],
@@ -78,5 +88,27 @@ describe('pulling a sheet down', () => {
     ['a tap that shakes', 2, 2, false],
   ])('%s', (_name, distance, velocity, closes) => {
     expect(isDismissDrag(distance, velocity)).toBe(closes)
+  })
+})
+
+describe('opening a sheet', () => {
+  it.each([
+    ['slides up', false, 48],
+    ['stays in place when the system asks for less motion', true, 0],
+  ])('%s', async (_name, isReduced, startsAt) => {
+    jest.useFakeTimers()
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(isReduced)
+    const setValue = jest.spyOn(Animated.Value.prototype, 'setValue')
+    const sheet = (visible: boolean) => (
+      <Sheet visible={visible} onClose={noop} title="필터">
+        {null}
+      </Sheet>
+    )
+    const { rerender, unmount } = await render(sheet(false))
+    await rerender(sheet(true))
+    expect(setValue).toHaveBeenCalledWith(startsAt)
+    await unmount()
+    jest.restoreAllMocks()
+    jest.useRealTimers()
   })
 })
