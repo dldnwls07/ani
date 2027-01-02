@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
-import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
+import { DatePlannerUseCase } from '@/application/course/usecases/DatePlannerUseCase'
 import { Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { getNextHalfHour, parseLocalDateString } from '@/domain/shared/localDate'
@@ -34,27 +33,27 @@ afterEach(() => {
 describe('ApiClient', () => {
   it('calls the same origin by default and the configured origin on native', async () => {
     const fetchMock = stubFetch(200, { data: '안녕' })
-    const chat = new ChatUseCase(new ApiClient(authWith('token')))
+    const client = new ApiClient(authWith('token'))
 
-    expect(await chat.getAIResponse('hi')).toEqual({ data: '안녕', error: null })
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/chat')
+    expect((await client.post('/api/date-planner', {})).error).toBeNull()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/date-planner')
 
     configureRuntime({ apiBaseUrl: 'https://api.example.com' })
-    await chat.getAIResponse('hi')
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.com/api/chat')
+    await client.post('/api/date-planner', {})
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.com/api/date-planner')
     expect(fetchMock.mock.calls[1][1].headers).toMatchObject({ Authorization: 'Bearer token' })
   })
 
   it('does not send a request without a session', async () => {
     const fetchMock = stubFetch(200, {})
-    const result = await new ApiClient(authWith(null)).post('/api/chat', {})
+    const result = await new ApiClient(authWith(null)).post('/api/date-planner', {})
     expect(result.error).toBe('로그인이 필요합니다.')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('returns the server error message', async () => {
     stubFetch(429, { error: '요청이 많습니다.' })
-    expect(await new ApiClient(authWith('token')).post('/api/chat', {})).toEqual({
+    expect(await new ApiClient(authWith('token')).post('/api/date-planner', {})).toEqual({
       data: null,
       error: '요청이 많습니다.',
     })

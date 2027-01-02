@@ -36,7 +36,10 @@ export function setTokenVerifierForTesting(verifier: TokenVerifier | null): void
 
 export async function requireAuthenticatedUser(
   req: Request
-): Promise<{ user: AuthenticatedUser; errorResponse: null } | { user: null; errorResponse: NextResponse }> {
+): Promise<
+  | { user: AuthenticatedUser; token: string; errorResponse: null }
+  | { user: null; errorResponse: NextResponse }
+> {
   const authHeader = req.headers.get('authorization') ?? ''
   const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim())
   const token = match?.[1]
@@ -56,7 +59,7 @@ export async function requireAuthenticatedUser(
         errorResponse: NextResponse.json({ error: '유효하지 않은 인증 세션입니다.' }, { status: 401 }),
       }
     }
-    return { user, errorResponse: null }
+    return { user, token, errorResponse: null }
   } catch {
     return {
       user: null,

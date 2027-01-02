@@ -6,8 +6,7 @@ import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBoot
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
-import { DatePlannerUseCase } from '@/application/schedule/usecases/DatePlannerUseCase'
-import { ChatUseCase } from '@/application/chat/usecases/ChatUseCase'
+import { DatePlannerUseCase } from '@/application/course/usecases/DatePlannerUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { IRealtimeClient } from '@/domain/shared/ports/IRealtimeClient'
 import { ApiClient } from '@/infrastructure/http/ApiClient'
@@ -36,7 +35,6 @@ export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
 export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
 export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
-export const chatUseCase = new ChatUseCase(apiClient)
 export const datePlannerUseCase = new DatePlannerUseCase(
   scheduleRepository,
   wishlistRepository,

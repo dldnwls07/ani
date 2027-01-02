@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { getTimeRange, parseLocalDateString } from '@/domain/shared/localDate'
-import type { DateCourseItem } from '@/application/schedule/usecases/DatePlannerUseCase'
+import type { DateCourseItem } from '@/application/course/usecases/DatePlannerUseCase'
 import { scheduleUseCase } from '@/infrastructure/di/usecases'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'

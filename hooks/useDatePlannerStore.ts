@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { format } from 'date-fns'
-import type { DateCourse } from '@/application/schedule/usecases/DatePlannerUseCase'
+import type { DateCourse } from '@/application/course/usecases/DatePlannerUseCase'
 import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
 

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
 import { checkRateLimit, requireAuthenticatedUser } from '@/infrastructure/api/authGuard'
+import { consumeCourseQuota } from '@/infrastructure/api/courseQuota'
 import {
-  BusySlot,
+  assertPlannerConfigured,
   PlannerError,
   runDatePlannerHarness,
 } from '@/infrastructure/ai/datePlannerHarness'
+import { DAILY_COURSE_LIMIT, parseCourseAnswers } from '@/domain/course/entities/CourseAnswers'
+import { getFreeRanges, MinuteRange } from '@/domain/course/utils/freeTime'
 
 interface IncomingSchedule {
   id?: unknown
@@ -28,6 +31,8 @@ const MAX_WISHLISTS = 30
 const MAX_TEXT_LENGTH = 120
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const RATE_LIMIT = { limit: 5, windowMs: 60_000 }
+const MINUTE_MS = 60_000
+const DAY_MINUTES = 24 * 60
 
 function isValidCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
@@ -99,55 +104,60 @@ export async function POST(req: Request) {
     )
   }
 
-  const busySlots: BusySlot[] = (rawSchedules as IncomingSchedule[])
-    .filter((s) => !(typeof s?.id === 'string' && s.id.startsWith('mock-')))
-    .map((s) => {
-      const startRaw =
-        typeof s?.start_datetime === 'string'
-          ? s.start_datetime
-          : typeof s?.startDatetime === 'string'
-            ? s.startDatetime
-            : ''
-      const endRaw =
-        typeof s?.end_datetime === 'string'
-          ? s.end_datetime
-          : typeof s?.endDatetime === 'string'
-            ? s.endDatetime
-            : ''
-      const startUtc = new Date(startRaw)
-      const endUtc = new Date(endRaw)
-      if (Number.isNaN(startUtc.getTime()) || Number.isNaN(endUtc.getTime())) {
-        return null
-      }
+  const answers = parseCourseAnswers(body.answers)
+  if (!answers) {
+    return NextResponse.json({ error: '질문의 답이 올바르지 않습니다.' }, { status: 400 })
+  }
 
-      const localStart = new Date(startUtc.getTime() - timezoneOffset * 60_000)
-      const localEnd = new Date(endUtc.getTime() - timezoneOffset * 60_000)
-      const locationName =
-        truncate(s?.location_data?.name, MAX_TEXT_LENGTH) ||
-        truncate(s?.locationData?.name, MAX_TEXT_LENGTH)
+  const dayStart = Date.parse(`${targetDate}T00:00:00Z`) + timezoneOffset * MINUTE_MS
+  const toDayMinute = (time: number) =>
+    Math.min(DAY_MINUTES, Math.max(0, Math.round((time - dayStart) / MINUTE_MS)))
 
-      return {
-        time: `${String(localStart.getUTCHours()).padStart(2, '0')}:${String(localStart.getUTCMinutes()).padStart(2, '0')}`,
-        endTime: `${String(localEnd.getUTCHours()).padStart(2, '0')}:${String(localEnd.getUTCMinutes()).padStart(2, '0')}`,
-        location: locationName,
-        title: truncate(s?.title, MAX_TEXT_LENGTH),
-      }
-    })
-    .filter((slot): slot is BusySlot => slot !== null)
+  const busy: MinuteRange[] = []
+  const scheduleHints: string[] = []
+  for (const s of rawSchedules as (IncomingSchedule | null)[]) {
+    const start = toDayMinute(Date.parse(String(s?.start_datetime ?? s?.startDatetime ?? '')))
+    const end = toDayMinute(Date.parse(String(s?.end_datetime ?? s?.endDatetime ?? '')))
+    if (Number.isNaN(start) || Number.isNaN(end)) continue
+    // A schedule that fills the day (a trip, a holiday) says where they are, not that they are busy.
+    if (end - start < DAY_MINUTES) busy.push({ start, end })
+    const hint = [
+      truncate(s?.title, MAX_TEXT_LENGTH),
+      truncate(s?.location_data?.name ?? s?.locationData?.name, MAX_TEXT_LENGTH),
+    ].filter(Boolean)
+    if (hint.length > 0) scheduleHints.push(hint.join(' / '))
+  }
 
-  const wishlistTags = (rawWishlists as IncomingWishlist[])
-    .filter((w) => !(typeof w?.id === 'string' && w.id.startsWith('mock-')))
+  const savedPlaces = (rawWishlists as IncomingWishlist[])
     .map((w) => truncate(w?.title, MAX_TEXT_LENGTH) || truncate(w?.name, MAX_TEXT_LENGTH))
     .filter(Boolean)
 
-  try {
-    const result = await runDatePlannerHarness({
-      busySlots,
-      wishlistTags,
-      targetDate,
-    })
+  const freeRanges = getFreeRanges(answers.timeSlot, busy, toDayMinute(Date.now()))
+  if (freeRanges.length === 0) {
+    return NextResponse.json(
+      { error: '그 시간에는 비어 있는 시간이 없어요. 날짜나 시간대를 바꿔 보세요.' },
+      { status: 422 }
+    )
+  }
 
-    return NextResponse.json(result)
+  try {
+    assertPlannerConfigured()
+
+    // From here on the request costs money, so it is counted even if no course comes out of it.
+    const remaining = await consumeCourseQuota(auth.token).catch((error: unknown) => {
+      console.error('[DatePlanner API] Quota check failed:', error)
+      throw new PlannerError('추천 횟수를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.', 503)
+    })
+    if (remaining < 0) {
+      throw new PlannerError(
+        `오늘 추천 ${DAILY_COURSE_LIMIT}번을 모두 썼어요. 내일 다시 받을 수 있어요.`,
+        429
+      )
+    }
+
+    return NextResponse.json(
+      await runDatePlannerHarness({ targetDate, freeRanges, scheduleHints, savedPlaces, answers })
+    )
   } catch (error: unknown) {
     if (error instanceof PlannerError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode })

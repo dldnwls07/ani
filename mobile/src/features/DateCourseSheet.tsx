@@ -5,7 +5,7 @@ import { ko } from 'date-fns/locale'
 import type {
   DateCourse,
   DateCourseItem,
-} from '@/application/schedule/usecases/DatePlannerUseCase'
+} from '@/application/course/usecases/DatePlannerUseCase'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { useCalendar } from '@/hooks/useCalendar'
 import { useDateCourse } from '@/hooks/useDateCourse'
