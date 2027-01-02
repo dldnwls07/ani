@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { Text } from 'react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { ScheduleSheet } from '../src/features/ScheduleSheet'
 
@@ -8,16 +9,20 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 const DAY = new Date(2027, 0, 5)
-let form: ReturnType<typeof useScheduleForm>
 
 function Harness() {
-  form = useScheduleForm(DAY)
-  return <ScheduleSheet form={form} day={DAY} onAnniversarySaved={jest.fn()} />
+  const form = useScheduleForm(DAY)
+  return (
+    <>
+      <Text onPress={form.openAdd}>열기</Text>
+      <ScheduleSheet form={form} day={DAY} onAnniversarySaved={jest.fn()} />
+    </>
+  )
 }
 
 it('asks only for the essentials and names what it folds away', async () => {
   await render(<Harness />)
-  await act(async () => form.openAdd())
+  await fireEvent.press(screen.getByText('열기'))
 
   expect(screen.getByLabelText('장소')).toBeOnTheScreen()
   expect(screen.queryByLabelText('메모')).toBeNull()
