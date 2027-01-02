@@ -216,18 +216,23 @@ it('puts a place from the list into the course without using the AI', async () =
   expect(screen.queryByText(/먹고 싶다고 한 음식/)).toBeNull()
 })
 
-it('asks the AI for one place and counts it even when nothing was found', async () => {
-  swap.mockResolvedValue({ data: { item: null, message: '찾지 못했어요', swapsLeft: 2 }, error: null })
+it('asks the AI for one place and keeps the remaining count when nothing was found', async () => {
+  swap.mockResolvedValue({ data: { item: null, message: '찾지 못했어요', swapsLeft: 3 }, error: null })
   await openResult()
   await fireEvent.press(screen.getAllByRole('button', { name: '다른 곳 보기' })[0])
   expect(screen.getByRole('button', { name: '이 장소만 바꾸기' })).toBeDisabled()
   await press('더 조용한 곳')
   await press('이 장소만 바꾸기')
   expect(screen.getAllByText('찾지 못했어요').length).toBeGreaterThan(0)
-  expect(screen.getByText('2번 남음')).toBeOnTheScreen()
+  expect(screen.getByText('3번 남음')).toBeOnTheScreen()
+
+  swap.mockResolvedValue({ data: null, error: 'AI 서비스가 지금 요청을 처리할 수 없습니다.' })
+  await press('이 장소만 바꾸기')
+  expect(screen.getAllByText('AI 서비스가 지금 요청을 처리할 수 없습니다.').length).toBeGreaterThan(0)
+  expect(screen.getByText('3번 남음')).toBeOnTheScreen()
 
   swap.mockResolvedValue({
-    data: { item: stop('12', '조용한숲'), message: null, swapsLeft: 1 },
+    data: { item: stop('12', '조용한숲'), message: null, swapsLeft: 2 },
     error: null,
   })
   await press('이 장소만 바꾸기')

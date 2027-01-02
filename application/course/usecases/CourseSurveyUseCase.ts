@@ -6,7 +6,7 @@ import {
 } from '@/domain/course/entities/CourseAnswers'
 import { ICourseUsageRepository } from '@/domain/course/repositories/ICourseUsageRepository'
 import { IDatePreferenceRepository } from '@/domain/course/repositories/IDatePreferenceRepository'
-import { toWallClock } from '@/domain/shared/timeZone'
+import { getQuotaDay } from '@/domain/course/utils/quotaDay'
 import { Result, UUID } from '@/domain/shared/types'
 
 export interface CourseSetup {
@@ -16,9 +16,6 @@ export interface CourseSetup {
   /** Courses the account can still ask for today. */
   readonly remaining: number
 }
-
-/** The database counts a day in Korean time, wherever the phone is. */
-const getQuotaDay = () => toWallClock(new Date(), 'Asia/Seoul').toISOString().slice(0, 10)
 
 /** What the questions need before they are asked, and what is kept of the answers. */
 export class CourseSurveyUseCase {

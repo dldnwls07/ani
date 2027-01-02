@@ -93,6 +93,17 @@ describe('date course survey', () => {
     }
     expect(left).toEqual([2, 1, 0, -1])
     expect(await runAs(db, USER_A, swap(2))).toMatchObject({ rows: [{ left: 2 }] })
+    expect(
+      await runAs<{ used_count: number; swap_counts: number[] }>(
+        db,
+        USER_A,
+        `SELECT used_count, swap_counts FROM course_usage WHERE used_on = (NOW() AT TIME ZONE 'Asia/Seoul')::DATE`
+      )
+    ).toMatchObject({
+      ok: true,
+      rows: [{ used_count: 2, swap_counts: [3, 1, 0] }],
+    })
+    expect(await countSeenBy(USER_B, 'course_usage')).toBe(0)
   })
 
   it('has no swaps for recommendations that were not made, are old, or belong to others', async () => {

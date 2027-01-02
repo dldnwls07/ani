@@ -90,7 +90,7 @@ export async function runDatePlannerHarness(
       const proposal = await model.ask(buildCoursePrompt(input, feedback), deadlineMs)
       await checkCourses(proposal, input, minItems, lookUp, deadlineMs, problems, courses)
     } catch (err: unknown) {
-      // Courses already found are real. They beat an error the couple has paid a use for.
+      // Courses already found are real, so keep them rather than discarding a good result.
       if (courses.length > 0) break
       throw err
     }
