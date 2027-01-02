@@ -1,10 +1,11 @@
 import { format } from 'date-fns'
-import { Schedule, ScheduleColor, ScheduleType } from '@/domain/schedule/entities/Schedule'
+import { PresetScheduleColor, Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
 import {
   AttendeeFilter,
   getScheduleOwner,
 } from '@/domain/schedule/utils/attendee'
 import { parseRecurrenceRule } from '@/domain/schedule/utils/recurrence'
+import { isPresetScheduleColor } from '@/domain/schedule/utils/scheduleColor'
 import { getScheduleDaySpan, isShorterThanDay } from '@/domain/schedule/utils/scheduleDate'
 import { getRecurrenceLabel } from './recurrenceLabels'
 import type { EditScope } from './useScheduleForm'
@@ -59,7 +60,7 @@ export const ATTENDEE_OPTIONS = (['BOTH', 'ME', 'PARTNER'] as const).map((value)
   label: ATTENDEE_LABELS[value],
 }))
 
-export const COLOR_LABELS: Record<ScheduleColor, string> = {
+export const COLOR_LABELS: Record<PresetScheduleColor, string> = {
   ORANGE: '주황',
   YELLOW: '노랑',
   GREEN: '초록',
@@ -68,9 +69,11 @@ export const COLOR_LABELS: Record<ScheduleColor, string> = {
   PINK: '분홍',
 }
 
-/** Says the dot in front of a title. */
+/** Says the chosen color for screen readers. */
 export function getColorLabel({ color }: Schedule): string | null {
-  return color ? `${COLOR_LABELS[color]} 표시` : null
+  if (!color) return null
+  if (isPresetScheduleColor(color)) return `${COLOR_LABELS[color]} 표시`
+  return `${color} 색상`
 }
 
 /** The words for changing one occurrence or the whole series. */

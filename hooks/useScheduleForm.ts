@@ -4,6 +4,7 @@ import { Schedule, ScheduleColor } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { getSeriesStart, isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import { getReminderScheduleId, toOfferedReminder } from '@/domain/schedule/utils/reminders'
+import { sameScheduleColor } from '@/domain/schedule/utils/scheduleColor'
 import {
   getDefaultRange,
   getDurationMinutes,
@@ -257,7 +258,9 @@ export function useScheduleForm(selectedDate: Date) {
     setAttendee: (attendee: AttendeeForViewer) => change({ attendee }),
     color: fields.color,
     /** Choosing the same one again takes it off. */
-    toggleColor: (color: ScheduleColor) => change({ color: fields.color === color ? null : color }),
+    toggleColor: (color: ScheduleColor) =>
+      change({ color: sameScheduleColor(fields.color, color) ? null : color }),
+    setColor: (color: ScheduleColor | null) => change({ color }),
     isPrivate: fields.isPrivate,
     canChangePrivacy,
     /** Repeating, hiding, the color and notes stay folded until they are asked for or already in use. */

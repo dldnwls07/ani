@@ -6,6 +6,7 @@ import { query } from '../query'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { DeviceEvent } from '@/domain/schedule/ports/IDeviceCalendar'
 import { IExternalEventRepository } from '@/domain/schedule/repositories/IExternalEventRepository'
+import { normalizeHexColor } from '@/domain/schedule/utils/scheduleColor'
 import { DateRange, Result, UUID } from '@/domain/shared/types'
 
 interface ExternalEventRow {
@@ -18,6 +19,7 @@ interface ExternalEventRow {
   is_all_day: boolean
   start_date: string | null
   end_date: string | null
+  color: string | null
   created_at: string
 }
 
@@ -31,6 +33,7 @@ const toSchedule = (row: ExternalEventRow): Schedule => ({
   isAllDay: row.is_all_day,
   scheduleType: 'SHARED',
   attendee: 'CREATOR',
+  color: normalizeHexColor(row.color),
   isExternal: true,
   createdAt: row.created_at,
 })
@@ -58,13 +61,14 @@ export class SupabaseExternalEventRepository implements IExternalEventRepository
       () =>
         this.client.rpc('replace_external_events', {
           p_user_id: userId,
-          p_events: events.map(({ title, startDatetime, endDatetime, isAllDay }) => ({
+          p_events: events.map(({ title, startDatetime, endDatetime, isAllDay, color }) => ({
             title,
             start_datetime: startDatetime,
             end_datetime: endDatetime,
             is_all_day: isAllDay,
             start_date: isAllDay ? toDay(startDatetime) : null,
             end_date: isAllDay ? toDay(endDatetime) : null,
+            color: normalizeHexColor(color),
           })),
         }),
       () => undefined

@@ -1,8 +1,7 @@
 import { StyleSheet, View, type DimensionValue } from 'react-native'
 import { layoutWeek, type MonthItem } from '@/hooks/monthLayout'
 import { Txt } from '../ui/primitives'
-import { colors, ownerMeta, radius } from '../ui/theme'
-import { ColorDot } from './ColorDot'
+import { colors, ownerMeta, radius, resolveScheduleTone } from '../ui/theme'
 
 const MAX_LANES = 2
 // Rows have a fixed height, so their text does not grow. The day list below follows the setting.
@@ -30,32 +29,37 @@ export function MonthBars({ week, items }: {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {segments.map(({ item, from, to, lane }) => (
-        <View
-          key={item.key}
-          style={[
-            styles.slot,
-            {
-              top: lane * LANE_HEIGHT,
-              left: columnWidth(from, week.length),
-              width: columnWidth(to - from + 1, week.length),
-            },
-          ]}
-        >
-          <View style={[styles.bar, { backgroundColor: BAR_TONES[item.tone].tint }]}>
-            <Txt
-              variant="labelSm"
-              color={BAR_TONES[item.tone].text}
-              numberOfLines={1}
-              ellipsizeMode="clip"
-              maxFontSizeMultiplier={1}
-            >
-              <ColorDot color={item.schedule?.color} />
-              {item.title}
-            </Txt>
+      {segments.map(({ item, from, to, lane }) => {
+        const tone =
+          item.tone === 'ANNIVERSARY'
+            ? BAR_TONES.ANNIVERSARY
+            : resolveScheduleTone(item.schedule?.color, item.tone)
+        return (
+          <View
+            key={item.key}
+            style={[
+              styles.slot,
+              {
+                top: lane * LANE_HEIGHT,
+                left: columnWidth(from, week.length),
+                width: columnWidth(to - from + 1, week.length),
+              },
+            ]}
+          >
+            <View style={[styles.bar, { backgroundColor: tone.tint }]}>
+              <Txt
+                variant="labelSm"
+                color={tone.text}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+                maxFontSizeMultiplier={1}
+              >
+                {item.title}
+              </Txt>
+            </View>
           </View>
-        </View>
-      ))}
+        )
+      })}
       {hidden.map((count, column) =>
         count > 0 ? (
           <Txt

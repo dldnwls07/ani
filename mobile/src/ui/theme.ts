@@ -1,4 +1,11 @@
 import { StyleSheet, type Insets, type TextStyle, type ViewStyle } from 'react-native'
+import {
+  getColorTone,
+  PRESET_SCHEDULE_COLOR_HEX,
+  resolveScheduleHex,
+  type ScheduleColor,
+  type ScheduleColorTone,
+} from '@/domain/schedule/utils/scheduleColor'
 
 /**
  * "Warm Paper Diary — Editorial" Design Tokens (Light-only)
@@ -58,14 +65,20 @@ export const ownerMeta = {
 } as const
 
 /** A mark of the couple's own. White text is readable on each, and each is visible on every bar. */
-export const scheduleColors = {
-  ORANGE: '#C0560B',
-  YELLOW: '#9A6B00',
-  GREEN: '#3F7D20',
-  BLUE: '#2563EB',
-  PURPLE: '#7C3AED',
-  PINK: '#C0267E',
-} as const
+export const scheduleColors = PRESET_SCHEDULE_COLOR_HEX
+
+/**
+ * Resolves the calendar bar/block/ribbon tone for a schedule.
+ * When a schedule or imported Apple Calendar specifies a color, derives a WCAG AA+ tone from it;
+ * otherwise falls back to the owner's default color (`ME`, `PARTNER`, `BOTH`).
+ */
+export function resolveScheduleTone(
+  color: ScheduleColor | null | undefined,
+  owner: keyof typeof ownerMeta
+): ScheduleColorTone {
+  const hex = resolveScheduleHex(color)
+  return hex ? getColorTone(hex) : ownerMeta[owner]
+}
 
 export const radius = {
   xs: 6,

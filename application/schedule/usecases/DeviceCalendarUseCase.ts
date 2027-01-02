@@ -12,6 +12,7 @@ import {
   toExportedEvents,
 } from '@/domain/schedule/utils/deviceCalendar'
 import { expandSchedules } from '@/domain/schedule/utils/recurrence'
+import { type HexColor, normalizeHexColor } from '@/domain/schedule/utils/scheduleColor'
 import { IDeviceStorage } from '@/domain/shared/ports/IDeviceStorage'
 import { DateRange, Result, UUID } from '@/domain/shared/types'
 
@@ -20,6 +21,22 @@ export interface DeviceCalendarChoice {
   readonly importedIds: readonly string[]
   /** Whether the phone gets a calendar with the couple's schedules. */
   readonly isExporting: boolean
+  /** Per-calendar custom #RRGGBB colors chosen in our app, overriding the phone's color. */
+  readonly calendarColors?: Readonly<Record<string, HexColor>>
+}
+
+function sanitizeCalendarColors(
+  raw: unknown,
+  allowedIds?: ReadonlySet<string>
+): Record<string, HexColor> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const clean: Record<string, HexColor> = {}
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (allowedIds && !allowedIds.has(id)) continue
+    const hex = normalizeHexColor(value)
+    if (hex) clean[id] = hex
+  }
+  return clean
 }
 
 export interface DeviceCalendarOptions extends DeviceCalendarChoice {
@@ -79,11 +96,13 @@ export class DeviceCalendarUseCase {
     }
     const [choice, open] = [await this.readChoice(userId), await this.readExport()]
     const calendars = (await calendar.listCalendars()).filter(({ id }) => id !== open?.calendarId)
+    const calendarIds = new Set(calendars.map(({ id }) => id))
     return {
       data: {
         calendars,
-        importedIds: choice.importedIds.filter((id) => calendars.some((one) => one.id === id)),
+        importedIds: choice.importedIds.filter((id) => calendarIds.has(id)),
         isExporting: choice.isExporting,
+        calendarColors: sanitizeCalendarColors(choice.calendarColors, calendarIds),
       },
       error: null,
     }
@@ -139,7 +158,11 @@ export class DeviceCalendarUseCase {
     const imported = isImporting
       ? await this.externalEventRepository.replaceMine(
           userId,
-          toCopiedEvents(await calendar.readEvents(choice.importedIds, range), now)
+          toCopiedEvents(
+            await calendar.readEvents(choice.importedIds, range),
+            now,
+            choice.calendarColors
+          )
         )
       : DONE
     const exported = await this.export(calendar, choice, userId, coupleId, range)
@@ -208,16 +231,24 @@ export class DeviceCalendarUseCase {
     const choice = parse<DeviceCalendarChoice>(
       await this.getStorage().getItem(choiceKey(userId))
     )
-    return { importedIds: choice.importedIds ?? [], isExporting: choice.isExporting ?? false }
+    return {
+      importedIds: choice.importedIds ?? [],
+      isExporting: choice.isExporting ?? false,
+      calendarColors: sanitizeCalendarColors(choice.calendarColors),
+    }
   }
 
   private async writeChoice(
     userId: UUID,
-    { importedIds, isExporting }: DeviceCalendarChoice
+    { importedIds, isExporting, calendarColors }: DeviceCalendarChoice
   ): Promise<void> {
     await this.getStorage().setItem(
       choiceKey(userId),
-      JSON.stringify({ importedIds, isExporting })
+      JSON.stringify({
+        importedIds,
+        isExporting,
+        calendarColors: sanitizeCalendarColors(calendarColors),
+      })
     )
   }
 }

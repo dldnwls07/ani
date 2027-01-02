@@ -229,6 +229,8 @@
 - [x] 설정 시트 선호 지도 미선택(`NULL`) 안내 문구 추가
 - [x] AI 응답 오류·장소 검색 오류·코스 생성 실패 시 코스 추천 및 장소 바꾸기 횟수 미차감으로 변경, 동일 계정 동시 요청 차단(`singleFlight`) 추가 (2027-01-02)
 - [ ] 소유자 확인: 코스 추천 횟수 미차감 변경 사항 Cloud Run API 서버 재배포
+- [x] 아이폰 달력 색 자동 반영, 달력별 색 덮어쓰기, 우리 앱 일정 자유 색 지정(HEX·색조·팔레트) 및 달력 막대·시간표 블록 색 적용 (`20270103150000_schedule_and_external_colors.sql`, `schema.sql` 반영) (2027-01-02)
+- [ ] 소유자 확인: 운영 DB에 `20270103150000_schedule_and_external_colors.sql` 적용 후 실기기에서 애플 달력 색 반영·커스텀 색 확인
 
 ### 아키텍처·문서 정비 (완료 ✅)
 - [x] Realtime/Auth 경계 정리(`IRealtimeClient`, `AuthUseCase` 라이프사이클), ESLint 직접 Supabase 참조 차단, 코드 주석 영문 통일 및 `AGENTS.md`·`PLAN.md` 최신화 (2027-01-01)

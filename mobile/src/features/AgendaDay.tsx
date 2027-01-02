@@ -16,9 +16,8 @@ import {
 } from '@/hooks/scheduleLabels'
 import { Icon } from '../ui/Icon'
 import { Card, IconButton, Txt } from '../ui/primitives'
-import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
+import { borders, colors, ownerMeta, radius, resolveScheduleTone, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
-import { ColorDot } from './ColorDot'
 import { DeleteButton } from './DeleteButton'
 
 interface AgendaDayProps {
@@ -109,6 +108,7 @@ function ScheduleRow({
   const privacy = getPrivacyLabel(schedule.scheduleType)
   const owner = getScheduleOwner(schedule, userId)
   const meta = ownerMeta[owner]
+  const tone = resolveScheduleTone(schedule.color, owner)
 
   const shortTime = getScheduleShortTime(schedule, day)
   const endTime = getScheduleEndTime(schedule, day)
@@ -148,12 +148,9 @@ function ScheduleRow({
             </Txt>
           )}
         </View>
-        <View style={[styles.ribbon, { backgroundColor: meta.dot }]} />
+        <View style={[styles.ribbon, { backgroundColor: tone.dot }]} />
         <View style={styles.text}>
-          <Txt variant="titleMd">
-            <ColorDot color={schedule.color} />
-            {schedule.title}
-          </Txt>
+          <Txt variant="titleMd">{schedule.title}</Txt>
           <View style={styles.metaRow}>
             <Txt variant="labelSmStrong" color={meta.text}>
               {ATTENDEE_LABELS[owner]}

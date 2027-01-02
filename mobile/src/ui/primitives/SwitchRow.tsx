@@ -7,11 +7,13 @@ export function SwitchRow({
   label,
   hint,
   value,
+  borderless = false,
   onToggle,
 }: {
   label: string
   hint?: string
   value: boolean
+  borderless?: boolean
   onToggle: () => void
 }) {
   return (
@@ -21,7 +23,7 @@ export function SwitchRow({
       accessibilityHint={hint}
       accessibilityState={{ checked: value }}
       onPress={onToggle}
-      style={formRow}
+      style={[formRow, borderless && styles.borderless]}
     >
       <Txt variant="labelMd" style={styles.flex}>
         {label}
@@ -59,4 +61,5 @@ const styles = StyleSheet.create({
   },
   thumbOn: { transform: [{ translateX: 20 }] },
   flex: { flex: 1 },
+  borderless: { borderTopWidth: 0 },
 })

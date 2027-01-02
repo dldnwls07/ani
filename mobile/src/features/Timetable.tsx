@@ -9,9 +9,16 @@ import { layoutWeek, type MonthItem } from '@/hooks/monthLayout'
 import { ATTENDEE_LABELS, getColorLabel } from '@/hooks/scheduleLabels'
 import { useHolidayName } from '@/hooks/useHolidays'
 import { Txt } from '../ui/primitives'
-import { borders, colors, MIN_TOUCH_TARGET, ownerMeta, radius, space } from '../ui/theme'
+import {
+  borders,
+  colors,
+  MIN_TOUCH_TARGET,
+  ownerMeta,
+  radius,
+  resolveScheduleTone,
+  space,
+} from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
-import { ColorDot } from './ColorDot'
 import { BAR_TONES, columnWidth } from './MonthBars'
 import { DayNumber, getDateColor } from './MonthGrid'
 import { HOUR_HEIGHT } from './TimetableBlockView'
@@ -177,11 +184,13 @@ function AllDayRow({ days, items, onOpen }: Pick<TimetableProps, 'days' | 'items
       <View style={{ flex: 1, height: (lanes + (hasHidden ? 1 : 0)) * ALL_DAY_HEIGHT }}>
         {segments.map(({ item, from, to, lane }) => {
           const { schedule } = item
-          const { tint, text } = BAR_TONES[item.tone]
+          const { tint, text } =
+            item.tone === 'ANNIVERSARY'
+              ? BAR_TONES.ANNIVERSARY
+              : resolveScheduleTone(schedule?.color, item.tone)
           const bar = [styles.allDayBar, { backgroundColor: tint }]
           const title = (
             <Txt variant="labelSm" color={text} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              <ColorDot color={schedule?.color} />
               {item.title}
             </Txt>
           )

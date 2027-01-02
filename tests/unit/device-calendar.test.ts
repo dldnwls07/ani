@@ -11,11 +11,12 @@ import { MockScheduleRepository } from '@/infrastructure/mock/repositories/MockS
 
 const NOW = new Date(2027, 0, 5, 12)
 const at = (day: number, hour = 0) => new Date(2027, 0, day, hour).toISOString()
-const event = (title: string, day = 6): DeviceEvent => ({
+const event = (title: string, day = 6, extra: Partial<DeviceEvent> = {}): DeviceEvent => ({
   title,
   startDatetime: at(day, 9),
   endDatetime: at(day, 10),
   isAllDay: false,
+  ...extra,
 })
 const schedule = (extra: Partial<NewSchedule> = {}): NewSchedule => ({
   coupleId: 'couple',
@@ -31,7 +32,7 @@ const schedule = (extra: Partial<NewSchedule> = {}): NewSchedule => ({
 /** A phone with one calendar of the person's own, which must never change. */
 class FakePhone implements IDeviceCalendar {
   granted = true
-  own: DeviceEvent[] = [event('치과')]
+  own: DeviceEvent[] = [event('치과', 6, { calendarId: 'own', color: '#34C759' })]
   exported: StoredExport[] | null = null
   writes = 0
   private nextId = 0
@@ -39,7 +40,7 @@ class FakePhone implements IDeviceCalendar {
   hasAccess = async () => this.granted
   requestAccess = async () => this.granted
   listCalendars = async () => [
-    { id: 'own', title: '개인' },
+    { id: 'own', title: '개인', color: '#34C759' as const },
     ...(this.exported ? [{ id: 'export', title: '우리사이' }] : []),
   ]
   readEvents = async (ids: readonly string[]) => (ids.includes('own') ? this.own : [])
@@ -128,13 +129,42 @@ describe('copying between the phone and the couple', () => {
   it('does not offer its own calendar, and stays off once that is deleted on the phone', async () => {
     await choose([], true)
     expect((await useCase.getOptions('me')).data).toEqual({
-      calendars: [{ id: 'own', title: '개인' }],
+      calendars: [{ id: 'own', title: '개인', color: '#34C759' }],
       importedIds: [],
       isExporting: true,
+      calendarColors: {},
     })
     phone.exported = null
     expect((await sync()).error).toMatch(/지워져/)
     expect((await useCase.getOptions('me')).data?.isExporting).toBe(false)
+  })
+
+  it('imports native Apple Calendar colors and applies per-calendar custom overrides', async () => {
+    const range = { start: new Date(2027, 0, 1), end: new Date(2027, 1, 1) }
+    await choose(['own'], false)
+    expect((await useCase.getEvents('couple', range)).data).toMatchObject([
+      { title: '치과', color: '#34C759', isExternal: true },
+    ])
+
+    await useCase.choose('me', 'couple', {
+      importedIds: ['own'],
+      isExporting: false,
+      calendarColors: { own: '#7C3AED' },
+    })
+    expect((await useCase.getEvents('couple', range)).data).toMatchObject([
+      { title: '치과', color: '#7C3AED', isExternal: true },
+    ])
+    expect((await useCase.getOptions('me')).data?.calendarColors).toEqual({ own: '#7C3AED' })
+
+    // Resetting the override falls back to the native Apple Calendar color.
+    await useCase.choose('me', 'couple', {
+      importedIds: ['own'],
+      isExporting: false,
+      calendarColors: {},
+    })
+    expect((await useCase.getEvents('couple', range)).data).toMatchObject([
+      { title: '치과', color: '#34C759', isExternal: true },
+    ])
   })
 
   it('stops showing events when the phone takes the access away, and resumes with it', async () => {
