@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
+import { useShallow } from 'zustand/react/shallow'
 import {
   COURSES_PER_RECOMMENDATION,
   DateCourseItem,
@@ -26,7 +27,18 @@ interface CourseResultProps {
 }
 
 export function CourseResult({ remaining }: CourseResultProps) {
-  const planner = useDatePlannerStore()
+  const planner = useDatePlannerStore(
+    useShallow((s) => ({
+      result: s.result,
+      courseIndex: s.courseIndex,
+      isSaved: s.isSaved,
+      isSwapping: s.isSwapping,
+      swapError: s.swapError,
+      answers: s.answers,
+      selectCourse: s.selectCourse,
+      clearSwapError: s.clearSwapError,
+    }))
+  )
   const course = useDateCourse()
   const [changing, setChanging] = useState<number | null>(null)
   const { result: recommendation, isSaved, isSwapping } = planner

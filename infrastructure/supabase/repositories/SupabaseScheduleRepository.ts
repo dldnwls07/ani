@@ -1,13 +1,17 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '../client'
-import { addDays, format } from 'date-fns'
+import { change, query } from '../query'
+import { addDays } from 'date-fns'
 import {
   LocationData,
+  NewSchedule,
   Schedule,
   ScheduleAttendee,
   ScheduleType,
+  ScheduleUpdate,
 } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
-import { parseLocalDateString } from '@/domain/shared/localDate'
+import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 interface ScheduleRow {
@@ -39,9 +43,18 @@ function dayOrInstant(day: string | null, instant: string): string {
   return midnight ? midnight.toISOString() : instant
 }
 
+const INVALID_TIMES = '일정의 날짜와 시간을 다시 확인해 주세요.'
+
+/** Half a change of the times would leave the stored days and instants telling different stories. */
+function hasUsableTimes({ startDatetime, endDatetime, isAllDay }: Partial<Schedule>): boolean {
+  if (startDatetime === undefined && endDatetime === undefined && isAllDay === undefined) return true
+  if (!startDatetime || !endDatetime || isAllDay === undefined) return false
+  return !Number.isNaN(Date.parse(startDatetime)) && !Number.isNaN(Date.parse(endDatetime))
+}
+
 function toRow(data: Partial<Schedule>): Record<string, unknown> {
   const isAllDay = data.isAllDay && data.startDatetime && data.endDatetime
-  const toDay = (instant: string) => format(new Date(instant), 'yyyy-MM-dd')
+  const toDay = (instant: string) => formatLocalDate(new Date(instant))
   return {
     couple_id: data.coupleId,
     creator_id: data.creatorId,
@@ -65,107 +78,77 @@ function toRow(data: Partial<Schedule>): Record<string, unknown> {
   }
 }
 
+function toEntity(row: ScheduleRow): Schedule {
+  return {
+    id: row.id,
+    coupleId: row.couple_id,
+    creatorId: row.creator_id,
+    title: row.title,
+    description: row.description || '',
+    startDatetime: dayOrInstant(row.start_date, row.start_datetime),
+    endDatetime: dayOrInstant(row.end_date, row.end_datetime),
+    isAllDay: row.is_all_day,
+    locationData: row.location_data ?? null,
+    scheduleType: row.schedule_type as ScheduleType,
+    attendee: row.attendee,
+    recurrenceRule: row.recurrence_rule,
+    timeZone: row.time_zone,
+    recurringScheduleId: row.recurring_schedule_id,
+    originalDate: row.original_date,
+    isCancelled: row.is_cancelled,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
 export class SupabaseScheduleRepository implements IScheduleRepository {
-  private mapToEntity(row: ScheduleRow): Schedule {
-    return {
-      id: row.id,
-      coupleId: row.couple_id,
-      creatorId: row.creator_id,
-      title: row.title,
-      description: row.description || '',
-      startDatetime: dayOrInstant(row.start_date, row.start_datetime),
-      endDatetime: dayOrInstant(row.end_date, row.end_datetime),
-      isAllDay: row.is_all_day,
-      locationData: row.location_data ?? null,
-      scheduleType: row.schedule_type as ScheduleType,
-      attendee: row.attendee,
-      recurrenceRule: row.recurrence_rule,
-      timeZone: row.time_zone,
-      recurringScheduleId: row.recurring_schedule_id,
-      originalDate: row.original_date,
-      isCancelled: row.is_cancelled,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }
-  }
-
-  async findByCoupleId(coupleId: UUID): Promise<Result<Schedule[]>> {
-    const { data, error } = await supabaseBrowser
-      .from('schedules')
-      .select('*')
-      .eq('couple_id', coupleId)
-      .order('start_datetime', { ascending: true })
-
-    if (error) return { data: null, error: error.message }
-    return {
-      data: ((data ?? []) as ScheduleRow[]).map((row) => this.mapToEntity(row)),
-      error: null,
-    }
-  }
+  constructor(private readonly client: SupabaseClient = supabaseBrowser) {}
 
   async findById(id: UUID): Promise<Result<Schedule>> {
-    const { data, error } = await supabaseBrowser.from('schedules').select('*').eq('id', id).single()
-
-    if (error) return { data: null, error: error.message }
-    return { data: this.mapToEntity(data as ScheduleRow), error: null }
+    return query(() => this.client.from('schedules').select('*').eq('id', id).single(), toEntity)
   }
 
   async findByRange(coupleId: UUID, { start, end }: DateRange): Promise<Result<Schedule[]>> {
-    const { data, error } = await supabaseBrowser
-      .from('schedules')
-      .select('*')
-      .eq('couple_id', coupleId)
-      // All-day schedules are stored with the midnight of another time zone at worst, so the
-      // window is a day wider here. All exceptions are needed: one moved out of the range still
-      // replaces an occurrence inside it.
-      .or(
-        `recurring_schedule_id.not.is.null,and(start_datetime.lt.${addDays(end, 1).toISOString()},or(recurrence_rule.not.is.null,end_datetime.gte.${addDays(start, -1).toISOString()}))`
-      )
-      .order('start_datetime', { ascending: true })
-
-    if (error) return { data: null, error: error.message }
-    return {
-      data: ((data ?? []) as ScheduleRow[]).map((row) => this.mapToEntity(row)),
-      error: null,
-    }
+    // All-day schedules are stored with the midnight of another time zone at worst, so the
+    // window is a day wider here. All exceptions are needed: one moved out of the range still
+    // replaces an occurrence inside it.
+    const endsInRange = `end_datetime.gte.${addDays(start, -1).toISOString()}`
+    const startsBefore = `start_datetime.lt.${addDays(end, 1).toISOString()}`
+    return query(
+      () =>
+        this.client
+          .from('schedules')
+          .select('*')
+          .eq('couple_id', coupleId)
+          .or(
+            `recurring_schedule_id.not.is.null,and(${startsBefore},or(recurrence_rule.not.is.null,${endsInRange}))`
+          )
+          .order('start_datetime', { ascending: true }),
+      (rows: ScheduleRow[]) => rows.map(toEntity)
+    )
   }
 
-  async create(
-    schedule: Omit<Schedule, 'id' | 'createdAt' | 'updatedAt'>
-  ): Promise<Result<Schedule>> {
-    const { data, error } = await supabaseBrowser
-      .from('schedules')
-      .insert(toRow(schedule))
-      .select()
-      .single()
-
-    if (error) return { data: null, error: error.message }
-    return { data: this.mapToEntity(data as ScheduleRow), error: null }
+  async create(schedule: NewSchedule): Promise<Result<Schedule>> {
+    if (!hasUsableTimes(schedule)) return { data: null, error: INVALID_TIMES }
+    return query(
+      () => this.client.from('schedules').insert(toRow(schedule)).select().single(),
+      toEntity
+    )
   }
 
-  async update(id: UUID, data: Partial<Schedule>): Promise<Result<Schedule>> {
-    const { data: updated, error } = await supabaseBrowser
-      .from('schedules')
-      .update({ ...toRow(data), updated_at: new Date().toISOString() })
-      .eq('id', id)
-      .select()
-      .single()
-
-    if (error) return { data: null, error: error.message }
-    return { data: this.mapToEntity(updated as ScheduleRow), error: null }
+  async update(id: UUID, changes: ScheduleUpdate): Promise<Result<Schedule>> {
+    if (!hasUsableTimes(changes)) return { data: null, error: INVALID_TIMES }
+    const row = { ...toRow(changes), updated_at: new Date().toISOString() }
+    return query(
+      () => this.client.from('schedules').update(row).eq('id', id).select().single(),
+      toEntity
+    )
   }
 
   async delete(id: UUID): Promise<Result<void>> {
-    const { data, error } = await supabaseBrowser
-      .from('schedules')
-      .delete()
-      .eq('id', id)
-      .select('id')
-
-    if (error) return { data: null, error: error.message }
-    if (!data || data.length === 0) {
-      return { data: null, error: '본인이 만든 일정만 삭제할 수 있습니다.' }
-    }
-    return { data: null, error: null }
+    return change(
+      () => this.client.from('schedules').delete().eq('id', id).select('id'),
+      '본인이 만든 일정만 삭제할 수 있습니다.'
+    )
   }
 }

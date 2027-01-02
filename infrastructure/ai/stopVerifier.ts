@@ -3,12 +3,8 @@ import { formatMinutes, MinuteRange, toMinutes } from '@/domain/course/utils/fre
 import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { getRemainingMs, parseOptions, PlaceOption, text } from '@/infrastructure/ai/plannerModel'
 import { isInArea, keepOneArea } from '@/infrastructure/places/courseArea'
-import {
-  PlaceCheck,
-  PlaceResult,
-  toPlace,
-  verifySinglePlace,
-} from '@/infrastructure/places/placeValidator'
+import { PlaceResult, toPlace } from '@/infrastructure/places/placeSearch'
+import { PlaceCheck, verifySinglePlace } from '@/infrastructure/places/placeValidator'
 
 const MAX_STOPS = 6
 const PLACE_TIMEOUT_MS = 6000

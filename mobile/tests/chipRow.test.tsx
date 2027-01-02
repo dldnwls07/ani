@@ -31,14 +31,14 @@ describe('ChipRow edge fade', () => {
     await render(chips)
     await measure(300, 500)
     expect(edge('start')).toBeNull()
-    expect(edge('end')).toBeTruthy()
+    expect(edge('end')).toBeOnTheScreen()
 
     await scrollTo(100)
-    expect(edge('start')).toBeTruthy()
-    expect(edge('end')).toBeTruthy()
+    expect(edge('start')).toBeOnTheScreen()
+    expect(edge('end')).toBeOnTheScreen()
 
     await scrollTo(200)
-    expect(edge('start')).toBeTruthy()
+    expect(edge('start')).toBeOnTheScreen()
     expect(edge('end')).toBeNull()
   })
 

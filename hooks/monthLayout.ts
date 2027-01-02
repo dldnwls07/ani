@@ -23,15 +23,15 @@ export interface MonthSegment {
 }
 
 export interface WeekLayout {
-  segments: MonthSegment[]
+  segments: readonly MonthSegment[]
   /** Per day, how many items did not fit into the lanes. */
-  hidden: number[]
+  hidden: readonly number[]
 }
 
 export function toMonthItems(
-  schedules: Schedule[],
-  days: Date[],
-  anniversariesOn: (day: Date) => string[],
+  schedules: readonly Schedule[],
+  days: readonly Date[],
+  anniversariesOn: (day: Date) => readonly string[],
   userId: string | undefined
 ): MonthItem[] {
   const anniversaries = days.flatMap((day) =>
@@ -69,7 +69,7 @@ function compareSpans(a: Span, b: Span): number {
 }
 
 /** Places the items of one week into rows, so that a multi-day schedule stays one bar. */
-export function layoutWeek(week: Date[], items: MonthItem[], maxLanes: number): WeekLayout {
+export function layoutWeek(week: readonly Date[], items: readonly MonthItem[], maxLanes: number): WeekLayout {
   const spans = items
     .filter((item) => week.some((day) => doesScheduleOverlapDay(item, day)))
     .map((item): Span => {

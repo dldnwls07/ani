@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import { useShallow } from 'zustand/react/shallow'
 import { SWAPS_PER_RECOMMENDATION } from '@/domain/course/entities/CourseAnswers'
 import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
 import {
@@ -77,7 +78,14 @@ interface AskForAnotherProps {
 }
 
 function AskForAnother({ itemIndex, canBeCloser, onSwapped }: AskForAnotherProps) {
-  const { result, isSwapping, swapError, swapPlace } = useDatePlannerStore()
+  const { result, isSwapping, swapError, swapPlace } = useDatePlannerStore(
+    useShallow((s) => ({
+      result: s.result,
+      isSwapping: s.isSwapping,
+      swapError: s.swapError,
+      swapPlace: s.swapPlace,
+    }))
+  )
   const [reasons, setReasons] = useState<SwapReason[]>([])
   const [text, setText] = useState('')
   const swapsLeft = result?.swapsLeft ?? 0
@@ -146,7 +154,9 @@ interface NearbyPlacesProps {
 }
 
 function NearbyPlaces({ course, itemIndex, onPicked }: NearbyPlacesProps) {
-  const { answers, isSwapping, replaceItem } = useDatePlannerStore()
+  const answers = useDatePlannerStore((s) => s.answers)
+  const isSwapping = useDatePlannerStore((s) => s.isSwapping)
+  const replaceItem = useDatePlannerStore((s) => s.replaceItem)
   const item = course.items[itemIndex]
   const [kind, setKind] = useState<PlaceKind>(
     PLACE_KINDS.find((value) => value === item.category) ?? 'SIGHT'

@@ -5,9 +5,9 @@ import { addDays, addYears, differenceInCalendarDays, isSameDay, parseISO } from
 import { Anniversary } from '@/domain/couple/entities/Anniversary'
 
 export interface UpcomingMilestone {
-  label: string
+  readonly label: string
   /** Whole calendar days left. 0 means today. */
-  remainingDays: number
+  readonly remainingDays: number
 }
 
 export function getDaysTogether(connectionDate: string, today: Date = new Date()): number {

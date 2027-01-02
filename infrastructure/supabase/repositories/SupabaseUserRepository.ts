@@ -1,4 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '../client'
+import { change, query } from '../query'
 import { User } from '@/domain/user/entities/User'
 import { IUserRepository } from '@/domain/user/repositories/IUserRepository'
 import { Result, UUID } from '@/domain/shared/types'
@@ -14,94 +16,64 @@ interface ProfileRow {
   updated_at?: string | null
 }
 
+function toEntity(row: ProfileRow, email = ''): User {
+  return {
+    id: row.id,
+    email,
+    nickname: row.nickname,
+    avatarUrl: row.avatar_url ?? undefined,
+    coupleId: row.couple_id ?? undefined,
+    statusMessage: row.status_message ?? '온라인',
+    statusUpdatedAt: row.status_updated_at ?? row.created_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at ?? undefined,
+  }
+}
+
 export class SupabaseUserRepository implements IUserRepository {
-  private mapToEntity(row: ProfileRow, email = ''): User {
-    return {
-      id: row.id,
-      email,
-      nickname: row.nickname,
-      avatarUrl: row.avatar_url ?? undefined,
-      coupleId: row.couple_id ?? undefined,
-      statusMessage: row.status_message ?? '온라인',
-      statusUpdatedAt: row.status_updated_at ?? row.created_at,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at ?? undefined,
-    }
+  constructor(private readonly client: SupabaseClient = supabaseBrowser) {}
+
+  async findById(id: UUID): Promise<Result<User | null>> {
+    return query(
+      () => this.client.from('profiles').select('*').eq('id', id).maybeSingle(),
+      (row: ProfileRow | null) => row && toEntity(row)
+    )
   }
 
-  async findById(id: UUID): Promise<Result<User>> {
-    const { data, error } = await supabaseBrowser
-      .from('profiles')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle()
-
-    if (error) return { data: null, error: error.message }
-    if (!data) return { data: null, error: null }
-    return { data: this.mapToEntity(data as ProfileRow), error: null }
-  }
-
-  async ensureProfile(input: {
+  async ensureProfile({ id, email, nickname }: {
     id: UUID
     email: string
     nickname: string
   }): Promise<Result<User>> {
-    const existing = await this.findById(input.id)
-    if (existing.error) return existing
-    if (existing.data) {
-      return { data: { ...existing.data, email: input.email || existing.data.email }, error: null }
-    }
+    const existing = await this.findById(id)
+    if (existing.error !== null) return existing
+    if (existing.data) return { data: { ...existing.data, email }, error: null }
 
-    const { data, error } = await supabaseBrowser
-      .from('profiles')
-      .insert({
-        id: input.id,
-        nickname: input.nickname,
-      })
-      .select()
-      .single()
+    const created = await query(
+      () => this.client.from('profiles').insert({ id, nickname }).select().single(),
+      (row: ProfileRow) => toEntity(row, email)
+    )
+    if (created.error === null) return created
 
-    if (error) {
-      // Handle race where profile was created concurrently
-      const retry = await this.findById(input.id)
-      if (!retry.error && retry.data) {
-        return { data: { ...retry.data, email: input.email || retry.data.email }, error: null }
-      }
-      return { data: null, error: error.message }
-    }
-
-    return { data: this.mapToEntity(data as ProfileRow, input.email), error: null }
+    // Another device or tab may have created it in the meantime.
+    const { data: concurrent } = await this.findById(id)
+    return concurrent ? { data: { ...concurrent, email }, error: null } : created
   }
 
   async updateNickname(id: UUID, nickname: string): Promise<Result<void>> {
-    const { data, error } = await supabaseBrowser
-      .from('profiles')
-      .update({ nickname, updated_at: new Date().toISOString() })
-      .eq('id', id)
-      .select('id')
-
-    if (error) return { data: null, error: error.message }
-    if (!data || data.length === 0) {
-      return { data: null, error: '닉네임을 변경할 수 없습니다.' }
-    }
-    return { data: null, error: null }
+    return this.update(id, { nickname }, '닉네임을 변경할 수 없습니다.')
   }
 
   async updateStatus(id: UUID, message: string): Promise<Result<void>> {
-    const { data, error } = await supabaseBrowser
-      .from('profiles')
-      .update({
-        status_message: message,
-        status_updated_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id)
-      .select('id')
+    return this.update(
+      id,
+      { status_message: message, status_updated_at: new Date().toISOString() },
+      '상태를 변경할 수 없습니다.'
+    )
+  }
 
-    if (error) return { data: null, error: error.message }
-    if (!data || data.length === 0) {
-      return { data: null, error: '상태를 변경할 수 없습니다.' }
-    }
-    return { data: null, error: null }
+  private update(id: UUID, fields: Partial<ProfileRow>, denied: string): Promise<Result<void>> {
+    const row = { ...fields, updated_at: new Date().toISOString() }
+    return change(() => this.client.from('profiles').update(row).eq('id', id).select('id'), denied)
   }
 }

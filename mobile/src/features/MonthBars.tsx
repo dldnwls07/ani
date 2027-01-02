@@ -18,7 +18,10 @@ const TONES = {
 const columns = (count: number): DimensionValue => `${(count / 7) * 100}%`
 
 /** The titles of one week, drawn over its day cells. The cells name them to screen readers. */
-export function MonthBars({ week, items }: { week: Date[]; items: MonthItem[] }) {
+export function MonthBars({ week, items }: {
+  week: readonly Date[]
+  items: readonly MonthItem[]
+}) {
   const { segments, hidden } = layoutWeek(week, items, MAX_LANES)
   return (
     <View

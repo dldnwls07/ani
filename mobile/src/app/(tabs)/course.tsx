@@ -1,20 +1,21 @@
-import { useCallback } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import { useFocusEffect } from 'expo-router'
 import { useCourseSetup } from '@/hooks/useCourseSetup'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { CourseResult } from '../../features/CourseResult'
 import { CourseSurvey } from '../../features/CourseSurvey'
+import { useScreenReturn } from '../../features/useScreenReturn'
 import { LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
 import { colors, space } from '../../ui/theme'
 
 export default function CourseScreen() {
-  const { isGenerating, result, surveyKey } = useDatePlannerStore()
+  const isGenerating = useDatePlannerStore((s) => s.isGenerating)
+  const result = useDatePlannerStore((s) => s.result)
+  const surveyKey = useDatePlannerStore((s) => s.surveyKey)
   const { setup, error, reload } = useCourseSetup()
 
   // The partner may have answered, or a new day begun, since the tab was last open.
-  useFocusEffect(useCallback(() => reload(), [reload]))
+  useScreenReturn(reload)
 
   if (result) return <CourseResult remaining={setup?.remaining ?? null} />
 

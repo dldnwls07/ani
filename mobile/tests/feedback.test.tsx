@@ -37,9 +37,10 @@ const CONTROLS = [
   ],
 ] as const
 
+afterEach(() => jest.useRealTimers())
+
 describe('press feedback', () => {
   beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
 
   it.each(CONTROLS)('%s changes while it is held', async (_name, label, element) => {
     await render(element)
@@ -76,8 +77,7 @@ describe('disabled and loading', () => {
     await render(<LoadingRow label="불러오고 있어요" />)
     expect(screen.queryByText('불러오고 있어요')).toBeNull()
     await act(async () => jest.advanceTimersByTime(300))
-    expect(screen.getByText('불러오고 있어요')).toBeTruthy()
-    jest.useRealTimers()
+    expect(screen.getByText('불러오고 있어요')).toBeOnTheScreen()
   })
 })
 
@@ -105,9 +105,8 @@ describe('results', () => {
     jest.useFakeTimers()
     await render(<Toast />)
     await act(async () => showToast('일정을 저장했어요'))
-    expect(screen.getByText('일정을 저장했어요')).toBeTruthy()
+    expect(screen.getByText('일정을 저장했어요')).toBeOnTheScreen()
     await act(async () => jest.advanceTimersByTime(TOAST_DURATION_MS))
     expect(screen.queryByText('일정을 저장했어요')).toBeNull()
-    jest.useRealTimers()
   })
 })

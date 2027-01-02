@@ -6,10 +6,14 @@ import { BaseEntity, UUID } from '@/domain/shared/types'
 export type WishCategory = 'CAFE' | 'RESTAURANT' | 'EXHIBITION' | 'TRIP' | 'ETC'
 
 export interface WishItem extends BaseEntity {
-  coupleId: UUID
-  creatorId: UUID
-  title: string
-  pioneerUrl?: string   // 인스타그램/블로그 링크
-  category: WishCategory
-  agreedBy: UUID[]      // 서로 '좋아요' 한 사람들의 ID 리스트
+  readonly coupleId: UUID
+  readonly creatorId: UUID
+  readonly title: string
+  /** An Instagram or blog post about the place. */
+  readonly linkUrl?: string
+  readonly category: WishCategory
+  /** Everyone who liked it. */
+  readonly agreedBy: readonly UUID[]
 }
+
+export type NewWish = Omit<WishItem, 'id' | 'createdAt' | 'updatedAt' | 'agreedBy'>

@@ -1,20 +1,16 @@
-import { ReactNode, useState } from 'react'
-import { useAnniversaries } from '@/hooks/useAnniversaries'
+import { ReactNode } from 'react'
+import type { AnniversaryForm } from '@/hooks/useAnniversaryForm'
 import { FormGroup, FormTitleInput, SheetForm } from '../ui/Form'
 import { Button, Notice, SwitchRow } from '../ui/primitives'
 import { DateField } from './ScheduleRangeFields'
 
 interface AnniversaryFieldsProps {
-  form: ReturnType<typeof useAnniversaries>['form']
-  initialDay: Date
-  onSaved: () => void
+  form: AnniversaryForm
   /** Shown above the fields. */
   top?: ReactNode
 }
 
-export function AnniversaryFields({ form, initialDay, onSaved, top }: AnniversaryFieldsProps) {
-  const [day, setDay] = useState(initialDay)
-
+export function AnniversaryFields({ form, top }: AnniversaryFieldsProps) {
   return (
     <SheetForm
       footer={
@@ -23,8 +19,8 @@ export function AnniversaryFields({ form, initialDay, onSaved, top }: Anniversar
           <Button
             label="저장"
             loading={form.saving}
-            disabled={!form.title.trim()}
-            onPress={() => void form.add(day).then((saved) => saved && onSaved())}
+            disabled={!form.canSave}
+            onPress={() => void form.save()}
           />
         </>
       }
@@ -39,7 +35,7 @@ export function AnniversaryFields({ form, initialDay, onSaved, top }: Anniversar
         />
       </FormGroup>
       <FormGroup>
-        <DateField label="날짜" value={day} onChange={setDay} />
+        <DateField label="날짜" value={form.day} onChange={form.setDay} />
         <SwitchRow label="매년 반복" value={form.isRecurring} onToggle={form.toggleRecurring} />
       </FormGroup>
     </SheetForm>

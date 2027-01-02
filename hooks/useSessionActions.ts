@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { authUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useDatePlannerStore } from './useDatePlannerStore'
@@ -12,8 +13,12 @@ export function clearSessionStores(): void {
 
 export type SessionRefresh =
   | { status: 'authenticated'; hasCouple: boolean }
-  | { status: 'unauthenticated'; error: string | null }
+  | { status: 'unauthenticated' }
+  /** Nobody knows whether there is a session, so the stores stay as they are. */
+  | { status: 'error'; error: string }
   | { status: 'stale' }
+
+const SESSION_FAILED = '계정 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 let refreshGeneration = 0
 
@@ -30,17 +35,54 @@ export async function refreshSessionStores(
   isStale: () => boolean = () => false
 ): Promise<SessionRefresh> {
   const generation = refreshGeneration
-  const { data, error } = await sessionBootstrapUseCase.hydrateSession()
+  const { data, error } = await attempt(
+    () => sessionBootstrapUseCase.hydrateSession(),
+    SESSION_FAILED
+  )
   if (isStale() || generation !== refreshGeneration) return { status: 'stale' }
-  if (error || !data || data.status === 'unauthenticated') {
-    return { status: 'unauthenticated', error }
-  }
+  if (error !== null) return { status: 'error', error }
+  if (data.status === 'unauthenticated') return { status: 'unauthenticated' }
+
   useCoupleStore.getState().setCouple(data.couple)
   useCoupleStore.getState().setPartner(data.partner)
-  useAuthStore.getState().setNeedsNickname(data.needsNickname)
-  useAuthStore.getState().setUser(data.user)
-  useAuthStore.getState().setInitialized(true)
-  return { status: 'authenticated', hasCouple: Boolean(data.couple) }
+  const auth = useAuthStore.getState()
+  auth.setNeedsNickname(data.needsNickname)
+  auth.setUser(data.user)
+  auth.setSessionError(null)
+  auth.setInitialized(true)
+  return { status: 'authenticated', hasCouple: data.couple !== null }
+}
+
+/** Renews the session in time while the app is in front. */
+export function setSessionAutoRefresh(enabled: boolean): void {
+  authUseCase.setAutoRefresh(enabled)
+}
+
+const SIGN_OUT_FAILED =
+  '로그아웃하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.'
+
+const FORGET_FAILED = '기기에 남은 로그인 정보를 지우지 못했습니다. 다시 시도해 주세요.'
+
+/**
+ * Leaves a session that cannot be read and opens the sign-in, online or not. Stays when the session
+ * is still on the device, because it would come back on the next start.
+ */
+export function useSignInAgain() {
+  const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const signInAgain = useCallback(async () => {
+    setLeaving(true)
+    setError(null)
+    const { error: forgetError } = await attempt(() => authUseCase.forgetSession(), FORGET_FAILED)
+    setError(forgetError)
+    setLeaving(false)
+    if (forgetError !== null) return
+    discardPendingRefreshes()
+    clearSessionStores()
+  }, [])
+
+  return { leaving, error, signInAgain }
 }
 
 /** Stays signed in when signing out fails: the saved session would come back on the next start. */
@@ -51,49 +93,43 @@ export function useSignOut() {
   const signOut = useCallback(async () => {
     setSigningOut(true)
     setError(null)
-    try {
-      const { error: signOutError } = await authUseCase.signOut()
-      if (signOutError) {
-        setError('로그아웃하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.')
-        return
-      }
-      clearSessionStores()
-    } catch {
-      setError('로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.')
-    } finally {
-      setSigningOut(false)
-    }
+    const { error: signOutError } = await attempt(() => authUseCase.signOut(), SIGN_OUT_FAILED)
+    if (signOutError === null) clearSessionStores()
+    else setError(SIGN_OUT_FAILED)
+    setSigningOut(false)
   }, [])
 
   return { signingOut, error, signOut }
 }
 
+const STATUS_FAILED = '상태 변경에 실패했습니다'
+
 export function useMyStatus() {
-  const user = useAuthStore((s) => s.user)
-  const setUser = useAuthStore((s) => s.setUser)
+  const userId = useAuthStore((s) => s.user?.id)
+  const status = useAuthStore((s) => s.user?.statusMessage)
   const [pendingStatus, setPendingStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const updateStatus = useCallback(
     async (message: string) => {
-      if (!user) return
+      if (!userId) return
       setPendingStatus(message)
       setError(null)
-      try {
-        const { error: updateError } = await sessionBootstrapUseCase.updateStatus(user.id, message)
-        if (updateError) {
-          setError(`상태 변경에 실패했습니다: ${updateError}`)
-          return
-        }
-        setUser({ ...user, statusMessage: message, statusUpdatedAt: new Date().toISOString() })
-      } catch (err) {
-        setError(err instanceof Error ? err.message : '상태 변경 중 오류가 발생했습니다.')
-      } finally {
-        setPendingStatus(null)
+      const { error: updateError } = await attempt(
+        () => sessionBootstrapUseCase.updateStatus(userId, message),
+        '잠시 후 다시 시도해 주세요.'
+      )
+      setPendingStatus(null)
+      if (updateError !== null) {
+        setError(`${STATUS_FAILED}: ${updateError}`)
+        return
       }
+      const { user, setUser } = useAuthStore.getState()
+      if (user?.id !== userId) return
+      setUser({ ...user, statusMessage: message, statusUpdatedAt: new Date().toISOString() })
     },
-    [setUser, user]
+    [userId]
   )
 
-  return { status: user?.statusMessage, pendingStatus, error, updateStatus }
+  return { status, pendingStatus, error, updateStatus }
 }

@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native'
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { parseLocalDateString } from '@/domain/shared/localDate'
+import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { Icon } from './Icon'
 import { Button, IconButton, Txt } from './primitives'
 import { Sheet, useSheetBottomPadding } from './Sheet'
@@ -22,10 +22,6 @@ interface DatePickerFieldProps {
 
 function toDateValue(value: string, fallback: Date): Date {
   return parseLocalDateString(value) ?? fallback
-}
-
-function formatIsoDate(date: Date): string {
-  return format(date, 'yyyy-MM-dd')
 }
 
 export function DatePickerField({
@@ -53,7 +49,7 @@ export function DatePickerField({
   const handleAndroidChange = (event: DateTimePickerEvent, selected?: Date) => {
     setOpen(false)
     if (event.type === 'set' && selected) {
-      onChange(formatIsoDate(selected))
+      onChange(formatLocalDate(selected))
     }
   }
 
@@ -64,7 +60,7 @@ export function DatePickerField({
   }
 
   const handleConfirm = () => {
-    onChange(formatIsoDate(draftDate))
+    onChange(formatLocalDate(draftDate))
     setOpen(false)
   }
 

@@ -1,8 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { configureRuntime } from '@/infrastructure/config/runtime'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
-
-afterEach(() => vi.unstubAllGlobals())
 
 it.each([
   ['invalid_credentials', '이메일 또는 비밀번호가 올바르지 않습니다.'],

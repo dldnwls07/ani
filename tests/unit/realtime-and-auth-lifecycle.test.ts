@@ -65,9 +65,14 @@ describe('SupabaseRealtimeClient', () => {
     const client = new SupabaseRealtimeClient()
     const onUpdate = vi.fn()
 
-    const cleanup = client.subscribeToPartnerProfile('couple-1', 'partner-2', onUpdate)
+    const cleanup = client.subscribeToPartnerProfile({
+      coupleId: 'couple-1',
+      partnerId: 'partner-2',
+      channelKey: 'screen-a',
+      onUpdate,
+    })
 
-    expect(mockState.supabaseBrowser.channel).toHaveBeenCalledWith('couple-realtime-couple-1')
+    expect(mockState.supabaseBrowser.channel).toHaveBeenCalledWith('couple-realtime-couple-1-screen-a')
     expect(mockState.channelHandlers[0].filter).toEqual({
       event: 'UPDATE',
       schema: 'public',
@@ -86,13 +91,12 @@ describe('SupabaseRealtimeClient', () => {
       old: {},
     })
     const clearedUpdate = onUpdate.mock.calls[0][0]
-    expect(clearedUpdate).toEqual({
+    expect(clearedUpdate).toStrictEqual({
       statusMessage: 'Coffee break',
       statusUpdatedAt: '2027-01-01T00:00:00.000Z',
       nickname: 'Alex',
       avatarUrl: null,
     })
-    expect('avatarUrl' in clearedUpdate).toBe(true)
 
     mockState.channelHandlers[0].handler({
       new: {
@@ -101,8 +105,7 @@ describe('SupabaseRealtimeClient', () => {
       old: {},
     })
     const partialUpdate = onUpdate.mock.calls[1][0]
-    expect(partialUpdate).toEqual({ statusMessage: 'Reading' })
-    expect('avatarUrl' in partialUpdate).toBe(false)
+    expect(partialUpdate).toStrictEqual({ statusMessage: 'Reading' })
 
     cleanup()
     expect(mockState.supabaseBrowser.removeChannel).toHaveBeenCalledWith(mockState.channel)

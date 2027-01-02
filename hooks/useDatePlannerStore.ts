@@ -3,6 +3,7 @@ import type { CourseAnswers } from '@/domain/course/entities/CourseAnswers'
 import type { DateCourseItem, Recommendation, SwapWish } from '@/domain/course/entities/DateCourse'
 import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
+import { attempt } from './attempt'
 
 interface DatePlannerState {
   isGenerating: boolean
@@ -103,12 +104,11 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     const current = run
     set({ isSwapping: true, swapError: null })
 
-    const { data, error } = await datePlannerUseCase
-      .swapPlace({ id: result.id, course: result.courses[courseIndex], itemIndex, wish, answers })
-      .catch((e: unknown) => {
-        console.error(e)
-        return { data: null, error: SWAP_FAILED }
-      })
+    const course = result.courses[courseIndex]
+    const { data, error } = await attempt(
+      () => datePlannerUseCase.swapPlace({ id: result.id, course, itemIndex, wish, answers }),
+      SWAP_FAILED
+    )
     if (current !== run) return false
     const { item = null, message = null, swapsLeft = result.swapsLeft } = data ?? {}
     const changed = item ? withItem(result, courseIndex, itemIndex, item) : result
@@ -133,19 +133,17 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     const current = ++run
     set({ ...EMPTY, isGenerating: true, targetDate: date, answers: answers ?? null })
 
-    const { data, error } = await datePlannerUseCase
-      .getAIRecommendation(coupleId, date, answers)
-      .catch((e: unknown) => {
-        console.error(e)
-        return { data: null, error: FAILED }
-      })
+    const { data, error } = await attempt(
+      () => datePlannerUseCase.getAIRecommendation(coupleId, date, answers),
+      FAILED
+    )
     if (current !== run) return
     set(
-      data && !error
+      error === null
         ? { isGenerating: false, result: data }
         : {
             isGenerating: false,
-            error: error || FAILED,
+            error,
             // Courses are few a day, so a failed retry gives the last one back.
             ...(previous.result && {
               result: previous.result,

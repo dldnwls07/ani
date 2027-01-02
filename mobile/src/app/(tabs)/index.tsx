@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AppState, StyleSheet, View } from 'react-native'
-import { useFocusEffect } from 'expo-router'
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
+import { formatLocalDate } from '@/domain/shared/localDate'
 import { toMonthItems } from '@/hooks/monthLayout'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
@@ -17,6 +17,7 @@ import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { RouteSheet } from '../../features/RouteSheet'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
 import { useOpenCourse } from '../../features/useOpenCourse'
+import { useScreenReturn } from '../../features/useScreenReturn'
 import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Icon } from '../../ui/Icon'
 import { Screen } from '../../ui/Screen'
@@ -33,18 +34,11 @@ export default function CalendarScreen() {
   const form = useScheduleForm(selectedDate)
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
 
-  // The partner's anniversaries are not delivered live, so they load when the screen opens
-  // and when the app returns to it.
-  const { reload } = anniversaries
-  useFocusEffect(useCallback(() => reload(), [reload]))
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return
-      followToday()
-      reload()
-    })
-    return () => subscription.remove()
-  }, [followToday, reload])
+  useScreenReturn(() => {
+    followToday()
+    // The partner's anniversaries are not delivered live.
+    anniversaries.reload()
+  })
 
   const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
   const agendaDays =
@@ -54,7 +48,7 @@ export default function CalendarScreen() {
         )
       : [selectedDate]
   const selectedSchedules = schedulesOn(selectedDate)
-  const route = useDayRoute(format(selectedDate, 'yyyy-MM-dd'))
+  const route = useDayRoute(formatLocalDate(selectedDate))
   const places = getPlacesInOrder(selectedSchedules)
   const selectedSavedAnniversaries = anniversaries.savedOn(selectedDate)
   const selectedMilestones = anniversaries.milestonesOn(selectedDate)
@@ -134,6 +128,7 @@ export default function CalendarScreen() {
           // The grid takes the full width: the seven columns need it for titles.
           <View style={styles.grid}>
             <MonthGrid
+              mode="bars"
               calendar={calendar}
               items={toMonthItems(schedules, calendarDays, anniversaries.titlesOn, userId)}
             />
@@ -201,8 +196,8 @@ export default function CalendarScreen() {
       </Screen>
       <ScheduleSheet
         form={form}
-        anniversaryForm={anniversaries.form}
         day={selectedDate}
+        onAnniversarySaved={anniversaries.reload}
       />
       <RouteSheet stops={route.stops} onClose={route.close} />
       <CalendarViewSheet

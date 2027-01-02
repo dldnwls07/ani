@@ -50,32 +50,11 @@ export const colors = {
   scrim: 'rgba(28, 25, 23, 0.35)',
 } as const
 
-/** Who a schedule is for: color alone is never enough — pair with label via ownerMeta. */
-export const ownerColors = {
-  ME: colors.primary,
-  PARTNER: colors.onSuccessTint,
-  BOTH: colors.charcoal,
-} as const
-
+/** Who a schedule is for. Color alone is never enough, so pair it with `ATTENDEE_LABELS`. */
 export const ownerMeta = {
-  ME: {
-    label: '나',
-    dot: colors.primary,
-    tint: colors.primaryTint,
-    text: colors.onPrimaryTint,
-  },
-  PARTNER: {
-    label: '상대',
-    dot: colors.onSuccessTint,
-    tint: colors.successTint,
-    text: colors.onSuccessTint,
-  },
-  BOTH: {
-    label: '함께',
-    dot: colors.charcoal,
-    tint: colors.track,
-    text: colors.ink,
-  },
+  ME: { dot: colors.primary, tint: colors.primaryTint, text: colors.onPrimaryTint },
+  PARTNER: { dot: colors.onSuccessTint, tint: colors.successTint, text: colors.onSuccessTint },
+  BOTH: { dot: colors.charcoal, tint: colors.track, text: colors.ink },
 } as const
 
 export const radius = {
@@ -183,8 +162,7 @@ const type = (
   fontFamily: string,
   fontSize: number,
   lineHeight: number,
-  letterSpacing = 0,
-  tabular = false
+  { letterSpacing = 0, tabular = false }: { letterSpacing?: number; tabular?: boolean } = {}
 ): TextStyle => ({
   fontFamily,
   fontSize,
@@ -196,19 +174,19 @@ const type = (
 
 /** Every token stays >= 12pt with Korean includeFontPadding: false. */
 export const typography = {
-  displayLg: type(fonts.bold, 32, 38, -0.6, true),
-  editorialMonth: type(fonts.bold, 26, 32, -0.5, true),
-  headlineLg: type(fonts.bold, 24, 32, -0.4),
-  headlineMd: type(fonts.bold, 20, 28, -0.3),
-  titleLg: type(fonts.semibold, 17, 24, -0.2),
-  titleMd: type(fonts.semibold, 15, 22, -0.1),
+  displayLg: type(fonts.bold, 32, 38, { letterSpacing: -0.6, tabular: true }),
+  editorialMonth: type(fonts.bold, 26, 32, { letterSpacing: -0.5, tabular: true }),
+  headlineLg: type(fonts.bold, 24, 32, { letterSpacing: -0.4 }),
+  headlineMd: type(fonts.bold, 20, 28, { letterSpacing: -0.3 }),
+  titleLg: type(fonts.semibold, 17, 24, { letterSpacing: -0.2 }),
+  titleMd: type(fonts.semibold, 15, 22, { letterSpacing: -0.1 }),
   bodyMd: type(fonts.regular, 14, 21),
   bodySm: type(fonts.regular, 13, 19),
   labelLg: type(fonts.semibold, 14, 20),
   labelMd: type(fonts.medium, 13, 18),
   labelSm: type(fonts.medium, 12, 16),
   labelSmStrong: type(fonts.semibold, 12, 16),
-  overline: type(fonts.semibold, 12, 16, 0.8, true),
-  timeMono: type(fonts.mono, 12, 18, 0.2, true),
-  monoLg: type(fonts.mono, 22, 28, 2, true),
+  overline: type(fonts.semibold, 12, 16, { letterSpacing: 0.8, tabular: true }),
+  timeMono: type(fonts.mono, 12, 18, { letterSpacing: 0.2, tabular: true }),
+  monoLg: type(fonts.mono, 22, 28, { letterSpacing: 2, tabular: true }),
 } as const

@@ -94,7 +94,7 @@ beforeEach(() => {
   swap.mockReset()
   createSchedule.mockReset().mockResolvedValue({ data: null, error: null } as never)
   recommend.mockReset().mockResolvedValue({ data: course, error: null })
-  jest.mocked(courseSurveyUseCase.savePreferences).mockResolvedValue({ data: null, error: null })
+  jest.mocked(courseSurveyUseCase.savePreferences).mockResolvedValue({ data: undefined, error: null })
   useDatePlannerStore.getState().clear()
   useAuthStore.setState({ user: { id: 'me' } as never })
   useCoupleStore.setState({ couple: { id: 'couple' } as never })
@@ -103,7 +103,7 @@ beforeEach(() => {
 it('asks with the saved answers filled in and everything else skipped', async () => {
   await open()
   await skipToSummary()
-  expect(screen.getByText('한식')).toBeTruthy()
+  expect(screen.getByText('한식')).toBeOnTheScreen()
 
   await press('코스 추천받기 · 오늘 2번 남음')
   expect(recommend).toHaveBeenCalledWith(
@@ -111,7 +111,7 @@ it('asks with the saved answers filled in and everything else skipped', async ()
     TOMORROW,
     expect.objectContaining({ foods: ['KOREAN'], area: '', budget: null, partnerAvoid: '땅콩' })
   )
-  expect(screen.getByText('성수 산책')).toBeTruthy()
+  expect(screen.getByText('성수 산책')).toBeOnTheScreen()
 })
 
 it('changes one answer from the summary and comes straight back', async () => {
@@ -120,7 +120,7 @@ it('changes one answer from the summary and comes straight back', async () => {
   await press('지역 상관없음, 바꾸기')
   await fireEvent.changeText(screen.getByLabelText('지역'), '성수동')
   await press('다음')
-  expect(screen.getByRole('button', { name: '지역 성수동, 바꾸기' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '지역 성수동, 바꾸기' })).toBeOnTheScreen()
 })
 
 it('keeps the answers and the reason when a course cannot be made', async () => {
@@ -128,8 +128,8 @@ it('keeps the answers and the reason when a course cannot be made', async () => 
   await open()
   await skipToSummary()
   await press(/^코스 추천받기/)
-  expect(screen.getByText('찾지 못했어요')).toBeTruthy()
-  expect(screen.getByText('한식')).toBeTruthy()
+  expect(screen.getByText('찾지 못했어요')).toBeOnTheScreen()
+  expect(screen.getByText('한식')).toBeOnTheScreen()
 })
 
 it('gives the last course back when another one cannot be made', async () => {
@@ -138,8 +138,8 @@ it('gives the last course back when another one cannot be made', async () => {
   await press(/^코스 추천받기/)
   recommend.mockResolvedValue({ data: null, error: '찾지 못했어요' })
   await press(/^다시 추천/)
-  expect(screen.getByText('성수 산책')).toBeTruthy()
-  expect(screen.getByText('찾지 못했어요')).toBeTruthy()
+  expect(screen.getByText('성수 산책')).toBeOnTheScreen()
+  expect(screen.getByText('찾지 못했어요')).toBeOnTheScreen()
 
   await act(async () => useDatePlannerStore.getState().dismiss())
   expect(useDatePlannerStore.getState()).toMatchObject({ error: null, result: course })
@@ -150,18 +150,18 @@ it('starts again from the day tapped on the calendar but keeps the answers', asy
   await press('다음')
   await fireEvent.changeText(screen.getByLabelText('지역'), '성수동')
   await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
-  expect(screen.getByText('언제 만나요?')).toBeTruthy()
+  expect(screen.getByText('언제 만나요?')).toBeOnTheScreen()
   await press('다음')
   expect(screen.getByLabelText('지역').props.value).toBe('성수동')
 })
 
 it('does not ask when today is used up', async () => {
   await open({ remaining: 0 })
-  expect(screen.getByText(/내일 다시/)).toBeTruthy()
+  expect(screen.getByText(/내일 다시/)).toBeOnTheScreen()
   await skipToSummary()
   await press('오늘은 다 썼어요')
   expect(recommend).not.toHaveBeenCalled()
-  expect(screen.getByText(/내일 다시/)).toBeTruthy()
+  expect(screen.getByText(/내일 다시/)).toBeOnTheScreen()
 })
 
 it('does not go on with a day that has passed', async () => {
@@ -190,21 +190,21 @@ async function openResult() {
 
 it('shows the other courses and says when there are fewer than three', async () => {
   await openResult()
-  expect(screen.getByText(/2개뿐/)).toBeTruthy()
+  expect(screen.getByText(/2개뿐/)).toBeOnTheScreen()
   await press('2. 전시')
-  expect(screen.getByText('성수 전시')).toBeTruthy()
+  expect(screen.getByText('성수 전시')).toBeOnTheScreen()
   expect(screen.queryByText('성수 산책')).toBeNull()
 })
 
 it('puts a place from the list into the course without using the AI', async () => {
   await openResult()
   await fireEvent.press(screen.getAllByRole('button', { name: '다른 곳 보기' })[1])
-  expect(screen.getByText(/먹고 싶다고 한 음식/)).toBeTruthy()
-  expect(screen.getByText(/걸러지지 않았어요/)).toBeTruthy()
+  expect(screen.getByText(/먹고 싶다고 한 음식/)).toBeOnTheScreen()
+  expect(screen.getByText(/걸러지지 않았어요/)).toBeOnTheScreen()
   expect(nearby).toHaveBeenCalledWith('성수동', 'CAFE', ['KOREAN'])
   await fireEvent.press(screen.getByText('식당'))
   await press(/^새로운카페/)
-  expect(screen.getByText('새로운카페')).toBeTruthy()
+  expect(screen.getByText('새로운카페')).toBeOnTheScreen()
   expect(screen.queryByText('어니언 성수')).toBeNull()
   expect(swap).not.toHaveBeenCalled()
   expect(screen.queryByText(/먹고 싶다고 한 음식/)).toBeNull()
@@ -218,14 +218,14 @@ it('asks the AI for one place and counts it even when nothing was found', async 
   await press('더 조용한 곳')
   await press('이 장소만 바꾸기')
   expect(screen.getAllByText('찾지 못했어요').length).toBeGreaterThan(0)
-  expect(screen.getByText('2번 남음')).toBeTruthy()
+  expect(screen.getByText('2번 남음')).toBeOnTheScreen()
 
   swap.mockResolvedValue({
     data: { item: stop('12', '조용한숲'), message: null, swapsLeft: 1 },
     error: null,
   })
   await press('이 장소만 바꾸기')
-  expect(screen.getByText('조용한숲')).toBeTruthy()
+  expect(screen.getByText('조용한숲')).toBeOnTheScreen()
   expect(screen.queryByText('서울숲')).toBeNull()
   expect(screen.queryByText('이 장소만 바꾸기')).toBeNull()
 })
@@ -235,13 +235,13 @@ it('offers the route once the course is in the calendar, and no more changes', a
   await press('캘린더에 담기')
   expect(createSchedule).toHaveBeenCalledTimes(2)
   expect(createSchedule.mock.calls[0][0].locationData).toEqual({ name: '서울숲' })
-  expect(screen.getByText('캘린더에 담았어요')).toBeTruthy()
-  expect(screen.getByRole('button', { name: '카카오맵에서 경로 보기' })).toBeTruthy()
+  expect(screen.getByText('캘린더에 담았어요')).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: '카카오맵에서 경로 보기' })).toBeOnTheScreen()
   expect(screen.queryByRole('button', { name: '다른 곳 보기' })).toBeNull()
   expect(screen.queryByRole('button', { name: '2. 전시' })).toBeNull()
 
   await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
-  expect(screen.getByText('언제 만나요?')).toBeTruthy()
+  expect(screen.getByText('언제 만나요?')).toBeOnTheScreen()
 })
 
 it('drops a swap and a save that finish after the course was left', async () => {

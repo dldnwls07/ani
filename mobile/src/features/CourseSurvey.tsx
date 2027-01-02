@@ -93,7 +93,7 @@ function Answer({
             <MonthNavigation calendar={calendar} />
           </View>
           <Card style={styles.monthCard}>
-            <MonthGrid calendar={calendar} />
+            <MonthGrid mode="picker" calendar={calendar} />
           </Card>
           <Notice message={survey.isPastDate ? '지난 날은 추천할 수 없어요.' : null} />
           <Group label="시간대">
@@ -190,7 +190,7 @@ function Choices<T extends string>({
   onChange,
 }: {
   labels: Record<T, string>
-  selected: T[]
+  selected: readonly T[]
   onChange: (selected: T[]) => void
 }) {
   return (

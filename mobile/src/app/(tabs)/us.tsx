@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Link } from 'expo-router'
-import { addDays, format, formatDistanceToNowStrict, parseISO, startOfDay } from 'date-fns'
+import { addDays, format, formatDistanceToNowStrict, isValid, parseISO } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { getDaysTogether, getUpcomingMilestone } from '@/domain/couple/utils/anniversary'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
+import { parseLocalDateString } from '@/domain/shared/localDate'
 import type { User } from '@/domain/user/entities/User'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
@@ -13,6 +14,7 @@ import { useSchedules } from '@/hooks/useSchedules'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
 import { useOpenCourse } from '../../features/useOpenCourse'
+import { useToday } from '../../features/useToday'
 import { Icon, IconName } from '../../ui/Icon'
 import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { ChipRow } from '../../ui/ChipRow'
@@ -31,7 +33,8 @@ const STATUS_ICONS: Record<StatusLabel, IconName> = {
 
 export default function UsScreen() {
   const user = useAuthStore((s) => s.user)
-  const { couple, partner } = useCoupleStore()
+  const couple = useCoupleStore((s) => s.couple)
+  const partner = useCoupleStore((s) => s.partner)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
 
   if (!user || !couple) return null
@@ -87,14 +90,16 @@ function Monogram({ name, accent }: { name?: string; accent?: boolean }) {
 }
 
 function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
-  if (!connectionDate) {
+  const today = useToday()
+  const since = parseLocalDateString(connectionDate ?? '')
+  if (!connectionDate || !since) {
     return (
       <Card>
         <Txt color={colors.inkSoft}>만난 날이 아직 등록되지 않았어요</Txt>
       </Card>
     )
   }
-  const upcoming = getUpcomingMilestone(connectionDate)
+  const upcoming = getUpcomingMilestone(connectionDate, today)
   return (
     <Card style={styles.daysCard}>
       <View style={styles.daysText}>
@@ -102,10 +107,10 @@ function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
           우리가 만난 지
         </Txt>
         <Txt variant="displayLg" tabular>
-          D+{getDaysTogether(connectionDate)}
+          D+{getDaysTogether(connectionDate, today)}
         </Txt>
         <Txt variant="bodySm" color={colors.inkSoft} tabular>
-          {format(parseISO(connectionDate), 'yyyy년 M월 d일')}부터
+          {format(since, 'yyyy년 M월 d일')}부터
         </Txt>
       </View>
       {upcoming && (
@@ -123,18 +128,18 @@ function DaysTogetherCard({ connectionDate }: { connectionDate?: string }) {
 
 function StatusCard({ partner }: { partner: User | null }) {
   const { status, pendingStatus, error, updateStatus } = useMyStatus()
+  const updatedAt = partner && parseISO(partner.statusUpdatedAt)
   return (
     <Card>
       <Txt>
         {partner ? (
           <>
-            <Txt variant="labelLg">{partner.nickname}</Txt> · {partner.statusMessage} ·{' '}
-            <Txt color={colors.inkSoft} tabular>
-              {formatDistanceToNowStrict(parseISO(partner.statusUpdatedAt), {
-                locale: ko,
-                addSuffix: true,
-              })}
-            </Txt>
+            <Txt variant="labelLg">{partner.nickname}</Txt> · {partner.statusMessage}
+            {updatedAt && isValid(updatedAt) && (
+              <Txt color={colors.inkSoft} tabular>
+                {` · ${formatDistanceToNowStrict(updatedAt, { locale: ko, addSuffix: true })}`}
+              </Txt>
+            )}
           </>
         ) : (
           '상대방 정보를 불러오지 못했어요'
@@ -165,10 +170,10 @@ function StatusCard({ partner }: { partner: User | null }) {
 }
 
 function TodayCard() {
-  const today = new Date()
+  const today = useToday()
   const { schedules, error, isLoaded, retry } = useSchedules({
-    start: startOfDay(today),
-    end: addDays(startOfDay(today), 1),
+    start: today,
+    end: addDays(today, 1),
   })
   const todays = schedules.filter((schedule) => doesScheduleOverlapDay(schedule, today))
 

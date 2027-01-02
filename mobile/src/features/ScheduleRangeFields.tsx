@@ -4,7 +4,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { HALF_HOUR_OPTIONS } from '@/domain/shared/localDate'
 import { useCalendar } from '@/hooks/useCalendar'
-import { useScheduleForm } from '@/hooks/useScheduleForm'
+import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { FormRow } from '../ui/Form'
 import { Txt } from '../ui/primitives'
 import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
@@ -16,26 +16,26 @@ const VALUE_HEIGHT = 34
 type OpenField = 'startDate' | 'startTime' | 'endDate' | 'endTime' | null
 
 /** Start and end of a schedule. A tapped value opens its picker right below. */
-export function ScheduleRangeFields({ form }: { form: ReturnType<typeof useScheduleForm> }) {
+export function ScheduleRangeFields({ times }: { times: ScheduleForm['times'] }) {
   const [openField, setOpenField] = useState<OpenField>(null)
   const edges = [
     {
       label: '시작',
       dateField: 'startDate',
       timeField: 'startTime',
-      date: form.startDate,
-      time: form.startTime,
-      onDateChange: form.setStartDate,
-      onTimeChange: form.setStartTime,
+      date: times.startDate,
+      time: times.startTime,
+      onDateChange: times.setStartDate,
+      onTimeChange: times.setStartTime,
     },
     {
       label: '종료',
       dateField: 'endDate',
       timeField: 'endTime',
-      date: form.endDate,
-      time: form.endTime,
-      onDateChange: form.setEndDate,
-      onTimeChange: form.setEndTime,
+      date: times.endDate,
+      time: times.endTime,
+      onDateChange: times.setEndDate,
+      onTimeChange: times.setEndTime,
     },
   ] as const
 
@@ -52,7 +52,7 @@ export function ScheduleRangeFields({ form }: { form: ReturnType<typeof useSched
               expanded={openField === edge.dateField}
               onPress={() => toggle(edge.dateField)}
             />
-            {!form.isAllDay && (
+            {!times.isAllDay && (
               <ValueButton
                 label={`${edge.label} 시간`}
                 value={edge.time}
@@ -70,7 +70,7 @@ export function ScheduleRangeFields({ form }: { form: ReturnType<typeof useSched
               }}
             />
           )}
-          {!form.isAllDay && openField === edge.timeField && (
+          {!times.isAllDay && openField === edge.timeField && (
             <TimePicker
               value={edge.time}
               onChange={(time) => {
@@ -158,7 +158,7 @@ function DatePicker({ value, onChange }: { value: Date; onChange: (day: Date) =>
         </Txt>
         <MonthNavigation calendar={calendar} />
       </View>
-      <MonthGrid calendar={{ ...calendar, setSelectedDate: onChange }} />
+      <MonthGrid mode="picker" calendar={{ ...calendar, setSelectedDate: onChange }} />
     </View>
   )
 }

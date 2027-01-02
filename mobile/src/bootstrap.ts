@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto'
-import * as Linking from 'expo-linking'
 import { configureRuntime } from '@/infrastructure/config/runtime'
+import { oauthRedirectUrl } from './oauthRedirectUrl'
 import { secureSessionStorage } from './secureSessionStorage'
 
 // Hermes has no Web Crypto. Invite codes need getRandomValues, and Supabase falls back to
@@ -18,7 +18,7 @@ configureRuntime({
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
   apiBaseUrl: (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, ''),
-  oauthRedirectUrl: Linking.createURL('auth/callback'),
+  oauthRedirectUrl,
   authOptions: {
     storage: secureSessionStorage,
     autoRefreshToken: true,

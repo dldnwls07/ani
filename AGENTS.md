@@ -12,7 +12,7 @@
 |---|---|
 | `domain/` | 엔티티, 값 객체, 저장소 인터페이스, `shared/types.ts`(`Result<T>`). 바깥 계층을 import하지 않음 |
 | `application/` | 유스케이스. `domain`에만 의존해야 함 |
-| `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(조립 루트), `ai/`, `api/`, `places/`, `mock/`(단위 테스트용) |
+| `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(앱 조립 루트), `di/server.ts`(API 서버 조립 루트), `ai/`, `api/`(요청 처리는 `handlers/`), `places/`, `mock/`(단위 테스트용) |
 | `app/api/` | 모바일이 호출하는 Next.js API 라우트(`date-planner`, `places`). 웹 페이지·컴포넌트는 두지 않음 |
 | `hooks/` | zustand 스토어, 플랫폼 중립 화면 로직 훅(모바일 화면·단위 테스트 공용) |
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
@@ -28,6 +28,8 @@
 - `app/`, `hooks/`, `mobile/`에서 `@/infrastructure/supabase/*`나 `@supabase/*`를 직접 import하지 않습니다(`eslint.config.mjs`로 차단). 인증 상태 구독·자동 갱신은 `AuthUseCase`, 실시간 구독은 `domain/shared/ports/IRealtimeClient.ts`(`infrastructure/di/usecases.ts` 주입)를 통합니다.
 - `hooks/`에서는 `next`, `react-native`, `expo*`를 import하지 않습니다.
 - `mobile/`에서는 `infrastructure/{ai,api,places}`, `app/`, `next`, `@google/genai`, `react-dom`, `react-native-web`을 import하지 않습니다. 서버 기능은 `IApiClient`로 HTTP 호출합니다.
+- `mobile/src/`의 화면은 `@/infrastructure/*`를 import하지 않고 `hooks/`를 거칩니다(`bootstrap.ts`만 예외).
+- 테스트용 함수(`*ForTesting`)를 내보내지 않습니다. 바꿔 끼울 것은 생성 함수의 인자로 받습니다.
 - `app/`은 `app/api/**/route.ts`만 허용하며, `components/`·Tailwind·웹 페이지 추가는 ESLint와 `tests/unit/mobile-only-architecture.test.ts`로 차단합니다.
 - 환경별 값(Supabase 키, API 주소, OAuth 복귀 주소)은 `infrastructure/config/runtime.ts`의 `configureRuntime`으로 넣습니다.
 

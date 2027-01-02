@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { format, startOfDay } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type { CourseSetup } from '@/application/course/usecases/CourseSurveyUseCase'
 import { CourseAnswers, EMPTY_ANSWERS } from '@/domain/course/entities/CourseAnswers'
 import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
-import { parseLocalDateString } from '@/domain/shared/localDate'
+import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { courseSurveyUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { useCalendar } from './useCalendar'
 import { useCoupleStore } from './useCoupleStore'
@@ -14,6 +16,8 @@ import { showToast } from './useToast'
 
 export const SURVEY_STEPS = ['date', 'area', 'mood', 'food', 'budget', 'transport'] as const
 export type SurveyStep = (typeof SURVEY_STEPS)[number]
+
+const NOT_KEPT = '답을 저장하지 못했어요. 다음에 다시 골라 주세요.'
 
 /** One line per question. Empty when it was skipped. */
 function summarize(date: Date, answers: CourseAnswers): Record<SurveyStep, string> {
@@ -35,7 +39,15 @@ function summarize(date: Date, answers: CourseAnswers): Record<SurveyStep, strin
 export function useCourseSurvey(setup: CourseSetup) {
   const userId = useAuthStore((s) => s.user?.id)
   const coupleId = useCoupleStore((s) => s.couple?.id)
-  const planner = useDatePlannerStore()
+  const planner = useDatePlannerStore(
+    useShallow(({ error, answers, targetDate, generate, setAnswers }) => ({
+      error,
+      answers,
+      targetDate,
+      generate,
+      setAnswers,
+    }))
+  )
   // After a failed course there is nothing new to ask, so it starts at the summary.
   const [index, setIndex] = useState(planner.error ? SURVEY_STEPS.length : 0)
   const [isEditing, setIsEditing] = useState(false)
@@ -49,10 +61,12 @@ export function useCourseSurvey(setup: CourseSetup) {
 
   const submit = () => {
     if (!userId || !coupleId || isPastDate || setup.remaining === 0) return
-    void courseSurveyUseCase.savePreferences(userId, answers).then(({ error }) => {
-      if (error) showToast('답을 저장하지 못했어요. 다음에 다시 골라 주세요.')
-    })
-    void planner.generate(coupleId, format(selectedDate, 'yyyy-MM-dd'), {
+    void attempt(() => courseSurveyUseCase.savePreferences(userId, answers), NOT_KEPT).then(
+      ({ error }) => {
+        if (error !== null) showToast(NOT_KEPT)
+      }
+    )
+    void planner.generate(coupleId, formatLocalDate(selectedDate), {
       ...answers,
       partnerAvoid: setup.partnerAvoid,
     })

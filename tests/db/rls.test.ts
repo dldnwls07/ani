@@ -2,427 +2,251 @@ import type { PGlite } from '@electric-sql/pglite'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createTestDb, runAs, SCHEMA_SQL, USER_A, USER_B, USER_NO_PROFILE, USER_X } from './testDb'
 
-async function setupMatchedCouple(db: PGlite): Promise<string> {
-  await db.exec(SCHEMA_SQL)
-  await runAs(db, USER_A, `INSERT INTO profiles(id, nickname) VALUES ('${USER_A}', 'Alice')`)
-  await runAs(db, USER_B, `INSERT INTO profiles(id, nickname) VALUES ('${USER_B}', 'Bob')`)
-  await runAs(db, USER_X, `INSERT INTO profiles(id, nickname) VALUES ('${USER_X}', 'Mallory')`)
-  const created = await runAs<{ id: string }>(
-    db,
-    USER_A,
-    `INSERT INTO couples(invite_code, partner_1_id) VALUES ('ABC123', '${USER_A}') RETURNING id`
-  )
-  if (!created.ok) throw new Error(created.error)
-  const matched = await runAs(db, USER_B, `SELECT match_couple('ABC123')`)
-  if (!matched.ok) throw new Error(matched.error)
-  return created.rows[0].id
-}
+const OK = { ok: true }
+/** Refused by a policy, not by a typo in the statement. */
+const DENIED = { ok: false, error: expect.stringContaining('row-level security') }
+const refusedWith = (message: string) => ({ ok: false, error: expect.stringContaining(message) })
 
-describe('Supabase RLS policies and schema idempotency', () => {
+/** Alice (A) and Bob (B) are a couple. Mallory (X) is somebody else with an account. */
+describe('access rules', () => {
   let db: PGlite
+  let coupleId: string
+
+  const as = (user: string, sql: string) => runAs(db, user, sql)
+  const insertSchedule = (creator: string, title: string, type = 'SHARED') =>
+    as(
+      creator,
+      `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, schedule_type)
+       VALUES ('${coupleId}', '${creator}', '${title}', NOW(), NOW(), '${type}')`
+    )
+  const insertCouple = (creator: string, code: string) =>
+    as(creator, `INSERT INTO couples(invite_code, partner_1_id) VALUES ('${code}', '${creator}') RETURNING id`)
+  const match = (user: string, code: string) => as(user, `SELECT match_couple('${code}') AS id`)
 
   beforeEach(async () => {
     db = await createTestDb()
+    await db.exec(SCHEMA_SQL)
+    for (const [user, name] of [[USER_A, 'Alice'], [USER_B, 'Bob'], [USER_X, 'Mallory']]) {
+      expect(await as(user, `INSERT INTO profiles(id, nickname) VALUES ('${user}', '${name}')`)).toMatchObject(OK)
+    }
   })
 
   afterEach(async () => {
     await db.close()
   })
 
-  it('executes schema.sql twice idempotently (including with existing data) and registers realtime tables', async () => {
-    const coupleId = await setupMatchedCouple(db)
-    await runAs(
-      db,
-      USER_A,
-      `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime)
-       VALUES ('${coupleId}', '${USER_A}', 'Keep Me', NOW(), NOW())`
-    )
+  describe('before anyone is matched', () => {
+    it('shows people their own profile only', async () => {
+      expect(await as(USER_A, 'SELECT nickname FROM profiles')).toMatchObject({ rows: [{ nickname: 'Alice' }] })
+    })
 
-    // Re-running schema.sql with live data must succeed with zero data loss
-    await expect(db.exec(SCHEMA_SQL)).resolves.toBeDefined()
+    it('needs a profile to create a couple or to join one', async () => {
+      await insertCouple(USER_B, 'BBB222')
+      expect(await insertCouple(USER_NO_PROFILE, 'NOP123')).toMatchObject(DENIED)
+      expect(await match(USER_NO_PROFILE, 'BBB222')).toMatchObject(refusedWith('프로필이 존재하지'))
+    })
 
-    const schedules = await runAs<{ title: string }>(db, USER_B, `SELECT title FROM schedules`)
-    expect(schedules.ok).toBe(true)
-    if (schedules.ok) expect(schedules.rows).toEqual([{ title: 'Keep Me' }])
+    it('refuses an invite code of the wrong shape', async () => {
+      expect(await insertCouple(USER_A, 'bad')).toMatchObject({ ok: false, error: expect.stringMatching(/row-level security|check constraint/) })
+    })
 
-    const pubTables = await db.query<{ tablename: string }>(
-      `SELECT tablename FROM pg_publication_tables WHERE pubname = 'supabase_realtime' ORDER BY tablename`
-    )
-    expect(pubTables.rows.map((r) => r.tablename)).toEqual([
-      'couples',
-      'messages',
-      'profiles',
-      'schedules',
-      'wishlists',
-    ])
+    it('does not let a client date an invite into the future', async () => {
+      const created = await as(
+        USER_A,
+        `INSERT INTO couples(invite_code, partner_1_id, created_at)
+         VALUES ('AAA111', '${USER_A}', '2099-01-01T00:00:00Z') RETURNING created_at <= NOW() AS is_past`
+      )
+      expect(created).toMatchObject({ rows: [{ is_past: true }] })
+    })
+
+    it('does not match people with themselves', async () => {
+      await insertCouple(USER_B, 'BBB222')
+      expect(await match(USER_B, 'BBB222')).toMatchObject(refusedWith('본인이 생성한'))
+    })
+
+    it('forgets the unused invite of someone who joins another couple', async () => {
+      await insertCouple(USER_A, 'AAA111')
+      const bobs = await insertCouple(USER_B, 'BBB222')
+      const joined = await match(USER_A, 'BBB222')
+      expect(joined).toMatchObject(OK)
+      expect(joined).toMatchObject({ rows: bobs.ok ? bobs.rows : [] })
+      expect(await match(USER_X, 'AAA111')).toMatchObject(refusedWith('만료된 초대'))
+    })
+
+    it('refuses expired invites and couples without an owner', async () => {
+      await db.exec(`
+        INSERT INTO public.couples(invite_code, partner_1_id, created_at)
+        VALUES ('OLD999', '${USER_A}', NOW() - INTERVAL '8 days');
+        INSERT INTO public.couples(invite_code, partner_1_id) VALUES ('GHOST1', NULL);
+      `)
+      expect(await match(USER_B, 'OLD999')).toMatchObject(refusedWith('만료된 초대'))
+      expect(await match(USER_B, 'GHOST1')).toMatchObject(refusedWith('만료된 초대'))
+    })
   })
 
-  it('cleanly denies anon access on all tables without function permission errors', async () => {
-    const coupleId = await setupMatchedCouple(db)
-    await runAs(
-      db,
-      USER_A,
-      `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime)
-       VALUES ('${coupleId}', '${USER_A}', 'Private Date', NOW(), NOW())`
-    )
+  describe('once matched', () => {
+    beforeEach(async () => {
+      const created = await insertCouple(USER_A, 'ABC123')
+      if (!created.ok) throw new Error(created.error)
+      coupleId = String(created.rows[0].id)
+      expect(await match(USER_B, 'ABC123')).toMatchObject(OK)
+    })
 
-    for (const table of ['profiles', 'couples', 'schedules', 'wishlists', 'anniversaries', 'messages']) {
-      const res = await runAs(db, null, `SELECT * FROM ${table}`, 'anon')
-      expect(res.ok).toBe(true)
-      if (res.ok) expect(res.rows).toEqual([])
-    }
+    it('keeps the data when schema.sql runs again, and publishes the synced tables', async () => {
+      expect(await insertSchedule(USER_A, 'Keep Me')).toMatchObject(OK)
+      await db.exec(SCHEMA_SQL)
+      expect(await as(USER_B, 'SELECT title FROM schedules')).toMatchObject({ rows: [{ title: 'Keep Me' }] })
 
-    const anonInsert = await runAs(
-      db,
-      null,
-      `INSERT INTO profiles(id, nickname) VALUES ('${USER_NO_PROFILE}', 'Anon')`,
-      'anon'
-    )
-    expect(anonInsert.ok).toBe(false)
+      const { rows } = await db.query(
+        `SELECT tablename FROM pg_publication_tables WHERE pubname = 'supabase_realtime' ORDER BY tablename`
+      )
+      expect(rows).toEqual(
+        ['couples', 'messages', 'profiles', 'schedules', 'wishlists'].map((tablename) => ({ tablename }))
+      )
+    })
 
-    const anonMatch = await runAs(db, null, `SELECT match_couple('ABC123')`, 'anon')
-    expect(anonMatch.ok).toBe(false)
-  })
+    it('repairs rows from before the constraints instead of failing on them', async () => {
+      await db.exec(`
+        ALTER TABLE schedules DROP CONSTRAINT schedules_type_check, DROP CONSTRAINT schedules_times_check,
+          ALTER COLUMN is_all_day DROP NOT NULL;
+        ALTER TABLE wishlists DROP CONSTRAINT wishlists_category_check;
+        INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, schedule_type, is_all_day)
+        VALUES ('${coupleId}', '${USER_A}', 'Old', '2027-01-05T12:00Z', '2027-01-05T11:00Z', 'SECRET', NULL);
+        INSERT INTO wishlists(couple_id, creator_id, title, category) VALUES ('${coupleId}', '${USER_A}', 'Old', 'HOTEL');
+      `)
+      await db.exec(SCHEMA_SQL)
+      const schedules = 'SELECT schedule_type, is_all_day, end_datetime = start_datetime AS is_instant FROM schedules'
+      expect((await db.query(schedules)).rows).toEqual([
+        { schedule_type: 'PRIVATE', is_all_day: false, is_instant: true },
+      ])
+      expect((await db.query('SELECT category FROM wishlists')).rows).toEqual([{ category: 'ETC' }])
+    })
 
-  it('prevents infinite recursion and blocks third-party access, couple_id tampering, and stale-invite hijacking', async () => {
-    await db.exec(SCHEMA_SQL)
+    it('shows visitors without a login nothing, and lets them do nothing', async () => {
+      await insertSchedule(USER_A, 'Date Night')
+      for (const table of ['profiles', 'couples', 'schedules', 'wishlists', 'anniversaries', 'messages']) {
+        expect(await runAs(db, null, `SELECT * FROM ${table}`, 'anon')).toMatchObject({ ok: true, rows: [] })
+      }
+      const insert = `INSERT INTO profiles(id, nickname) VALUES ('${USER_NO_PROFILE}', 'Anon')`
+      expect(await runAs(db, null, insert, 'anon')).toMatchObject(DENIED)
+      expect(await runAs(db, null, `SELECT match_couple('ABC123')`, 'anon')).toMatchObject(
+        refusedWith('permission denied')
+      )
+    })
 
-    // User without a profile cannot create a couple or match
-    const noProfileCreate = await runAs(
-      db,
-      USER_NO_PROFILE,
-      `INSERT INTO couples(invite_code, partner_1_id) VALUES ('NOP123', '${USER_NO_PROFILE}')`
-    )
-    expect(noProfileCreate.ok).toBe(false)
+    it('does not match someone twice', async () => {
+      expect(await insertCouple(USER_X, 'XXX999')).toMatchObject(OK)
+      expect(await match(USER_A, 'XXX999')).toMatchObject(refusedWith('이미 커플에'))
+    })
 
-    await runAs(db, USER_A, `INSERT INTO profiles(id, nickname) VALUES ('${USER_A}', 'Alice')`)
-    await runAs(db, USER_B, `INSERT INTO profiles(id, nickname) VALUES ('${USER_B}', 'Bob')`)
-    await runAs(db, USER_X, `INSERT INTO profiles(id, nickname) VALUES ('${USER_X}', 'Mallory')`)
+    it('shows partners each other, and outsiders neither them nor the couple', async () => {
+      expect(await as(USER_A, 'SELECT nickname FROM profiles ORDER BY nickname')).toMatchObject({
+        rows: [{ nickname: 'Alice' }, { nickname: 'Bob' }],
+      })
+      expect(await as(USER_X, 'SELECT nickname FROM profiles')).toMatchObject({ rows: [{ nickname: 'Mallory' }] })
+      expect(await as(USER_X, 'SELECT id FROM couples')).toMatchObject({ ok: true, rows: [] })
+    })
 
-    // Non-recursive SELECT works immediately
-    const aSelf = await runAs<{ nickname: string }>(db, USER_A, `SELECT nickname FROM profiles WHERE id = '${USER_A}'`)
-    expect(aSelf.ok).toBe(true)
-    if (aSelf.ok) expect(aSelf.rows).toEqual([{ nickname: 'Alice' }])
+    it('lets nobody put themselves into a couple or out of it', async () => {
+      const forged = `INSERT INTO profiles(id, nickname, couple_id) VALUES ('${USER_NO_PROFILE}', 'Fake', '${coupleId}')`
+      expect(await as(USER_NO_PROFILE, forged)).toMatchObject(DENIED)
+      const join = `UPDATE profiles SET couple_id = '${coupleId}' WHERE id = '${USER_X}'`
+      expect(await as(USER_X, join)).toMatchObject(refusedWith('profile couple_id'))
+      const leave = `UPDATE profiles SET couple_id = NULL WHERE id = '${USER_A}'`
+      expect(await as(USER_A, leave)).toMatchObject(refusedWith('profile couple_id'))
+    })
 
-    // Invalid invite_code format rejected on INSERT
-    const badCode = await runAs(
-      db,
-      USER_A,
-      `INSERT INTO couples(invite_code, partner_1_id) VALUES ('bad', '${USER_A}')`
-    )
-    expect(badCode.ok).toBe(false)
+    it('lets partners change their status and the theme', async () => {
+      const status = `UPDATE profiles SET status_message = 'Working' WHERE id = '${USER_A}'`
+      expect(await as(USER_A, status)).toMatchObject({ ok: true, affected: 1 })
+      const theme = `UPDATE couples SET theme_preference = '{"primary":"#000","secondary":"#fff"}' WHERE id = '${coupleId}'`
+      expect(await as(USER_A, theme)).toMatchObject({ ok: true, affected: 1 })
+    })
 
-    // Future created_at on INSERT is clamped to NOW()
-    const forgedFuture = await runAs<{ id: string; created_at: string }>(
-      db,
-      USER_A,
-      `INSERT INTO couples(invite_code, partner_1_id, created_at)
-       VALUES ('AAA111', '${USER_A}', '2099-01-01T00:00:00Z')
-       RETURNING id, created_at`
-    )
-    expect(forgedFuture.ok).toBe(true)
-    if (forgedFuture.ok) {
-      expect(new Date(forgedFuture.rows[0].created_at).getUTCFullYear()).toBeLessThan(2099)
-    }
+    it.each([
+      ['partner_1_id', USER_X],
+      ['partner_2_id', USER_X],
+      ['invite_code', 'NEW999'],
+      ['created_at', '2099-01-01T00:00:00Z'],
+    ])('does not let partners change %s of the couple', async (column, value) => {
+      const tamper = `UPDATE couples SET ${column} = '${value}' WHERE id = '${coupleId}'`
+      expect(await as(USER_A, tamper)).toMatchObject(refusedWith('couple membership'))
+    })
 
-    // Bob creates couple C2, then Alice joins Bob's C2 -> Alice's stale pending C1 ('AAA111') must be cleaned up
-    const bobCouple = await runAs<{ id: string }>(
-      db,
-      USER_B,
-      `INSERT INTO couples(invite_code, partner_1_id) VALUES ('BBB222', '${USER_B}') RETURNING id`
-    )
-    expect(bobCouple.ok).toBe(true)
-    if (!bobCouple.ok) return
-    const coupleId = bobCouple.rows[0].id
+    describe('schedules', () => {
+      beforeEach(async () => {
+        expect(await insertSchedule(USER_A, 'Date Night')).toMatchObject(OK)
+        expect(await insertSchedule(USER_A, 'Secret Gift', 'PRIVATE')).toMatchObject(OK)
+      })
 
-    // No-profile user cannot match
-    const noProfileMatch = await runAs(db, USER_NO_PROFILE, `SELECT match_couple('BBB222')`)
-    expect(noProfileMatch.ok).toBe(false)
+      it('hides private ones from the partner, who cannot change them either', async () => {
+        expect(await as(USER_B, 'SELECT title FROM schedules')).toMatchObject({ rows: [{ title: 'Date Night' }] })
+        const edit = `UPDATE schedules SET title = 'Hacked' WHERE title = 'Secret Gift'`
+        expect(await as(USER_B, edit)).toMatchObject({ ok: true, affected: 0 })
+      })
 
-    // Self-match blocked
-    const selfMatch = await runAs(db, USER_B, `SELECT match_couple('BBB222')`)
-    expect(selfMatch.ok).toBe(false)
+      it('lets the partner edit a shared one, but not take it over or hide it', async () => {
+        const update = (change: string) => as(USER_B, `UPDATE schedules SET ${change} WHERE title = 'Date Night'`)
+        expect(await update(`description = 'Dinner'`)).toMatchObject({ ok: true, affected: 1 })
+        expect(await update(`schedule_type = 'PRIVATE'`)).toMatchObject(DENIED)
+        expect(await update(`creator_id = '${USER_B}'`)).toMatchObject(refusedWith('record creator'))
+      })
 
-    // Alice joins Bob's couple
-    const aliceMatch = await runAs<{ match_couple: string }>(db, USER_A, `SELECT match_couple('BBB222')`)
-    expect(aliceMatch.ok).toBe(true)
-    if (aliceMatch.ok) expect(aliceMatch.rows[0].match_couple).toBe(coupleId)
+      it('lets only the creator delete one', async () => {
+        const remove = `DELETE FROM schedules WHERE title = 'Date Night'`
+        expect(await as(USER_B, remove)).toMatchObject({ ok: true, affected: 0 })
+        expect(await as(USER_A, remove)).toMatchObject({ ok: true, affected: 1 })
+      })
 
-    // Third party X cannot hijack Alice via her old pending invite code 'AAA111'
-    const xHijackOldInvite = await runAs(db, USER_X, `SELECT match_couple('AAA111')`)
-    expect(xHijackOldInvite.ok).toBe(false)
+      it('keeps outsiders out', async () => {
+        expect(await insertSchedule(USER_X, 'Spam')).toMatchObject(DENIED)
+        expect(await as(USER_X, 'SELECT * FROM schedules')).toMatchObject({ ok: true, rows: [] })
+      })
+    })
 
-    // Already-matched user cannot match again
-    const xOwnCouple = await runAs(
-      db,
-      USER_X,
-      `INSERT INTO couples(invite_code, partner_1_id) VALUES ('XXX999', '${USER_X}')`
-    )
-    expect(xOwnCouple.ok).toBe(true)
-    const aRematch = await runAs(db, USER_A, `SELECT match_couple('XXX999')`)
-    expect(aRematch.ok).toBe(false)
+    it('shares the wishlist between partners, without letting them take over a wish', async () => {
+      const insert = (user: string) =>
+        as(user, `INSERT INTO wishlists(couple_id, creator_id, title) VALUES ('${coupleId}', '${user}', 'Cafe')`)
+      expect(await insert(USER_A)).toMatchObject(OK)
+      expect(await as(USER_B, `UPDATE wishlists SET agreed_by = ARRAY['${USER_B}']`)).toMatchObject({ affected: 1 })
+      expect(await as(USER_B, `UPDATE wishlists SET creator_id = '${USER_B}'`)).toMatchObject(refusedWith('record creator'))
+      expect(await insert(USER_X)).toMatchObject(DENIED)
+      expect(await as(USER_X, 'SELECT * FROM wishlists')).toMatchObject({ ok: true, rows: [] })
+      expect(await as(USER_A, 'DELETE FROM wishlists')).toMatchObject({ ok: true, affected: 1 })
+    })
 
-    // Third party X cannot forge couple_id on INSERT or UPDATE
-    const forgedProfileInsert = await runAs(
-      db,
-      USER_NO_PROFILE,
-      `INSERT INTO profiles(id, nickname, couple_id) VALUES ('${USER_NO_PROFILE}', 'Fake', '${coupleId}')`
-    )
-    expect(forgedProfileInsert.ok).toBe(false)
+    it('shares anniversaries between partners only', async () => {
+      const insert = (user: string) =>
+        as(user, `INSERT INTO anniversaries(couple_id, title, anniversary_date) VALUES ('${coupleId}', '100 Days', '2026-04-01')`)
+      expect(await insert(USER_A)).toMatchObject(OK)
+      expect(await as(USER_B, 'SELECT title FROM anniversaries')).toMatchObject({ rows: [{ title: '100 Days' }] })
+      expect(await as(USER_B, `UPDATE anniversaries SET title = '100th Day'`)).toMatchObject({ affected: 1 })
+      expect(await insert(USER_X)).toMatchObject(DENIED)
+      expect(await as(USER_X, 'SELECT * FROM anniversaries')).toMatchObject({ ok: true, rows: [] })
+      expect(await as(USER_B, 'DELETE FROM anniversaries')).toMatchObject({ ok: true, affected: 1 })
+    })
 
-    const xSelfJoin = await runAs(
-      db,
-      USER_X,
-      `UPDATE profiles SET couple_id = '${coupleId}' WHERE id = '${USER_X}'`
-    )
-    expect(xSelfJoin.ok).toBe(false)
+    it('lets people write messages as themselves or the AI, never as the partner', async () => {
+      const send = (user: string, sender: string | null) =>
+        as(user, `INSERT INTO messages(couple_id, sender_id, content) VALUES ('${coupleId}', ${sender ? `'${sender}'` : 'NULL'}, 'Hi')`)
+      expect(await send(USER_A, USER_A)).toMatchObject(OK)
+      expect(await send(USER_A, null)).toMatchObject(OK)
+      expect(await send(USER_A, USER_B)).toMatchObject(DENIED)
+      expect(await send(USER_X, USER_X)).toMatchObject(DENIED)
+      expect(await as(USER_X, 'SELECT * FROM messages')).toMatchObject({ ok: true, rows: [] })
+    })
 
-    // Alice can update own status_message, but cannot reset couple_id or tamper with couples metadata
-    const aStatus = await runAs(
-      db,
-      USER_A,
-      `UPDATE profiles SET status_message = 'Working' WHERE id = '${USER_A}' RETURNING status_message`
-    )
-    expect(aStatus.ok).toBe(true)
-
-    const aResetCouple = await runAs(db, USER_A, `UPDATE profiles SET couple_id = NULL WHERE id = '${USER_A}'`)
-    expect(aResetCouple.ok).toBe(false)
-
-    const aTheme = await runAs(
-      db,
-      USER_A,
-      `UPDATE couples SET theme_preference = '{"primary":"#000","secondary":"#fff"}'::jsonb WHERE id = '${coupleId}'`
-    )
-    expect(aTheme.ok).toBe(true)
-
-    for (const tamperSql of [
-      `UPDATE couples SET partner_2_id = '${USER_X}' WHERE id = '${coupleId}'`,
-      `UPDATE couples SET partner_1_id = '${USER_X}' WHERE id = '${coupleId}'`,
-      `UPDATE couples SET invite_code = 'NEW999' WHERE id = '${coupleId}'`,
-      `UPDATE couples SET created_at = '2099-01-01T00:00:00Z' WHERE id = '${coupleId}'`,
-    ]) {
-      const res = await runAs(db, USER_A, tamperSql)
-      expect(res.ok).toBe(false)
-    }
-
-    // Partners see each other's profiles; X sees only self and cannot see Bob/Alice's couple
-    const aProfiles = await runAs<{ nickname: string }>(db, USER_A, `SELECT nickname FROM profiles ORDER BY nickname`)
-    expect(aProfiles.ok).toBe(true)
-    if (aProfiles.ok) expect(aProfiles.rows.map((r) => r.nickname)).toEqual(['Alice', 'Bob'])
-
-    const xProfiles = await runAs<{ nickname: string }>(db, USER_X, `SELECT nickname FROM profiles`)
-    expect(xProfiles.ok).toBe(true)
-    if (xProfiles.ok) expect(xProfiles.rows.map((r) => r.nickname)).toEqual(['Mallory'])
-
-    const xCouples = await runAs<{ id: string }>(db, USER_X, `SELECT id FROM couples WHERE id = '${coupleId}'`)
-    expect(xCouples.ok).toBe(true)
-    if (xCouples.ok) expect(xCouples.rows).toEqual([])
-  })
-
-  it('enforces isolation and ownership on schedules, wishlists, anniversaries, and messages', async () => {
-    const coupleId = await setupMatchedCouple(db)
-
-    // Schedules: SHARED visible/editable by both, PRIVATE only by creator, creator_id/couple_id immutable
-    const shared = await runAs<{ id: string }>(
-      db,
-      USER_A,
-      `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, schedule_type)
-       VALUES ('${coupleId}', '${USER_A}', 'Date Night', NOW(), NOW(), 'SHARED') RETURNING id`
-    )
-    expect(shared.ok).toBe(true)
-    if (!shared.ok) return
-    const sharedId = shared.rows[0].id
-
-    const priv = await runAs<{ id: string }>(
-      db,
-      USER_A,
-      `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, schedule_type)
-       VALUES ('${coupleId}', '${USER_A}', 'Secret Gift', NOW(), NOW(), 'PRIVATE') RETURNING id`
-    )
-    expect(priv.ok).toBe(true)
-    if (!priv.ok) return
-    const privId = priv.rows[0].id
-
-    const bSchedules = await runAs<{ title: string }>(db, USER_B, `SELECT title FROM schedules`)
-    expect(bSchedules.ok).toBe(true)
-    if (bSchedules.ok) expect(bSchedules.rows).toEqual([{ title: 'Date Night' }])
-
-    // Partner B can update SHARED schedule title, cannot flip it to PRIVATE, cannot edit A's PRIVATE, cannot change creator_id
-    const bUpdateShared = await runAs(
-      db,
-      USER_B,
-      `UPDATE schedules SET title = 'Dinner Date' WHERE id = '${sharedId}' RETURNING title`
-    )
-    expect(bUpdateShared.ok).toBe(true)
-
-    const bFlipPrivate = await runAs(
-      db,
-      USER_B,
-      `UPDATE schedules SET schedule_type = 'PRIVATE' WHERE id = '${sharedId}'`
-    )
-    expect(bFlipPrivate.ok).toBe(false)
-
-    const bUpdatePrivate = await runAs(
-      db,
-      USER_B,
-      `UPDATE schedules SET title = 'Hacked' WHERE id = '${privId}'`
-    )
-    expect(bUpdatePrivate.ok).toBe(true)
-    if (bUpdatePrivate.ok) expect(bUpdatePrivate.affected).toBe(0)
-
-    const bHijackCreator = await runAs(
-      db,
-      USER_B,
-      `UPDATE schedules SET creator_id = '${USER_B}' WHERE id = '${sharedId}'`
-    )
-    expect(bHijackCreator.ok).toBe(false)
-
-    // Only creator can delete schedule
-    const bDeleteA = await runAs(db, USER_B, `DELETE FROM schedules WHERE id = '${sharedId}'`)
-    expect(bDeleteA.ok).toBe(true)
-    if (bDeleteA.ok) expect(bDeleteA.affected).toBe(0)
-
-    const aDeleteOwn = await runAs(db, USER_A, `DELETE FROM schedules WHERE id = '${sharedId}'`)
-    expect(aDeleteOwn.ok).toBe(true)
-    if (aDeleteOwn.ok) expect(aDeleteOwn.affected).toBe(1)
-
-    // Third party X blocked on schedules
-    const xInsertSchedule = await runAs(
-      db,
-      USER_X,
-      `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime)
-       VALUES ('${coupleId}', '${USER_X}', 'Spam', NOW(), NOW())`
-    )
-    expect(xInsertSchedule.ok).toBe(false)
-
-    // Wishlists: couple CRUD + creator_id/couple_id immutable; third party blocked
-    const wish = await runAs<{ id: string }>(
-      db,
-      USER_A,
-      `INSERT INTO wishlists(couple_id, creator_id, title, category)
-       VALUES ('${coupleId}', '${USER_A}', 'Cafe', 'CAFE') RETURNING id`
-    )
-    expect(wish.ok).toBe(true)
-    if (!wish.ok) return
-    const wishId = wish.rows[0].id
-
-    const bAgreeWish = await runAs(
-      db,
-      USER_B,
-      `UPDATE wishlists SET agreed_by = ARRAY['${USER_B}'] WHERE id = '${wishId}'`
-    )
-    expect(bAgreeWish.ok).toBe(true)
-
-    const bHijackWishCreator = await runAs(
-      db,
-      USER_B,
-      `UPDATE wishlists SET creator_id = '${USER_B}' WHERE id = '${wishId}'`
-    )
-    expect(bHijackWishCreator.ok).toBe(false)
-
-    const xWishInsert = await runAs(
-      db,
-      USER_X,
-      `INSERT INTO wishlists(couple_id, creator_id, title) VALUES ('${coupleId}', '${USER_X}', 'X')`
-    )
-    expect(xWishInsert.ok).toBe(false)
-
-    const xWishSelect = await runAs(db, USER_X, `SELECT * FROM wishlists`)
-    expect(xWishSelect.ok).toBe(true)
-    if (xWishSelect.ok) expect(xWishSelect.rows).toEqual([])
-
-    const aDeleteWish = await runAs(db, USER_A, `DELETE FROM wishlists WHERE id = '${wishId}'`)
-    expect(aDeleteWish.ok).toBe(true)
-    if (aDeleteWish.ok) expect(aDeleteWish.affected).toBe(1)
-
-    // Anniversaries: couple CRUD allowed; third party blocked
-    const anniv = await runAs<{ id: string }>(
-      db,
-      USER_A,
-      `INSERT INTO anniversaries(couple_id, title, anniversary_date)
-       VALUES ('${coupleId}', '100 Days', '2026-04-01') RETURNING id`
-    )
-    expect(anniv.ok).toBe(true)
-    if (!anniv.ok) return
-    const annivId = anniv.rows[0].id
-
-    const bReadAnniv = await runAs<{ title: string }>(db, USER_B, `SELECT title FROM anniversaries`)
-    expect(bReadAnniv.ok).toBe(true)
-    if (bReadAnniv.ok) expect(bReadAnniv.rows).toEqual([{ title: '100 Days' }])
-
-    const bUpdateAnniv = await runAs(
-      db,
-      USER_B,
-      `UPDATE anniversaries SET title = '100th Day' WHERE id = '${annivId}'`
-    )
-    expect(bUpdateAnniv.ok).toBe(true)
-
-    const xReadAnniv = await runAs(db, USER_X, `SELECT * FROM anniversaries`)
-    expect(xReadAnniv.ok).toBe(true)
-    if (xReadAnniv.ok) expect(xReadAnniv.rows).toEqual([])
-
-    const xInsertAnniv = await runAs(
-      db,
-      USER_X,
-      `INSERT INTO anniversaries(couple_id, title, anniversary_date)
-       VALUES ('${coupleId}', 'Fake', '2026-01-01')`
-    )
-    expect(xInsertAnniv.ok).toBe(false)
-
-    const bDeleteAnniv = await runAs(db, USER_B, `DELETE FROM anniversaries WHERE id = '${annivId}'`)
-    expect(bDeleteAnniv.ok).toBe(true)
-    if (bDeleteAnniv.ok) expect(bDeleteAnniv.affected).toBe(1)
-
-    // Messages: own or AI (NULL) allowed; partner impersonation & third party blocked
-    const aMsg = await runAs(
-      db,
-      USER_A,
-      `INSERT INTO messages(couple_id, sender_id, content) VALUES ('${coupleId}', '${USER_A}', 'Hi')`
-    )
-    expect(aMsg.ok).toBe(true)
-
-    const aiMsg = await runAs(
-      db,
-      USER_A,
-      `INSERT INTO messages(couple_id, sender_id, content) VALUES ('${coupleId}', NULL, 'AI')`
-    )
-    expect(aiMsg.ok).toBe(true)
-
-    const aSpoof = await runAs(
-      db,
-      USER_A,
-      `INSERT INTO messages(couple_id, sender_id, content) VALUES ('${coupleId}', '${USER_B}', 'Spoof')`
-    )
-    expect(aSpoof.ok).toBe(false)
-
-    const xMsgInsert = await runAs(
-      db,
-      USER_X,
-      `INSERT INTO messages(couple_id, sender_id, content) VALUES ('${coupleId}', '${USER_X}', 'Spam')`
-    )
-    expect(xMsgInsert.ok).toBe(false)
-
-    const xMsgRead = await runAs(db, USER_X, `SELECT * FROM messages`)
-    expect(xMsgRead.ok).toBe(true)
-    if (xMsgRead.ok) expect(xMsgRead.rows).toEqual([])
-  })
-
-  it('rejects expired invite codes (>7 days) and ghost couples with NULL partner_1_id', async () => {
-    await db.exec(SCHEMA_SQL)
-    await runAs(db, USER_A, `INSERT INTO profiles(id, nickname) VALUES ('${USER_A}', 'Alice')`)
-    await runAs(db, USER_B, `INSERT INTO profiles(id, nickname) VALUES ('${USER_B}', 'Bob')`)
-
-    await db.exec(`
-      INSERT INTO public.couples(invite_code, partner_1_id, created_at)
-      VALUES ('OLD999', '${USER_A}', NOW() - INTERVAL '8 days');
-      INSERT INTO public.couples(invite_code, partner_1_id)
-      VALUES ('GHOST1', NULL);
-    `)
-
-    const expiredMatch = await runAs(db, USER_B, `SELECT match_couple('OLD999')`)
-    expect(expiredMatch.ok).toBe(false)
-
-    const ghostMatch = await runAs(db, USER_B, `SELECT match_couple('GHOST1')`)
-    expect(ghostMatch.ok).toBe(false)
+    it.each([
+      ['schedules_type_check', `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, schedule_type) VALUES ($C, $A, 'x', NOW(), NOW(), 'SECRET')`],
+      ['schedules_times_check', `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime) VALUES ($C, $A, 'x', NOW(), NOW() - INTERVAL '1 minute')`],
+      ['wishlists_category_check', `INSERT INTO wishlists(couple_id, creator_id, title, category) VALUES ($C, $A, 'x', 'HOTEL')`],
+      ['messages_type_check', `INSERT INTO messages(couple_id, sender_id, content, message_type) VALUES ($C, $A, 'x', 'VIDEO')`],
+      ['is_all_day', `INSERT INTO schedules(couple_id, creator_id, title, start_datetime, end_datetime, is_all_day) VALUES ($C, $A, 'x', NOW(), NOW(), NULL)`],
+      ['is_recurring', `INSERT INTO anniversaries(couple_id, title, anniversary_date, is_recurring) VALUES ($C, 'x', NOW(), NULL)`],
+      ['agreed_by', `INSERT INTO wishlists(couple_id, creator_id, title, agreed_by) VALUES ($C, $A, 'x', NULL)`],
+    ])('stores nothing the apps cannot read: %s', async (rule, sql) => {
+      const statement = sql.replace('$C', `'${coupleId}'`).replace('$A', `'${USER_A}'`)
+      expect(await as(USER_A, statement)).toMatchObject(refusedWith(rule))
+    })
   })
 })

@@ -5,11 +5,11 @@ import { User } from '@/domain/user/entities/User'
 import { Result, UUID } from '@/domain/shared/types'
 
 export interface AuthSession {
-  accessToken: string
-  user: {
-    id: UUID
-    email?: string
-    userMetadata?: Record<string, unknown>
+  readonly accessToken: string
+  readonly user: {
+    readonly id: UUID
+    readonly email?: string
+    readonly userMetadata?: Record<string, unknown>
   }
 }
 
@@ -24,22 +24,25 @@ export type AuthStateChangeEvent =
 
 /** What a native provider dialog returns, as opposed to the browser redirect. */
 export interface ProviderIdToken {
-  provider: SocialProvider
-  token: string
+  readonly provider: SocialProvider
+  readonly token: string
   /** Unhashed value; the token carries its SHA-256. */
-  nonce: string
+  readonly nonce: string
   /** Apple sends the name on the first authorization only, and never inside the token. */
-  fullName?: string
+  readonly fullName?: string
 }
 
 export interface OAuthRedirectResult {
-  url?: string
+  readonly url?: string
 }
 
 export interface IAuthRepository {
   signIn(email: string, password: string): Promise<Result<User>>
   signUp(email: string, password: string, nickname: string): Promise<Result<User>>
+  /** Fails when the server cannot be reached, and the session stays. */
   signOut(): Promise<Result<void>>
+  /** Removes the session from this device even when the server cannot be told. */
+  forgetSession(): Promise<Result<void>>
   signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>>
   signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>>
   exchangeCodeForSession(code: string): Promise<Result<void>>
@@ -47,7 +50,8 @@ export interface IAuthRepository {
   saveChosenNickname(nickname: string): Promise<Result<void>>
   /** Account metadata from the server; the stored session misses changes made on other devices. */
   fetchUserMetadata(): Promise<Result<Record<string, unknown>>>
-  getSession(): Promise<Result<AuthSession>>
+  /** Null when nobody is signed in. */
+  getSession(): Promise<Result<AuthSession | null>>
   onAuthStateChange(listener: (event: AuthStateChangeEvent) => void): () => void
   setAutoRefresh(enabled: boolean): void
 }

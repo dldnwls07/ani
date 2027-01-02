@@ -11,7 +11,7 @@ const MAX_TITLE_LENGTH = 100
 export class AnniversaryUseCase {
   constructor(private readonly anniversaryRepository: IAnniversaryRepository) {}
 
-  async getAnniversaries(coupleId: UUID): Promise<Result<Anniversary[]>> {
+  async getAnniversaries(coupleId: UUID): Promise<Result<readonly Anniversary[]>> {
     return this.anniversaryRepository.findByCoupleId(coupleId)
   }
 

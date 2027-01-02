@@ -5,8 +5,8 @@ import type { CourseTimeSlot } from '@/domain/course/entities/CourseAnswers'
 import { parseTimeParts } from '@/domain/shared/localDate'
 
 export interface MinuteRange {
-  start: number
-  end: number
+  readonly start: number
+  readonly end: number
 }
 
 /** Shorter gaps are too tight to go somewhere. */
@@ -30,7 +30,7 @@ export function formatMinutes(minutes: number): string {
 /** What is left of the chosen part of the day. `earliest` is the current time when it is today. */
 export function getFreeRanges(
   slot: CourseTimeSlot | null,
-  busy: MinuteRange[],
+  busy: readonly MinuteRange[],
   earliest = 0
 ): MinuteRange[] {
   const window = SLOT_RANGES[slot ?? 'ALL_DAY']

@@ -166,6 +166,28 @@ const eslintConfig = [
       ],
     },
   },
+  {
+    files: ['mobile/src/**/*.ts', 'mobile/src/**/*.tsx'],
+    // Sets the runtime config before anything else loads.
+    ignores: ['mobile/src/bootstrap.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/infrastructure/*', '@supabase/*', '@google/genai'],
+              message: 'Screens get everything from hooks and never touch the infrastructure layer.',
+            },
+            {
+              group: ['@/app/*', 'next', 'next/*', 'react-dom', 'react-native-web'],
+              message: 'The mobile app calls server-only code over HTTP and does not bundle server or web-only modules.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]
 
 export default eslintConfig

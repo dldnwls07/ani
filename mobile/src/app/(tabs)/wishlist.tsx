@@ -1,13 +1,13 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { useFocusEffect } from 'expo-router'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import type { WishCategory, WishItem } from '@/domain/wishlist/entities/WishItem'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useWishlist } from '@/hooks/useWishlist'
+import { WISH_CATEGORIES, WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
+import { useScreenReturn } from '../../features/useScreenReturn'
 import { WishSheet } from '../../features/WishSheet'
-import { WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 import { ChipRow } from '../../ui/ChipRow'
 import { openLink } from '../../ui/openLink'
 import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
@@ -18,18 +18,19 @@ type Filter = WishCategory | 'ALL'
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'ALL', label: '전체' },
-  ...(['RESTAURANT', 'CAFE', 'EXHIBITION', 'TRIP'] as const).map((value) => ({
+  ...WISH_CATEGORIES.map((value) => ({
     value,
     label: WISH_CATEGORY_LABELS[value],
   })),
 ]
 
 export default function WishlistScreen() {
-  const { wishlist, isLoaded, reload, retry, error, clearError, agreeingId, toggleAgree, form } =
+  const { wishlist, isLoaded, reload, retry, error, clearError, agreeingId, toggleAgree, showSaved } =
     useWishlist()
+  const [isAdding, setIsAdding] = useState(false)
   const [filter, setFilter] = useState<Filter>('ALL')
-  // Tabs stay mounted, so pick up the partner's changes whenever this one is shown.
-  useFocusEffect(useCallback(() => reload(), [reload]))
+  // Tabs stay mounted, so pick up the partner's changes whenever this one is shown again.
+  useScreenReturn(reload)
 
   const visible = wishlist.filter((wish) => filter === 'ALL' || wish.category === filter)
 
@@ -41,7 +42,7 @@ export default function WishlistScreen() {
             <Txt variant="headlineMd" accessibilityRole="header">
               저장
             </Txt>
-            <Button small kind="primary" icon="add" label="추가" onPress={form.open} />
+            <Button small kind="primary" icon="add" label="추가" onPress={() => setIsAdding(true)} />
           </>
         }
       >
@@ -56,8 +57,7 @@ export default function WishlistScreen() {
             />
           ))}
         </ChipRow>
-        {/* Nothing has loaded yet, so the error is about loading. */}
-        <Notice message={error} onDismiss={clearError} onRetry={isLoaded ? undefined : retry} />
+        <Notice message={error} onDismiss={clearError} onRetry={retry} />
         <View style={styles.list}>
           {visible.map((wish) => (
             <WishCard
@@ -82,7 +82,7 @@ export default function WishlistScreen() {
           )}
         </View>
       </Screen>
-      <WishSheet form={form} />
+      <WishSheet visible={isAdding} onClose={() => setIsAdding(false)} onSaved={showSaved} />
     </>
   )
 }
@@ -98,7 +98,7 @@ function WishCard({
 }) {
   const user = useAuthStore((s) => s.user)
   const partner = useCoupleStore((s) => s.partner)
-  const url = sanitizeExternalUrl(wish.pioneerUrl)
+  const url = sanitizeExternalUrl(wish.linkUrl)
 
   const agreedByMe = Boolean(user && wish.agreedBy.includes(user.id))
   const agreedByPartner = Boolean(partner && wish.agreedBy.includes(partner.id))

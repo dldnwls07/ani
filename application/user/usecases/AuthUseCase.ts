@@ -27,6 +27,10 @@ export class AuthUseCase {
     return this.authRepository.signOut()
   }
 
+  async forgetSession(): Promise<Result<void>> {
+    return this.authRepository.forgetSession()
+  }
+
   async signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>> {
     return this.authRepository.signInWithProvider(provider)
   }
@@ -39,7 +43,7 @@ export class AuthUseCase {
     return this.authRepository.exchangeCodeForSession(code)
   }
 
-  async getSession(): Promise<Result<AuthSession>> {
+  async getSession(): Promise<Result<AuthSession | null>> {
     return this.authRepository.getSession()
   }
 

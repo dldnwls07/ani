@@ -1,16 +1,20 @@
 import { describe, it, expect, vi } from 'vitest'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
+import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { InviteCode } from '@/domain/couple/entities/Couple'
+import { IAnniversaryRepository } from '@/domain/couple/repositories/IAnniversaryRepository'
+import { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { MockAuthRepository } from '@/infrastructure/mock/repositories/MockAuthRepository'
 import { MockCoupleRepository } from '@/infrastructure/mock/repositories/MockCoupleRepository'
 import { MockWishlistRepository } from '@/infrastructure/mock/repositories/MockWishlistRepository'
+import { configureRuntime } from '@/infrastructure/config/runtime'
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 
 describe('WishlistUseCase', () => {
-  it('creates, fetches, toggles agreement, and deletes wish items via repository DI', async () => {
+  it('creates, fetches, and toggles agreement of wish items via repository DI', async () => {
     const repo = new MockWishlistRepository()
     const useCase = new WishlistUseCase(repo)
     const coupleId = '00000000-0000-0000-0000-0000000000aa'
@@ -20,7 +24,7 @@ describe('WishlistUseCase', () => {
       coupleId,
       creatorId: userId,
       title: 'Seongsu Soba',
-      pioneerUrl: 'https://example.com/soba',
+      linkUrl: 'https://example.com/soba',
       category: 'RESTAURANT',
     })
     expect(created.error).toBeNull()
@@ -30,24 +34,13 @@ describe('WishlistUseCase', () => {
     expect(list.error).toBeNull()
     expect(list.data).toHaveLength(1)
 
-    const agreed = await useCase.toggleAgree(created.data!.id, userId, [])
-    expect(agreed.error).toBeNull()
-    expect(agreed.data).toEqual([userId])
-
-    const unagreed = await useCase.toggleAgree(created.data!.id, userId, [userId])
-    expect(unagreed.error).toBeNull()
-    expect(unagreed.data).toEqual([])
+    const wish = created.data!
+    expect((await useCase.toggleAgree(wish, userId)).data).toEqual([userId])
+    expect((await useCase.toggleAgree({ ...wish, agreedBy: [userId] }, userId)).data).toEqual([])
 
     // The partner agreed after this screen loaded: a stale list must not erase that.
-    await useCase.toggleAgree(created.data!.id, 'partner', [])
-    const both = await useCase.toggleAgree(created.data!.id, userId, [])
-    expect(both.data).toEqual(['partner', userId])
-
-    const deleted = await useCase.deleteWish(created.data!.id)
-    expect(deleted.error).toBeNull()
-
-    const afterDelete = await useCase.getWishlist(coupleId)
-    expect(afterDelete.data).toHaveLength(0)
+    await useCase.toggleAgree(wish, 'partner')
+    expect((await useCase.toggleAgree(wish, userId)).data).toEqual(['partner', userId])
   })
 
   it('propagates repository error when toggleAgree fails', async () => {
@@ -55,12 +48,18 @@ describe('WishlistUseCase', () => {
       findByCoupleId: vi.fn(),
       create: vi.fn(),
       setAgreement: vi.fn().mockResolvedValue({ data: null, error: 'DB update failed' }),
-      delete: vi.fn(),
     }
-    const useCase = new WishlistUseCase(failingRepo)
-    const result = await useCase.toggleAgree('w1', 'u1', [])
-    expect(result.data).toBeNull()
-    expect(result.error).toBe('DB update failed')
+    const wish: WishItem = {
+      id: 'w1',
+      coupleId: 'c1',
+      creatorId: 'u1',
+      title: 'Soba',
+      category: 'RESTAURANT',
+      agreedBy: [],
+      createdAt: '2027-01-01T00:00:00.000Z',
+    }
+    const result = await new WishlistUseCase(failingRepo).toggleAgree(wish, 'u1')
+    expect(result).toEqual({ data: null, error: 'DB update failed' })
   })
 })
 
@@ -115,20 +114,40 @@ describe('CoupleUseCase', () => {
   })
 })
 
-describe('supabaseBrowser lazy initialization', () => {
-  it('allows module import without env vars and throws only on actual client access', () => {
-    const originalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const originalKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL
-    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+describe('AnniversaryUseCase', () => {
+  const setup = () => {
+    const create = vi.fn<IAnniversaryRepository['create']>(async (item) => ({
+      data: { ...item, id: 'new' },
+      error: null,
+    }))
+    const useCase = new AnniversaryUseCase({ create, findByCoupleId: vi.fn(), delete: vi.fn() })
+    const add = (title: string, date = '2027-02-28') =>
+      useCase.addAnniversary({ coupleId: 'c', title, date, isRecurring: true })
+    return { create, add }
+  }
 
-    try {
-      expect(supabaseBrowser).toBeDefined()
-      expect((supabaseBrowser as unknown as { then?: unknown }).then).toBeUndefined()
-      expect(() => supabaseBrowser.auth).toThrow(/Supabase 환경 변수가 없습니다/)
-    } finally {
-      if (originalUrl !== undefined) process.env.NEXT_PUBLIC_SUPABASE_URL = originalUrl
-      if (originalKey !== undefined) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = originalKey
-    }
+  it('saves the title without the spaces around it', async () => {
+    const { add, create } = setup()
+    expect((await add(`  ${'가'.repeat(100)} `)).data?.title).toBe('가'.repeat(100))
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['an empty title', '   ', '2027-02-28'],
+    ['a title over 100 characters', '가'.repeat(101), '2027-02-28'],
+    ['a day that does not exist', '생일', '2027-02-29'],
+  ])('refuses %s', async (_name, title, date) => {
+    const { add, create } = setup()
+    expect((await add(title, date)).error).toBeTruthy()
+    expect(create).not.toHaveBeenCalled()
+  })
+})
+
+describe('supabaseBrowser lazy initialization', () => {
+  it('allows module import without configuration and throws only on actual client access', () => {
+    configureRuntime({ supabaseUrl: undefined, supabaseAnonKey: undefined })
+    expect(supabaseBrowser).toBeDefined()
+    expect((supabaseBrowser as unknown as { then?: unknown }).then).toBeUndefined()
+    expect(() => supabaseBrowser.auth).toThrow(/Supabase 환경 변수가 없습니다/)
   })
 })

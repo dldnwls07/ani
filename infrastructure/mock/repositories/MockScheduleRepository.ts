@@ -1,28 +1,29 @@
-import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { NewSchedule, Schedule, ScheduleUpdate } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 export class MockScheduleRepository implements IScheduleRepository {
   private schedules: Schedule[] = []
 
-  async findByCoupleId(coupleId: UUID): Promise<Result<Schedule[]>> {
-    const filtered = this.schedules.filter(s => s.coupleId === coupleId)
-    return { data: filtered, error: null }
-  }
-
   async findById(id: UUID): Promise<Result<Schedule>> {
     const schedule = this.schedules.find(s => s.id === id)
     return schedule ? { data: schedule, error: null } : { data: null, error: '일정을 찾을 수 없습니다.' }
   }
 
-  async findByRange(coupleId: UUID, { end }: DateRange): Promise<Result<Schedule[]>> {
-    const filtered = this.schedules.filter(
-      s => s.coupleId === coupleId && (s.recurringScheduleId || new Date(s.startDatetime) < end)
-    )
+  async findByRange(coupleId: UUID, { start, end }: DateRange): Promise<Result<Schedule[]>> {
+    const filtered = this.schedules
+      .filter(
+        s =>
+          s.coupleId === coupleId &&
+          (s.recurringScheduleId ||
+            (new Date(s.startDatetime) < end &&
+              (s.recurrenceRule || new Date(s.endDatetime) >= start)))
+      )
+      .sort((a, b) => a.startDatetime.localeCompare(b.startDatetime))
     return { data: filtered, error: null }
   }
 
-  async create(schedule: Omit<Schedule, 'id' | 'createdAt' | 'updatedAt'>): Promise<Result<Schedule>> {
+  async create(schedule: NewSchedule): Promise<Result<Schedule>> {
     const newSchedule: Schedule = {
       ...schedule,
       id: crypto.randomUUID() as UUID,
@@ -33,13 +34,13 @@ export class MockScheduleRepository implements IScheduleRepository {
     return { data: newSchedule, error: null }
   }
 
-  async update(id: UUID, data: Partial<Schedule>): Promise<Result<Schedule>> {
+  async update(id: UUID, changes: ScheduleUpdate): Promise<Result<Schedule>> {
     const index = this.schedules.findIndex(s => s.id === id)
     if (index === -1) return { data: null, error: '일정을 찾을 수 없습니다.' }
 
     this.schedules[index] = {
       ...this.schedules[index],
-      ...data,
+      ...changes,
       updatedAt: new Date().toISOString()
     }
     return { data: this.schedules[index], error: null }
@@ -50,8 +51,8 @@ export class MockScheduleRepository implements IScheduleRepository {
     this.schedules = this.schedules.filter(s => s.id !== id)
     
     if (this.schedules.length === initialLength) {
-      return { data: null, error: '삭제할 일정을 찾을 수 없습니다.' }
+      return { data: null, error: '본인이 만든 일정만 삭제할 수 있습니다.' }
     }
-    return { data: null, error: null }
+    return { data: undefined, error: null }
   }
 }

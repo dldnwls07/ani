@@ -1,24 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { keepOneArea } from '@/infrastructure/places/courseArea'
-import { isNameMatch, searchNaver } from '@/infrastructure/places/placeValidator'
+import { isNameMatch } from '@/infrastructure/places/placeName'
+import { deduplicatePlaceResults, searchNaver } from '@/infrastructure/places/placeSearch'
+import { findPlacesNamed } from '@/infrastructure/places/placeValidator'
 
 describe('searchNaver (NAVER API HUB)', () => {
-  const originalFetch = globalThis.fetch
-  const originalClientId = process.env.NAVER_CLIENT_ID
-  const originalClientSecret = process.env.NAVER_CLIENT_SECRET
-
   beforeEach(() => {
-    process.env.NAVER_CLIENT_ID = 'hub-client-id'
-    process.env.NAVER_CLIENT_SECRET = 'hub-client-secret'
-  })
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch
-    if (originalClientId === undefined) delete process.env.NAVER_CLIENT_ID
-    else process.env.NAVER_CLIENT_ID = originalClientId
-    if (originalClientSecret === undefined) delete process.env.NAVER_CLIENT_SECRET
-    else process.env.NAVER_CLIENT_SECRET = originalClientSecret
-    vi.restoreAllMocks()
+    vi.stubEnv('NAVER_CLIENT_ID', 'hub-client-id')
+    vi.stubEnv('NAVER_CLIENT_SECRET', 'hub-client-secret')
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
   it('calls NAVER API HUB local search endpoint with NCP headers and links to Naver Map instead of the business website', async () => {
@@ -43,7 +33,7 @@ describe('searchNaver (NAVER API HUB)', () => {
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
     })
-    globalThis.fetch = fetchMock
+    vi.stubGlobal('fetch', fetchMock)
 
     const outcome = await searchNaver('어니언', '성수동')
 
@@ -73,9 +63,7 @@ describe('searchNaver (NAVER API HUB)', () => {
           roadAddress: '서울 성동구 아차산로9길 8',
           category: '카페',
           mapUrl: `https://map.naver.com/p/search/${encodeURIComponent('서울 성동구 어니언 성수')}`,
-          phone: '02-1234-5678',
           source: 'naver',
-          verified: true,
         },
         {
           name: '주소/없는 가게?',
@@ -83,20 +71,18 @@ describe('searchNaver (NAVER API HUB)', () => {
           roadAddress: '',
           category: '',
           mapUrl: `https://map.naver.com/p/search/${encodeURIComponent('주소/없는 가게?')}`,
-          phone: '',
           source: 'naver',
-          verified: true,
         },
       ],
     })
   })
 
   it('decodes HTML entities in titles so names match and display correctly', async () => {
-    globalThis.fetch = vi.fn(async () =>
-      new Response(JSON.stringify({ items: [{ title: '<b>H&amp;M</b> 명동' }, { title: 'A&amp;lt;B' }] }))
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ items: [{ title: '<b>H&amp;M</b> 명동' }, { title: 'A&amp;lt;B' }] })
     )
 
-    const { results } = await searchNaver('H&M')
+    const results = (await searchNaver('H&M'))?.results ?? []
 
     expect(results.map((place) => place.name)).toEqual(['H&M 명동', 'A&lt;B'])
     expect(results[0].mapUrl).toBe(`https://map.naver.com/p/search/${encodeURIComponent('H&M 명동')}`)
@@ -104,32 +90,31 @@ describe('searchNaver (NAVER API HUB)', () => {
   })
 
   it('skips network call when credentials are missing', async () => {
-    delete process.env.NAVER_CLIENT_ID
-    delete process.env.NAVER_CLIENT_SECRET
+    vi.stubEnv('NAVER_CLIENT_ID', '')
     const fetchMock = vi.fn()
-    globalThis.fetch = fetchMock
+    vi.stubGlobal('fetch', fetchMock)
 
     const outcome = await searchNaver('어니언')
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(outcome).toEqual({ results: [], quotaExceeded: false, failed: false })
+    expect(outcome).toBeNull()
   })
 
   it('reports quotaExceeded on 429 and failed on non-ok or network errors', async () => {
-    globalThis.fetch = vi.fn(async () => new Response('', { status: 429 }))
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429 }))
     expect(await searchNaver('어니언')).toEqual({
       results: [],
       quotaExceeded: true,
       failed: true,
     })
 
-    globalThis.fetch = vi.fn(async () => new Response('', { status: 401 }))
+    vi.stubGlobal('fetch', async () => new Response('', { status: 401 }))
     expect(await searchNaver('어니언')).toEqual({
       results: [],
       quotaExceeded: false,
       failed: true,
     })
 
-    globalThis.fetch = vi.fn(async () => {
+    vi.stubGlobal('fetch', async () => {
       throw new Error('network down')
     })
     expect(await searchNaver('어니언')).toEqual({
@@ -137,6 +122,60 @@ describe('searchNaver (NAVER API HUB)', () => {
       quotaExceeded: false,
       failed: true,
     })
+  })
+})
+
+describe('findPlacesNamed', () => {
+  const SEOUL = '서울 성동구 성수동'
+
+  /** A number is an HTTP error. Without an answer the service has no key. */
+  function stubServices(answers: { naver?: object[] | number; kakao?: object[] | number }) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubEnv('NAVER_CLIENT_ID', answers.naver === undefined ? '' : 'id')
+    vi.stubEnv('NAVER_CLIENT_SECRET', 'secret')
+    vi.stubEnv('KAKAO_REST_API_KEY', answers.kakao === undefined ? '' : 'key')
+    vi.stubGlobal('fetch', async (url: unknown) => {
+      const isKakao = String(url).includes('kakao')
+      const answer = (isKakao ? answers.kakao : answers.naver) ?? []
+      if (typeof answer === 'number') return new Response('', { status: answer })
+      return Response.json(isKakao ? { documents: answer } : { items: answer })
+    })
+  }
+
+  it('uses what one service found when the other is down, and logs the failure', async () => {
+    stubServices({ naver: 500, kakao: [{ place_name: '서울숲', address_name: SEOUL, place_url: 'javascript:1' }] })
+    const found = await findPlacesNamed('서울숲')
+    expect(found).toMatchObject({
+      matches: [{ name: '서울숲', source: 'kakao', mapUrl: undefined }],
+      allProvidersFailed: false,
+    })
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('naver'), 500)
+  })
+
+  it.each([
+    ['one failed and the other has no key', { naver: 429 }, { allProvidersFailed: true, quotaExceeded: true }],
+    ['both failed', { naver: 500, kakao: 401 }, { allProvidersFailed: true, quotaExceeded: false }],
+    ['one is out of quota but the other answered', { naver: 429, kakao: [] }, { allProvidersFailed: false, quotaExceeded: false }],
+    ['nobody could be asked', {}, { allProvidersFailed: true, quotaExceeded: false }],
+  ])('tells a failure from an empty answer when %s', async (_name, answers, expected) => {
+    stubServices(answers)
+    expect(await findPlacesNamed('서울숲')).toEqual({ matches: [], ...expected })
+  })
+
+  it('puts the one in the asked area first', async () => {
+    stubServices({
+      naver: [{ title: '공차', address: '부산 해운대구 우동' }],
+      kakao: [{ place_name: '공차', address_name: SEOUL }],
+    })
+    const { matches } = await findPlacesNamed('공차', '성수동')
+    expect(matches.map(({ source }) => source)).toEqual(['kakao', 'naver'])
+  })
+
+  it('lists a place both services know once', () => {
+    const at = (name: string, source: 'naver' | 'kakao') => ({ name, address: SEOUL, source })
+    expect(
+      deduplicatePlaceResults([at('서울 숲', 'naver')], [at('서울숲', 'kakao'), at('어니언', 'kakao')])
+    ).toEqual([at('서울 숲', 'naver'), at('어니언', 'kakao')])
   })
 })
 
@@ -174,7 +213,7 @@ describe('isNameMatch', () => {
 })
 
 describe('keepOneArea', () => {
-  const at = (address: string) => ({ name: address, address, source: 'naver' as const, verified: true })
+  const at = (address: string) => ({ name: address, address, source: 'naver' as const })
   const seongsu = at('서울특별시 성동구 성수동2가')
   const ttukseom = at('서울 성동구 성수동1가')
   const gangnam = at('서울특별시 강남구 신사동')

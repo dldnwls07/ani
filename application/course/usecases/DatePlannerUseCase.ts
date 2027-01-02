@@ -13,25 +13,24 @@ import type {
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { expandSchedules } from '@/domain/schedule/utils/recurrence'
-import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import { UUID, Result } from '@/domain/shared/types'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 
 export interface SwapRequest {
-  id: RecommendationId
-  course: DateCourse
-  itemIndex: number
-  wish: SwapWish
-  answers: CourseAnswers | null
+  readonly id: RecommendationId
+  readonly course: DateCourse
+  readonly itemIndex: number
+  readonly wish: SwapWish
+  readonly answers: CourseAnswers | null
 }
 
 /** The new place, or why there is none. A use is counted either way. */
 export interface SwapOutcome {
-  item: DateCourseItem | null
-  message: string | null
-  swapsLeft: number
+  readonly item: DateCourseItem | null
+  readonly message: string | null
+  readonly swapsLeft: number
 }
 
 const MAX_WISHLIST_HINTS = 10
@@ -66,18 +65,16 @@ export class DatePlannerUseCase {
       this.scheduleRepository.findByRange(coupleId, dayRange),
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
-    if (schedules.error) {
+    if (schedules.error !== null) {
       return { data: null, error: `일정 조회 실패: ${schedules.error}` }
     }
-    if (wishlist.error) {
+    if (wishlist.error !== null) {
       return { data: null, error: `저장한 장소 조회 실패: ${wishlist.error}` }
     }
 
     const { data, error } = await this.apiClient.post<{ data?: Recommendation }>('/api/date-planner', {
-      schedules: expandSchedules(schedules.data ?? [], dayRange)
-        .filter((s) => doesScheduleOverlapDay(s, day))
-        .map(toBusyTime),
-      wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),
+      schedules: expandSchedules(schedules.data, dayRange).map(toBusyTime),
+      wishlists: wishlist.data.slice(0, MAX_WISHLIST_HINTS),
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),
       answers,

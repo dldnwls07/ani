@@ -33,6 +33,13 @@ describe('recurrence rules', () => {
     expect(rule && formatRecurrenceRule(rule)).toBe(value)
     expect(parseRecurrenceRule('FREQ=SECONDLY')).toBeNull()
   })
+
+  it('refuses days that do not exist and intervals it could not read back', () => {
+    expect(parseRecurrenceRule('FREQ=DAILY;UNTIL=20260231')).toBeNull()
+    const rule = { frequency: 'DAILY', interval: 1, until: null } as const
+    expect(() => formatRecurrenceRule({ ...rule, interval: 0 })).toThrow(RangeError)
+    expect(() => formatRecurrenceRule({ ...rule, until: '2026-02-31' })).toThrow(RangeError)
+  })
 })
 
 describe('expandSchedules', () => {
@@ -116,6 +123,21 @@ describe('expandSchedules', () => {
       'series',
       'single',
     ])
+  })
+
+  it('leaves out what ends exactly when the range begins', () => {
+    const from = '2026-12-29T12:00:00.000Z'
+    const after = range(from, '2026-12-29T13:00Z')
+    const single = series({ id: 'single', recurrenceRule: null })
+    const instant = { ...single, id: 'no length', startDatetime: from, endDatetime: from }
+    expect(expandSchedules([series({}), single, instant], after).map((s) => s.id)).toEqual([
+      'no length',
+    ])
+  })
+
+  it('returns nothing for a range that is not a date', () => {
+    expect(expandSchedules([series({})], range('nonsense', '2027-01-01'))).toEqual([])
+    expect(expandSchedules([series({})], range('2027-01-01', 'nonsense'))).toEqual([])
   })
 })
 

@@ -38,7 +38,7 @@
 ```text
 domain/          엔티티, 값 객체, 저장소 인터페이스, 순수 유틸리티 (외부 계층 의존 금지)
 application/     유스케이스 (domain 인터페이스만 의존)
-infrastructure/  Supabase 저장소 구현, DI 조립 루트(di/usecases.ts), AI/장소/인증 어댑터
+infrastructure/  Supabase 저장소 구현, DI 조립 루트(앱 di/usecases.ts, API 서버 di/server.ts), AI/장소/인증 어댑터
 app/api/         모바일용 Next.js API Route Handlers (/api/date-planner, /api/places)
 hooks/           Zustand 스토어, 플랫폼 중립 화면 로직 훅
 mobile/          Expo 모바일 앱 (화면과 네이티브 설정. 서버 전용 코드는 import 금지)

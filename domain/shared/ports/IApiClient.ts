@@ -5,5 +5,5 @@ import { Result } from '@/domain/shared/types'
 
 export interface IApiClient {
   /** Resolves with the raw JSON payload, or with an error message the user can read. */
-  post<T>(path: string, body: unknown): Promise<Result<T>>
+  post<T extends object>(path: string, body: unknown): Promise<Result<T>>
 }

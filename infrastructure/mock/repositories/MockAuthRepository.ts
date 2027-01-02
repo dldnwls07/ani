@@ -42,9 +42,13 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: this.currentUser, error: null }
   }
 
+  async forgetSession(): Promise<Result<void>> {
+    return this.signOut()
+  }
+
   async signOut(): Promise<Result<void>> {
     this.currentUser = null
-    return { data: null, error: null }
+    return { data: undefined, error: null }
   }
 
   async signInWithProvider(_provider: SocialProvider): Promise<Result<OAuthRedirectResult>> {
@@ -52,23 +56,23 @@ export class MockAuthRepository implements IAuthRepository {
   }
 
   async signInWithIdToken(_credential: ProviderIdToken): Promise<Result<void>> {
-    return { data: null, error: null }
+    return { data: undefined, error: null }
   }
 
   async exchangeCodeForSession(_code: string): Promise<Result<void>> {
-    return { data: null, error: null }
+    return { data: undefined, error: null }
   }
 
   async saveChosenNickname(nickname: string): Promise<Result<void>> {
     if (this.currentUser) this.currentUser = { ...this.currentUser, nickname }
-    return { data: null, error: null }
+    return { data: undefined, error: null }
   }
 
   async fetchUserMetadata(): Promise<Result<Record<string, unknown>>> {
     return { data: { nickname: this.currentUser?.nickname }, error: null }
   }
 
-  async getSession(): Promise<Result<AuthSession>> {
+  async getSession(): Promise<Result<AuthSession | null>> {
     if (!this.currentUser) return { data: null, error: null }
     return {
       data: {
@@ -76,6 +80,7 @@ export class MockAuthRepository implements IAuthRepository {
         user: {
           id: this.currentUser.id,
           email: this.currentUser.email,
+          userMetadata: { nickname: this.currentUser.nickname },
         },
       },
       error: null,

@@ -812,3 +812,90 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Occurrences can only be added to a schedule that repeats. Those of a series that stopped repeating
+-- stay editable, or changing the privacy of that schedule would fail on them.
+CREATE OR REPLACE FUNCTION public.inherit_recurring_schedule()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  series public.schedules;
+BEGIN
+  IF TG_OP = 'UPDATE' AND (
+    NEW.recurring_schedule_id IS DISTINCT FROM OLD.recurring_schedule_id
+    OR NEW.original_date IS DISTINCT FROM OLD.original_date
+  ) THEN
+    RAISE EXCEPTION 'Cannot move an occurrence to another series or day.';
+  END IF;
+  IF NEW.recurring_schedule_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT * INTO series
+  FROM public.schedules
+  WHERE id = NEW.recurring_schedule_id
+    AND recurring_schedule_id IS NULL
+    AND (TG_OP = 'UPDATE' OR recurrence_rule IS NOT NULL);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Recurring schedule not found.';
+  END IF;
+
+  -- Same rule as deleting a schedule: only its creator may.
+  IF NEW.is_cancelled
+     AND current_user IN ('authenticated', 'anon')
+     AND series.creator_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'Only the creator can cancel an occurrence.';
+  END IF;
+
+  NEW.couple_id := series.couple_id;
+  NEW.schedule_type := series.schedule_type;
+  RETURN NEW;
+END;
+$$;
+
+-- ============================================================
+-- Allowed values (migrations/20270102210000_value_constraints.sql)
+-- ============================================================
+-- The values the apps rely on, so no client can store a row that they cannot read.
+-- Rows from before are repaired to what the apps already show for them.
+UPDATE public.schedules SET is_all_day = FALSE WHERE is_all_day IS NULL;
+UPDATE public.schedules SET end_datetime = start_datetime WHERE end_datetime < start_datetime;
+-- Nobody knows who may see these, so only their creator does.
+UPDATE public.schedules SET schedule_type = 'PRIVATE'
+  WHERE schedule_type IS NULL OR schedule_type NOT IN ('SHARED', 'PRIVATE', 'HIDDEN');
+UPDATE public.anniversaries SET is_recurring = TRUE WHERE is_recurring IS NULL;
+UPDATE public.wishlists SET agreed_by = '{}' WHERE agreed_by IS NULL;
+UPDATE public.wishlists SET category = 'ETC'
+  WHERE category IS NULL OR category NOT IN ('CAFE', 'RESTAURANT', 'EXHIBITION', 'TRIP', 'ETC');
+UPDATE public.messages SET message_type = 'TEXT'
+  WHERE message_type IS NULL OR message_type NOT IN ('TEXT', 'IMAGE', 'SYSTEM');
+
+ALTER TABLE public.couples
+  DROP CONSTRAINT IF EXISTS couples_invite_code_check,
+  ADD CONSTRAINT couples_invite_code_check CHECK (invite_code ~ '^[A-Z0-9]{6}$');
+
+ALTER TABLE public.schedules
+  ALTER COLUMN is_all_day SET NOT NULL,
+  ALTER COLUMN schedule_type SET NOT NULL,
+  DROP CONSTRAINT IF EXISTS schedules_type_check,
+  ADD CONSTRAINT schedules_type_check CHECK (schedule_type IN ('SHARED', 'PRIVATE', 'HIDDEN')),
+  DROP CONSTRAINT IF EXISTS schedules_times_check,
+  ADD CONSTRAINT schedules_times_check CHECK (end_datetime >= start_datetime);
+
+ALTER TABLE public.anniversaries
+  ALTER COLUMN is_recurring SET NOT NULL;
+
+ALTER TABLE public.wishlists
+  ALTER COLUMN agreed_by SET NOT NULL,
+  ALTER COLUMN category SET DEFAULT 'ETC',
+  ALTER COLUMN category SET NOT NULL,
+  DROP CONSTRAINT IF EXISTS wishlists_category_check,
+  ADD CONSTRAINT wishlists_category_check
+    CHECK (category IN ('CAFE', 'RESTAURANT', 'EXHIBITION', 'TRIP', 'ETC'));
+
+ALTER TABLE public.messages
+  ALTER COLUMN message_type SET NOT NULL,
+  DROP CONSTRAINT IF EXISTS messages_type_check,
+  ADD CONSTRAINT messages_type_check CHECK (message_type IN ('TEXT', 'IMAGE', 'SYSTEM'));

@@ -3,9 +3,9 @@ import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
 import { MAX_NICKNAME_LENGTH } from '@/domain/user/entities/User'
 import { OAuthReturnParams, useAuthForm } from '@/hooks/useAuthForm'
-import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { EntryScreen } from '../features/EntryScreen'
 import { idTokenSources, SocialSignInButtons } from '../features/SocialSignIn'
+import { oauthRedirectUrl } from '../oauthRedirectUrl'
 import { Button, Field, Notice, Txt } from '../ui/primitives'
 import { colors, MIN_TOUCH_TARGET, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
@@ -13,14 +13,13 @@ import { Touchable } from '../ui/Touchable'
 const MIN_PASSWORD_LENGTH = 6
 
 async function openOAuthPage(url: string): Promise<OAuthReturnParams | null> {
-  const result = await WebBrowser.openAuthSessionAsync(url, getRuntimeConfig().oauthRedirectUrl)
+  const result = await WebBrowser.openAuthSessionAsync(url, oauthRedirectUrl)
   return result.type === 'success' ? (Linking.parse(result.url).queryParams ?? {}) : null
 }
 
+/** The root layout switches screens as soon as the session stores are filled. */
 export default function LoginScreen() {
   const form = useAuthForm({
-    // The root layout switches screens as soon as the session stores are filled.
-    onAuthenticated: () => {},
     openOAuthPage,
     idTokenSources,
   })

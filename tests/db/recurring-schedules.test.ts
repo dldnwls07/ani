@@ -51,7 +51,7 @@ describe('recurring schedules', () => {
   })
 
   it('gives an occurrence the privacy of its series, whatever the client sends', async () => {
-    expect((await runAs(db, USER_A, insertSeries('PRIVATE'))).ok).toBe(true)
+    expect(await runAs(db, USER_A, insertSeries('PRIVATE'))).toMatchObject({ ok: true })
     const occurrence = await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-05'))
     expect(occurrence).toMatchObject({ ok: true, rows: [{ schedule_type: 'PRIVATE' }] })
     await runAs(db, USER_A, `UPDATE schedules SET schedule_type = 'SHARED' WHERE title = 'occurrence'`)
@@ -69,35 +69,48 @@ describe('recurring schedules', () => {
       USER_A,
       `UPDATE schedules SET schedule_type = 'SHARED' WHERE id = '${SERIES}'`
     )
-    expect(shared.ok).toBe(true)
+    expect(shared).toMatchObject({ ok: true })
     expect(await titlesSeenBy(USER_B)).toEqual(['occurrence', 'series'])
   })
 
   it('lets both partners edit an occurrence but only the creator cancel one', async () => {
     await runAs(db, USER_A, insertSeries('SHARED'))
-    expect((await runAs(db, USER_B, insertOccurrence(USER_B, '2027-01-05'))).ok).toBe(true)
-    expect((await runAs(db, USER_B, insertOccurrence(USER_B, '2027-01-12', true))).ok).toBe(false)
+    expect(await runAs(db, USER_B, insertOccurrence(USER_B, '2027-01-05'))).toMatchObject({ ok: true })
+    expect(await runAs(db, USER_B, insertOccurrence(USER_B, '2027-01-12', true))).toMatchObject({ ok: false })
     const cancelOwnEdit = `UPDATE schedules SET is_cancelled = TRUE WHERE original_date = '2027-01-05'`
-    expect((await runAs(db, USER_B, cancelOwnEdit)).ok).toBe(false)
+    expect(await runAs(db, USER_B, cancelOwnEdit)).toMatchObject({ ok: false })
     expect(await runAs(db, USER_A, cancelOwnEdit)).toMatchObject({ ok: true, affected: 1 })
-    expect((await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-12', true))).ok).toBe(true)
-    expect((await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-12'))).ok).toBe(false)
+    expect(await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-12', true))).toMatchObject({ ok: true })
+    expect(await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-12'))).toMatchObject({ ok: false })
 
     await runAs(db, USER_A, `DELETE FROM schedules WHERE id = '${SERIES}'`)
     expect(await titlesSeenBy(USER_A)).toEqual([])
+  })
+
+  it('adds occurrences only to a schedule that repeats', async () => {
+    await runAs(db, USER_A, insertSeries('SHARED'))
+    await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-05'))
+    await runAs(db, USER_A, `UPDATE schedules SET recurrence_rule = NULL WHERE id = '${SERIES}'`)
+    const added = await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-12'))
+    expect(added).toMatchObject({ ok: false, error: expect.stringContaining('not found') })
+
+    // The occurrence from before still follows its schedule.
+    const hide = `UPDATE schedules SET schedule_type = 'PRIVATE' WHERE id = '${SERIES}'`
+    expect(await runAs(db, USER_A, hide)).toMatchObject({ ok: true, affected: 1 })
+    expect(await titlesSeenBy(USER_B)).toEqual([])
   })
 
   it('rejects rules and dates the app cannot read', async () => {
     await runAs(db, USER_A, insertSeries('SHARED'))
     const set = (change: string) =>
       runAs(db, USER_A, `UPDATE schedules SET ${change} WHERE id = '${SERIES}'`)
-    expect((await set(`recurrence_rule = 'FREQ=SECONDLY'`)).ok).toBe(false)
-    expect((await set(`time_zone = NULL`)).ok).toBe(false)
-    expect((await set(`attendee = 'ANYONE'`)).ok).toBe(false)
-    expect((await set(`start_date = '2026-12-29', end_date = '2026-12-30'`)).ok).toBe(false)
+    expect(await set(`recurrence_rule = 'FREQ=SECONDLY'`)).toMatchObject({ ok: false })
+    expect(await set(`time_zone = NULL`)).toMatchObject({ ok: false })
+    expect(await set(`attendee = 'ANYONE'`)).toMatchObject({ ok: false })
+    expect(await set(`start_date = '2026-12-29', end_date = '2026-12-30'`)).toMatchObject({ ok: false })
     expect(
       (await set(`is_all_day = TRUE, start_date = '2026-12-29', end_date = '2026-12-30'`)).ok
     ).toBe(true)
-    expect((await set(`is_cancelled = TRUE`)).ok).toBe(false)
+    expect(await set(`is_cancelled = TRUE`)).toMatchObject({ ok: false })
   })
 })

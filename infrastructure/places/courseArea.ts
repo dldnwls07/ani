@@ -1,4 +1,4 @@
-import type { PlaceResult } from '@/infrastructure/places/placeValidator'
+import type { PlaceResult } from '@/infrastructure/places/placeSearch'
 
 const PROVINCE = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/
 /** "성수1동" → 성수. */
@@ -50,8 +50,7 @@ export function isInArea(place: PlaceResult, requestedArea: string): boolean {
 /**
  * The places that belong to one outing: in the districts of the area the couple asked for when its
  * name appears in addresses, otherwise in the province most of them share.
- * ponytail: for names like 홍대 only the province is checked. Distances between coordinates would
- * cover them.
+ * For names like 홍대 only the province is checked. Distances between coordinates would cover them.
  */
 export function keepOneArea(places: PlaceResult[], requestedArea: string): PlaceResult[] {
   const { province, name, isDistrict } = parseArea(requestedArea)

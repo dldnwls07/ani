@@ -6,9 +6,10 @@ import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/S
 
 describe('readOAuthCode', () => {
   it('returns the code, and null when the person backs out', () => {
-    expect(readOAuthCode({ code: 'abc' })).toBe('abc')
-    expect(readOAuthCode({ error: 'access_denied', error_description: 'User denied' })).toBeNull()
-    expect(readOAuthCode({ error: 'user_cancelled_authorize' })).toBeNull()
+    expect(readOAuthCode({ code: 'abc' })).toEqual({ data: 'abc', error: null })
+    const backedOut = { data: null, error: null }
+    expect(readOAuthCode({ error: 'access_denied', error_description: 'User denied' })).toEqual(backedOut)
+    expect(readOAuthCode({ error: 'user_cancelled_authorize' })).toEqual(backedOut)
   })
 
   it.each([
@@ -16,7 +17,7 @@ describe('readOAuthCode', () => {
     { error: 'server_error', error_description: 'Error getting user email' },
     {},
   ])('reports a real failure in Korean: %o', (params) => {
-    expect(() => readOAuthCode(params)).toThrow('로그인하지 못했습니다')
+    expect(readOAuthCode(params).error).toContain('로그인하지 못했습니다')
   })
 })
 
@@ -29,15 +30,19 @@ describe('SupabaseAuthRepository social sign-in', () => {
     user: { id: 'u-1', email: 'relay@example.com', user_metadata: {} },
   }
 
-  beforeEach(() =>
+  // No test reaches the network: an empty settings reply leaves every provider on.
+  const offline = async () => Response.json({})
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', offline)
     configureRuntime({
       supabaseUrl: 'http://localhost:1',
       supabaseAnonKey: 'test',
       oauthRedirectUrl: 'couplecalendar://auth/callback',
     })
-  )
+  })
   afterEach(async () => {
-    vi.unstubAllGlobals()
+    vi.stubGlobal('fetch', offline)
     await supabaseBrowser.auth.signOut({ scope: 'local' }).catch(() => undefined)
   })
 

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native'
-import { isSameDay } from 'date-fns'
+import { formatLocalDate } from '@/domain/shared/localDate'
 import { useCalendar } from '@/hooks/useCalendar'
 
 const JAN_2 = new Date(2027, 0, 2, 22)
@@ -9,13 +9,13 @@ beforeEach(() => jest.useFakeTimers({ now: JAN_2 }))
 afterEach(() => jest.useRealTimers())
 
 it.each([
-  ['moves from the previous today to the new one', null, JAN_3],
-  ['keeps a day the user picked', new Date(2027, 0, 20), new Date(2027, 0, 20)],
+  ['moves from the previous today to the new one', null, '2027-01-03'],
+  ['keeps a day the user picked', new Date(2027, 0, 20), '2027-01-20'],
 ])('%s', async (_name, picked, expected) => {
   const { result } = await renderHook(() => useCalendar())
   if (picked) await act(async () => result.current.setSelectedDate(picked))
 
   jest.setSystemTime(JAN_3)
   await act(async () => result.current.followToday())
-  expect(isSameDay(result.current.selectedDate, expected)).toBe(true)
+  expect(formatLocalDate(result.current.selectedDate)).toBe(expected)
 })

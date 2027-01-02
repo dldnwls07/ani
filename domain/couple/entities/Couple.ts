@@ -4,17 +4,17 @@
 import { BaseEntity, UUID } from '@/domain/shared/types'
 
 export interface ThemePreference {
-  primary: string   // e.g. "#FF6B6B"
-  secondary: string // e.g. "#4ECDC4"
+  readonly primary: string   // e.g. "#FF6B6B"
+  readonly secondary: string // e.g. "#4ECDC4"
 }
 
 export interface Couple extends BaseEntity {
-  inviteCode: string          // 6-character invite code (e.g. "A7X9Q2")
-  partner1Id?: UUID
-  partner2Id?: UUID
-  connectionDate?: string     // ISO date string
-  themePreference: ThemePreference
-  isActive: boolean
+  readonly inviteCode: string          // 6-character invite code (e.g. "A7X9Q2")
+  readonly partner1Id?: UUID
+  readonly partner2Id?: UUID
+  readonly connectionDate?: string     // ISO date string
+  readonly themePreference: ThemePreference
+  readonly isActive: boolean
 }
 
 // Value Object: Cryptographically secure invite code generation and validation

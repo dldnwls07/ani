@@ -1,12 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { POST as LOCATE } from '@/app/api/places/locate/route'
-import { POST as NEARBY } from '@/app/api/places/nearby/route'
-import { resetRateLimiterForTesting, setTokenVerifierForTesting } from '@/infrastructure/api/authGuard'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Place } from '@/domain/course/entities/DateCourse'
+import type { GuardDeps } from '@/infrastructure/api/createHandler'
+import { createLocatePlacesHandler as LOCATE } from '@/infrastructure/api/handlers/locatePlaces'
+import { createNearbyPlacesHandler as NEARBY } from '@/infrastructure/api/handlers/nearbyPlaces'
+import { createRateLimiter } from '@/infrastructure/api/rateLimiter'
 
 const SEOUL = '서울특별시 성동구 성수동'
-const call = (handler: (req: Request) => Promise<Response>, body: object, token = 'valid-token') =>
-  handler(
+let deps: GuardDeps
+const call = (createHandler: typeof LOCATE, body: object, token = 'valid-token') =>
+  createHandler(deps)(
     new Request('http://localhost/api/places', {
       method: 'POST',
       headers: { authorization: `Bearer ${token}` },
@@ -38,21 +40,15 @@ describe('places from the map services', () => {
   })
 
   beforeEach(() => {
-    setTokenVerifierForTesting(async (token) =>
-      token === 'valid-token' ? { id: 'user-1', email: 'alice@example.com' } : null
-    )
-    resetRateLimiterForTesting()
+    deps = {
+      verifyToken: async (token) => (token === 'valid-token' ? { id: 'user-1' } : null),
+      rateLimiter: createRateLimiter(),
+    }
     for (const key of ['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET', 'KAKAO_REST_API_KEY']) {
       vi.stubEnv(key, 'test-key')
     }
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
-  afterEach(() => {
-    setTokenVerifierForTesting(null)
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
   })
 
   it('lists places of the area for the food they chose', async () => {
@@ -83,6 +79,8 @@ describe('places from the map services', () => {
     expect((await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [] })).status).toBe(503)
     stubMaps([])
     expect(await read(await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [] }))).toEqual([])
+    for (const key of ['NAVER_CLIENT_ID', 'KAKAO_REST_API_KEY']) vi.stubEnv(key, '')
+    expect((await call(NEARBY, { area: '성수동', kind: 'CAFE', foods: [] })).status).toBe(503)
   })
 
   it('locates saved names in order and leaves gaps for unknown ones', async () => {

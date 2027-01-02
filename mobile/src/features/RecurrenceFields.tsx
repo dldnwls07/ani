@@ -1,20 +1,20 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { addMonths, format, parseISO } from 'date-fns'
+import { parseISO } from 'date-fns'
+import { getDefaultUntil } from '@/domain/schedule/utils/recurrence'
+import { formatLocalDate } from '@/domain/shared/localDate'
 import { getRecurrenceLabel, RECURRENCE_OPTIONS } from '@/hooks/recurrenceLabels'
-import { useScheduleForm } from '@/hooks/useScheduleForm'
+import type { ScheduleForm } from '@/hooks/useScheduleForm'
 import { FormRow } from '../ui/Form'
 import { Chip, SwitchRow } from '../ui/primitives'
 import { space } from '../ui/theme'
 import { DateField, ValueButton } from './ScheduleRangeFields'
 
-const toDay = (date: Date) => format(date, 'yyyy-MM-dd')
-
 /** Most schedules do not repeat, so the choices stay folded behind the current one. */
-export function RecurrenceFields({ form }: { form: ReturnType<typeof useScheduleForm> }) {
+export function RecurrenceFields({ repeat }: { repeat: NonNullable<ScheduleForm['repeat']> }) {
   const [isOpen, setIsOpen] = useState(false)
-  const { recurrence, setRecurrence, startDate } = form
-  const current = getRecurrenceLabel(recurrence)
+  const { rule, setRule, startDate } = repeat
+  const current = getRecurrenceLabel(rule)
 
   return (
     <>
@@ -35,32 +35,27 @@ export function RecurrenceFields({ form }: { form: ReturnType<typeof useSchedule
               kind={label === current ? 'charcoal' : 'card'}
               selected={label === current}
               onPress={() => {
-                setRecurrence(
-                  frequency && { frequency, interval, until: recurrence?.until ?? null }
-                )
+                setRule(frequency && { frequency, interval, until: rule?.until ?? null })
                 setIsOpen(false)
               }}
             />
           ))}
         </View>
       )}
-      {recurrence && (
+      {rule && (
         <SwitchRow
           label="반복 종료일"
-          value={recurrence.until !== null}
+          value={rule.until !== null}
           onToggle={() =>
-            setRecurrence({
-              ...recurrence,
-              until: recurrence.until ? null : toDay(addMonths(startDate, 3)),
-            })
+            setRule({ ...rule, until: rule.until ? null : getDefaultUntil(startDate) })
           }
         />
       )}
-      {recurrence?.until && (
+      {rule?.until && (
         <DateField
           label="마지막 날"
-          value={parseISO(recurrence.until)}
-          onChange={(day) => setRecurrence({ ...recurrence, until: toDay(day) })}
+          value={parseISO(rule.until)}
+          onChange={(day) => setRule({ ...rule, until: formatLocalDate(day) })}
         />
       )}
     </>

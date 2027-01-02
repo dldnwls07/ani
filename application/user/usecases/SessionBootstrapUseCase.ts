@@ -9,14 +9,16 @@ import { MAX_NICKNAME_LENGTH, User } from '@/domain/user/entities/User'
 import { IAuthRepository } from '@/domain/user/repositories/IAuthRepository'
 import { IUserRepository } from '@/domain/user/repositories/IUserRepository'
 
-export interface HydratedSession {
-  status: 'authenticated' | 'unauthenticated'
-  user: User | null
-  couple: Couple | null
-  partner: User | null
+export interface SignedInSession {
+  readonly status: 'authenticated'
+  readonly user: User
+  readonly couple: Couple | null
+  readonly partner: User | null
   /** True until the person picks a name; a social sign-up starts with the provider's. */
-  needsNickname: boolean
+  readonly needsNickname: boolean
 }
+
+export type HydratedSession = SignedInSession | { readonly status: 'unauthenticated' }
 
 function readChosenNickname(userMetadata?: Record<string, unknown>): string | null {
   const nickname = userMetadata?.nickname
@@ -51,20 +53,11 @@ export class SessionBootstrapUseCase {
 
   async hydrateSession(): Promise<Result<HydratedSession>> {
     const { data: session, error: sessionError } = await this.authRepository.getSession()
-    if (sessionError) {
+    if (sessionError !== null) {
       return { data: null, error: sessionError }
     }
     if (!session) {
-      return {
-        data: {
-          status: 'unauthenticated',
-          user: null,
-          couple: null,
-          partner: null,
-          needsNickname: false,
-        },
-        error: null,
-      }
+      return { data: { status: 'unauthenticated' }, error: null }
     }
 
     const email = session.user.email ?? ''
@@ -73,7 +66,7 @@ export class SessionBootstrapUseCase {
       session.user.id
     )
 
-    if (profileError) {
+    if (profileError !== null) {
       return { data: null, error: profileError }
     }
 
@@ -85,12 +78,7 @@ export class SessionBootstrapUseCase {
         email,
         nickname,
       })
-      if (ensured.error || !ensured.data) {
-        return {
-          data: null,
-          error: ensured.error ?? '프로필을 생성하지 못했습니다.',
-        }
-      }
+      if (ensured.error !== null) return ensured
       profile = ensured.data
     }
 
@@ -115,20 +103,16 @@ export class SessionBootstrapUseCase {
     const { data: couple, error: coupleError } = await this.coupleRepository.findById(
       hydratedUser.coupleId
     )
-    if (coupleError || !couple) {
-      return {
-        data: null,
-        error: coupleError ?? '커플 정보를 불러오지 못했습니다.',
-      }
-    }
+    if (coupleError !== null) return { data: null, error: coupleError }
 
     const partnerId =
       couple.partner1Id === hydratedUser.id ? couple.partner2Id : couple.partner1Id
 
     let partner: User | null = null
     if (partnerId) {
-      const { data: partnerProfile } = await this.userRepository.findById(partnerId)
-      partner = partnerProfile
+      const found = await this.userRepository.findById(partnerId)
+      if (found.error !== null) return found
+      partner = found.data
     }
 
     return {
@@ -147,7 +131,7 @@ export class SessionBootstrapUseCase {
     if (readChosenNickname(storedMetadata)) return false
     const { data, error } = await this.authRepository.fetchUserMetadata()
     // Unknown is not missing: asking here could overwrite a name chosen on another device.
-    if (error || !data) return false
+    if (error !== null) return false
     return readChosenNickname(data) === null
   }
 
@@ -158,9 +142,9 @@ export class SessionBootstrapUseCase {
       return { data: null, error: `닉네임은 1~${MAX_NICKNAME_LENGTH}자로 입력해 주세요.` }
     }
     const updated = await this.userRepository.updateNickname(userId, nickname)
-    if (updated.error) return { data: null, error: updated.error }
+    if (updated.error !== null) return updated
     const marked = await this.authRepository.saveChosenNickname(nickname)
-    if (marked.error) return { data: null, error: marked.error }
+    if (marked.error !== null) return marked
     return { data: nickname, error: null }
   }
 
