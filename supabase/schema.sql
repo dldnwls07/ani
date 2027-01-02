@@ -578,7 +578,11 @@ CREATE POLICY "Messages insertable by couple"
 -- ============================================================
 -- 6. RPC Function: Match Couple by Invite Code
 -- ============================================================
-CREATE OR REPLACE FUNCTION public.match_couple(p_invite_code VARCHAR)
+-- Both partners have to pick the same first day, and an invite lasts five minutes.
+-- The version without a date would skip the first check.
+DROP FUNCTION IF EXISTS public.match_couple(VARCHAR);
+
+CREATE OR REPLACE FUNCTION public.match_couple(p_invite_code VARCHAR, p_connection_date DATE)
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -587,6 +591,7 @@ AS $$
 DECLARE
   v_couple_id UUID;
   v_partner_1 UUID;
+  v_connection_date DATE;
   v_my_id UUID;
   v_locked_count INT;
   v_already_coupled_count INT;
@@ -598,13 +603,13 @@ BEGIN
   END IF;
 
   -- Lock candidate couple row to prevent concurrent matching races
-  SELECT id, partner_1_id INTO v_couple_id, v_partner_1
+  SELECT id, partner_1_id, connection_date INTO v_couple_id, v_partner_1, v_connection_date
   FROM public.couples
   WHERE invite_code = UPPER(TRIM(p_invite_code))
     AND partner_1_id IS NOT NULL
     AND partner_2_id IS NULL
     AND is_active = TRUE
-    AND created_at >= NOW() - INTERVAL '7 days'
+    AND created_at >= NOW() - INTERVAL '5 minutes'
   FOR UPDATE;
 
   IF NOT FOUND THEN
@@ -613,6 +618,11 @@ BEGIN
 
   IF v_partner_1 = v_my_id THEN
     RAISE EXCEPTION '본인이 생성한 코드로는 매칭할 수 없습니다.';
+  END IF;
+
+  -- Never says which day the partner picked: the code alone must not reveal it
+  IF v_connection_date IS DISTINCT FROM p_connection_date THEN
+    RAISE EXCEPTION '처음 만난 날이 상대방이 고른 날과 달라요. 함께 확인하고 다시 골라 주세요.';
   END IF;
 
   -- Lock both profiles in deterministic UUID order to avoid deadlocks and verify both exist & are unmatched
@@ -657,8 +667,20 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.match_couple(VARCHAR) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.match_couple(VARCHAR) TO authenticated;
+REVOKE ALL ON FUNCTION public.match_couple(VARCHAR, DATE) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.match_couple(VARCHAR, DATE) TO authenticated;
+
+-- Lets someone replace an invite nobody has used. A couple that lost a partner still has its data,
+-- so it is not an invite.
+DROP POLICY IF EXISTS "Unused invites deletable by creator" ON public.couples;
+CREATE POLICY "Unused invites deletable by creator"
+  ON public.couples FOR DELETE
+  TO authenticated
+  USING (
+    auth.uid() = partner_1_id
+    AND partner_2_id IS NULL
+    AND id IS DISTINCT FROM public.get_my_couple_id()
+  );
 
 -- ============================================================
 -- 6.1 Date Course Survey and Daily Limit

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { canConnectCalendar } from '@/hooks/useDeviceCalendar'
-import { usePreferredMap, useSignOut } from '@/hooks/useSessionActions'
+import { useConnectionDate, usePreferredMap, useSignOut } from '@/hooks/useSessionActions'
+import { DatePickerField } from '../ui/DatePickerField'
 import { Button, Notice } from '../ui/primitives'
 import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { space } from '../ui/theme'
@@ -28,10 +29,11 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
 function Menu({ onOpenCalendar }: { onOpenCalendar: () => void }) {
   const paddingBottom = useSheetBottomPadding()
   const { preferredMap, error: mapError, updatePreferredMap } = usePreferredMap()
+  const { connectionDate, error: dateError, changeConnectionDate } = useConnectionDate()
   const { signingOut, error, signOut } = useSignOut()
   return (
     <View style={[styles.menu, { paddingBottom }]}>
-      <Notice message={error ?? mapError} />
+      <Notice message={error ?? mapError ?? dateError} />
       <MapPreferenceField
         value={preferredMap}
         hint={
@@ -40,6 +42,12 @@ function Menu({ onOpenCalendar }: { onOpenCalendar: () => void }) {
             : undefined
         }
         onChange={(map) => void updatePreferredMap(map)}
+      />
+      <DatePickerField
+        label="처음 만난 날"
+        maximumDate={new Date()}
+        value={connectionDate}
+        onChange={(date) => void changeConnectionDate(date)}
       />
       {canConnectCalendar() && (
         <Button kind="outline" label="아이폰 달력 연결" onPress={onOpenCalendar} />

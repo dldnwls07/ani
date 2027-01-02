@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '../client'
-import { query } from '../query'
+import { change, query } from '../query'
 import { Couple, ThemePreference } from '@/domain/couple/entities/Couple'
 import { ICoupleRepository } from '@/domain/couple/repositories/ICoupleRepository'
 import { UUID, Result } from '@/domain/shared/types'
@@ -59,9 +59,42 @@ export class SupabaseCoupleRepository implements ICoupleRepository {
     )
   }
 
-  async matchPartner(inviteCode: string): Promise<Result<UUID>> {
+  async findUnusedInvite(creatorId: UUID, since: Date): Promise<Result<Couple | null>> {
     return query(
-      () => this.client.rpc('match_couple', { p_invite_code: inviteCode }),
+      () =>
+        this.client
+          .from('couples')
+          .select('*')
+          .eq('partner_1_id', creatorId)
+          .is('partner_2_id', null)
+          .gte('created_at', since.toISOString())
+          .maybeSingle(),
+      (row: CoupleRow | null) => row && toEntity(row)
+    )
+  }
+
+  async deleteUnusedInvites(creatorId: UUID): Promise<Result<void>> {
+    return query(
+      () => this.client.from('couples').delete().eq('partner_1_id', creatorId).is('partner_2_id', null),
+      () => undefined
+    )
+  }
+
+  async updateConnectionDate(id: UUID, connectionDate: string): Promise<Result<void>> {
+    return change(
+      () =>
+        this.client
+          .from('couples')
+          .update({ connection_date: connectionDate })
+          .eq('id', id)
+          .select('id'),
+      '커플 정보를 찾을 수 없습니다.'
+    )
+  }
+
+  async matchPartner(inviteCode: string, connectionDate: string): Promise<Result<UUID>> {
+    return query(
+      () => this.client.rpc('match_couple', { p_invite_code: inviteCode, p_connection_date: connectionDate }),
       (coupleId: UUID) => coupleId
     )
   }

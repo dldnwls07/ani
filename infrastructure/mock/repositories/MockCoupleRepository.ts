@@ -34,9 +34,27 @@ export class MockCoupleRepository implements ICoupleRepository {
     return { data: newCouple, error: null }
   }
 
-  async matchPartner(inviteCode: string): Promise<Result<UUID>> {
+  async findUnusedInvite(creatorId: UUID, since: Date): Promise<Result<Couple | null>> {
+    const invite = this.couples.find(
+      c => c.partner1Id === creatorId && !c.partner2Id && new Date(c.createdAt) >= since
+    )
+    return { data: invite ?? null, error: null }
+  }
+
+  async deleteUnusedInvites(creatorId: UUID): Promise<Result<void>> {
+    this.couples = this.couples.filter(c => c.partner1Id !== creatorId || c.partner2Id)
+    return { data: undefined, error: null }
+  }
+
+  async updateConnectionDate(id: UUID, connectionDate: string): Promise<Result<void>> {
+    this.couples = this.couples.map(c => (c.id === id ? { ...c, connectionDate } : c))
+    return { data: undefined, error: null }
+  }
+
+  async matchPartner(inviteCode: string, connectionDate: string): Promise<Result<UUID>> {
     const couple = this.couples.find(c => c.inviteCode === inviteCode && !c.partner2Id)
     if (!couple) return { data: null, error: '유효하지 않거나 만료된 초대 코드입니다.' }
+    if (couple.connectionDate !== connectionDate) return { data: null, error: '처음 만난 날이 달라요.' }
     return { data: couple.id, error: null }
   }
 }

@@ -54,6 +54,9 @@ describe('SessionBootstrapUseCase', () => {
   const baseCoupleRepo = (): ICoupleRepository => ({
     findById: vi.fn(),
     create: vi.fn(),
+    findUnusedInvite: vi.fn(),
+    deleteUnusedInvites: vi.fn(),
+    updateConnectionDate: vi.fn(),
     matchPartner: vi.fn(),
   })
 

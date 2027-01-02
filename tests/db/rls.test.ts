@@ -7,6 +7,8 @@ const OK = { ok: true }
 const DENIED = { ok: false, error: expect.stringContaining('row-level security') }
 const refusedWith = (message: string) => ({ ok: false, error: expect.stringContaining(message) })
 
+const FIRST_DAY = '2026-01-01'
+
 /** Alice (A) and Bob (B) are a couple. Mallory (X) is somebody else with an account. */
 describe('access rules', () => {
   let db: PGlite
@@ -20,8 +22,10 @@ describe('access rules', () => {
        VALUES ('${coupleId}', '${creator}', '${title}', NOW(), NOW(), '${type}')`
     )
   const insertCouple = (creator: string, code: string) =>
-    as(creator, `INSERT INTO couples(invite_code, partner_1_id) VALUES ('${code}', '${creator}') RETURNING id`)
-  const match = (user: string, code: string) => as(user, `SELECT match_couple('${code}') AS id`)
+    as(creator, `INSERT INTO couples(invite_code, partner_1_id, connection_date)
+       VALUES ('${code}', '${creator}', '${FIRST_DAY}') RETURNING id`)
+  const match = (user: string, code: string, day = FIRST_DAY) =>
+    as(user, `SELECT match_couple('${code}', '${day}') AS id`)
 
   beforeEach(async () => {
     db = await createTestDb()
@@ -73,10 +77,33 @@ describe('access rules', () => {
       expect(await match(USER_X, 'AAA111')).toMatchObject(refusedWith('만료된 초대'))
     })
 
+    it('matches only people who picked the same first day, which the creator can correct', async () => {
+      await insertCouple(USER_A, 'AAA111')
+      expect(await match(USER_B, 'AAA111', '2026-01-02')).toMatchObject(refusedWith('처음 만난 날이'))
+      await as(USER_A, `UPDATE couples SET connection_date = '2026-01-02'`)
+      expect(await match(USER_B, 'AAA111')).toMatchObject(refusedWith('처음 만난 날이'))
+      expect(await match(USER_B, 'AAA111', '2026-01-02')).toMatchObject(OK)
+    })
+
+    it('has no way to match without a first day', async () => {
+      await db.exec(`INSERT INTO couples(invite_code, partner_1_id) VALUES ('AAA111', '${USER_A}')`)
+      expect(await as(USER_B, `SELECT match_couple('AAA111')`)).toMatchObject(refusedWith('does not exist'))
+      expect(await match(USER_B, 'AAA111')).toMatchObject(refusedWith('처음 만난 날이'))
+    })
+
+    it('lets only its creator throw away an unused invite', async () => {
+      await insertCouple(USER_A, 'AAA111')
+      expect(await as(USER_B, 'DELETE FROM couples RETURNING id')).toMatchObject({ ok: true, rows: [] })
+      expect(await as(USER_A, 'DELETE FROM couples RETURNING invite_code')).toMatchObject({
+        rows: [{ invite_code: 'AAA111' }],
+      })
+      expect(await insertCouple(USER_A, 'AAA222')).toMatchObject(OK)
+    })
+
     it('refuses expired invites and couples without an owner', async () => {
       await db.exec(`
         INSERT INTO public.couples(invite_code, partner_1_id, created_at)
-        VALUES ('OLD999', '${USER_A}', NOW() - INTERVAL '8 days');
+        VALUES ('OLD999', '${USER_A}', NOW() - INTERVAL '6 minutes');
         INSERT INTO public.couples(invite_code, partner_1_id) VALUES ('GHOST1', NULL);
       `)
       expect(await match(USER_B, 'OLD999')).toMatchObject(refusedWith('만료된 초대'))
@@ -129,9 +156,15 @@ describe('access rules', () => {
       }
       const insert = `INSERT INTO profiles(id, nickname) VALUES ('${USER_NO_PROFILE}', 'Anon')`
       expect(await runAs(db, null, insert, 'anon')).toMatchObject(DENIED)
-      expect(await runAs(db, null, `SELECT match_couple('ABC123')`, 'anon')).toMatchObject(
+      expect(await runAs(db, null, `SELECT match_couple('ABC123', '${FIRST_DAY}')`, 'anon')).toMatchObject(
         refusedWith('permission denied')
       )
+    })
+
+    it('does not let anyone delete a couple, even after losing the partner', async () => {
+      expect(await as(USER_A, 'DELETE FROM couples RETURNING id')).toMatchObject({ ok: true, rows: [] })
+      await db.exec(`UPDATE couples SET partner_2_id = NULL`)
+      expect(await as(USER_A, 'DELETE FROM couples RETURNING id')).toMatchObject({ ok: true, rows: [] })
     })
 
     it('does not match someone twice', async () => {

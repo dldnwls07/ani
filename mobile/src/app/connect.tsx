@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { useCoupleConnect } from '@/hooks/useCoupleConnect'
+import { type Invite, useCoupleConnect } from '@/hooks/useCoupleConnect'
 import { useSignOut } from '@/hooks/useSessionActions'
 import { EntryScreen } from '../features/EntryScreen'
+import { useSecondsLeft } from '../features/useSecondsLeft'
 import { DatePickerField } from '../ui/DatePickerField'
-import { Button, Field, Notice, Segmented, Txt } from '../ui/primitives'
-import { colors, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
+import { Button, Field, LoadingRow, Notice, Segmented, Txt } from '../ui/primitives'
+import { colors, COMPACT_HEIGHT, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 
 type Step = 'create' | 'join'
+
+const LAST_MINUTE = 60
+
+const formatSeconds = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
 const STEPS: { value: Step; label: string }[] = [
   { value: 'create', label: '코드 만들기' },
@@ -39,8 +45,15 @@ export default function ConnectScreen() {
       <Notice message={connect.error ?? signOutError} />
       {step === 'join' ? (
         <JoinWithCode connect={connect} />
-      ) : connect.generatedCode ? (
-        <InviteTicket connect={connect} />
+      ) : !connect.inviteLoaded ? (
+        <LoadingRow label="초대 코드를 확인하고 있어요" />
+      ) : connect.invite ? (
+        <InviteTicket
+          // A new code starts its own countdown.
+          key={connect.invite.couple.id}
+          connect={connect}
+          invite={connect.invite}
+        />
       ) : (
         <CreateCode connect={connect} />
       )}
@@ -65,16 +78,16 @@ export default function ConnectScreen() {
 
 type Connect = ReturnType<typeof useCoupleConnect>
 
+function FirstDayField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+  return (
+    <DatePickerField label="처음 만난 날" maximumDate={new Date()} value={value} onChange={onChange} />
+  )
+}
+
 function CreateCode({ connect }: { connect: Connect }) {
-  const { connectionDate } = connect
   return (
     <View style={styles.form}>
-      <DatePickerField
-        label="처음 만난 날"
-        maximumDate={new Date()}
-        value={connectionDate}
-        onChange={connect.setConnectionDate}
-      />
+      <FirstDayField value={connect.connectionDate} onChange={connect.setConnectionDate} />
       <Button
         label="초대 코드 만들기"
         disabled={!connect.canCreate}
@@ -85,29 +98,55 @@ function CreateCode({ connect }: { connect: Connect }) {
   )
 }
 
-function InviteTicket({ connect }: { connect: Connect }) {
+function InviteTicket({ connect, invite }: { connect: Connect; invite: Invite }) {
+  const { inviteCode, connectionDate } = invite.couple
+  const secondsLeft = useSecondsLeft(invite.expiresAt)
+  const isExpired = secondsLeft === 0
   return (
     <View style={styles.form}>
+      <FirstDayField
+        value={connectionDate ?? ''}
+        onChange={(date) => void connect.changeInviteDate(date)}
+      />
       <View style={styles.invite}>
-        <Txt variant="labelMd">상대방에게 보내 주세요</Txt>
-        <View style={styles.ticket}>
-          <Txt variant="monoLg" selectable>
-            {connect.generatedCode}
+        <View style={styles.inviteHeader}>
+          <Txt variant="labelMd">상대방에게 보내 주세요</Txt>
+          <Txt
+            variant="labelMd"
+            color={secondsLeft <= LAST_MINUTE ? colors.onPrimaryTint : colors.inkSoft}
+            tabular
+          >
+            {isExpired ? '시간이 지났어요' : `${formatSeconds(secondsLeft)} 남음`}
           </Txt>
-          <Button
-            small
-            kind="soft"
-            icon={connect.copied ? 'check' : 'content_copy'}
-            label={connect.copied ? '복사됨' : '복사'}
-            onPress={() => void connect.copyCode()}
-          />
+        </View>
+        <View style={styles.ticket}>
+          <Txt variant="monoLg" color={isExpired ? colors.inkMuted : colors.ink} selectable={!isExpired}>
+            {inviteCode}
+          </Txt>
+          {!isExpired && (
+            <Button
+              small
+              kind="soft"
+              icon={connect.copied ? 'check' : 'content_copy'}
+              label={connect.copied ? '복사됨' : '복사'}
+              onPress={() => void connect.copyCode()}
+            />
+          )}
         </View>
       </View>
-      <Button
-        label="연결됐는지 확인하기"
-        loading={connect.loading}
-        onPress={() => void connect.checkConnection()}
-      />
+      {isExpired ? (
+        <Button
+          label="새 코드 만들기"
+          loading={connect.loading}
+          onPress={() => void connect.createCode()}
+        />
+      ) : (
+        <Button
+          label="연결됐는지 확인하기"
+          loading={connect.loading}
+          onPress={() => void connect.checkConnection()}
+        />
+      )}
     </View>
   )
 }
@@ -124,6 +163,7 @@ function JoinWithCode({ connect }: { connect: Connect }) {
         onChangeText={connect.setInviteCode}
         inputStyle={styles.codeInput}
       />
+      <FirstDayField value={connect.connectionDate} onChange={connect.setConnectionDate} />
       <Button
         label="연결하기"
         loading={connect.loading}
@@ -137,11 +177,19 @@ function JoinWithCode({ connect }: { connect: Connect }) {
 const styles = StyleSheet.create({
   form: { gap: space.lg },
   invite: { gap: space.sm },
+  inviteHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: space.md,
+  },
   ticket: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
+    // As tall as with the copy button, which goes away when the code runs out.
+    minHeight: COMPACT_HEIGHT + 2 * space.md + 2,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     backgroundColor: colors.card,

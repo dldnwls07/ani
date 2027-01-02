@@ -1,10 +1,18 @@
-import { useState } from 'react'
-import { InviteCode } from '@/domain/couple/entities/Couple'
+import { useEffect, useState } from 'react'
+import { addMinutes, min, parseISO } from 'date-fns'
+import { Couple, INVITE_MINUTES, InviteCode } from '@/domain/couple/entities/Couple'
 import { Result } from '@/domain/shared/types'
 import { coupleUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { refreshSessionStores } from './useSessionActions'
+
+const INVITE_FAILED = '만들어 둔 초대 코드를 불러오지 못했습니다.'
+
+export interface Invite {
+  readonly couple: Couple
+  readonly expiresAt: Date
+}
 
 interface CoupleConnectOptions {
   copyText: (text: string) => Promise<unknown>
@@ -16,11 +24,30 @@ interface CoupleConnectOptions {
 export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions) {
   const userId = useAuthStore((s) => s.user?.id)
   const [inviteCode, setInviteCode] = useState('')
-  const [generatedCode, setGeneratedCode] = useState('')
+  const [invite, setInvite] = useState<Invite | null>(null)
+  const [inviteLoaded, setInviteLoaded] = useState(false)
   const [connectionDate, setConnectionDate] = useState('')
   const [copied, setCopied] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Without this, closing the app would lose a code that was already sent.
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    void attempt(() => coupleUseCase.getInvite(userId), INVITE_FAILED).then(({ data, error: loadError }) => {
+      if (!active) return
+      if (data) {
+        const startedAt = min([parseISO(data.createdAt), new Date()])
+        setInvite({ couple: data, expiresAt: addMinutes(startedAt, INVITE_MINUTES) })
+      }
+      setError(loadError)
+      setInviteLoaded(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [userId])
 
   /** Runs a step and shows why it failed. */
   const run = async (failure: string, step: () => Promise<Result<void>>) => {
@@ -34,15 +61,37 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
   const createCode = () =>
     run('초대 코드 생성 중 오류가 발생했습니다.', async () => {
       if (!userId) return { data: null, error: '로그인이 필요합니다.' }
-      const created = await coupleUseCase.createCouple(userId, connectionDate)
+      if (invite) {
+        // The partner may have joined with the last code just before it ran out.
+        const session = await refreshSessionStores()
+        if (session.status === 'error') return { data: null, error: session.error }
+        if (session.status === 'authenticated' && session.hasCouple) {
+          onConnected?.()
+          return { data: undefined, error: null }
+        }
+      }
+      const created = await coupleUseCase.createInvite(
+        userId,
+        invite?.couple.connectionDate ?? connectionDate
+      )
       if (created.error !== null) return created
-      setGeneratedCode(created.data.inviteCode)
+      // Counted from now and not from the server's time, so a wrong phone clock does not matter.
+      setInvite({ couple: created.data, expiresAt: addMinutes(new Date(), INVITE_MINUTES) })
+      setCopied(false)
       return { data: undefined, error: null }
+    })
+
+  const changeInviteDate = (date: string) =>
+    run('처음 만난 날을 바꾸지 못했습니다.', async () => {
+      if (!invite) return { data: undefined, error: null }
+      const changed = await coupleUseCase.changeConnectionDate(invite.couple.id, date)
+      if (changed.error === null) setInvite({ ...invite, couple: { ...invite.couple, connectionDate: date } })
+      return changed
     })
 
   const copyCode = async () => {
     try {
-      await copyText(generatedCode)
+      await copyText(invite?.couple.inviteCode ?? '')
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -62,7 +111,7 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
 
   const joinWithCode = () =>
     run('커플 연결 중 오류가 발생했습니다.', async () => {
-      const matched = await coupleUseCase.matchCouple(inviteCode)
+      const matched = await coupleUseCase.matchCouple(inviteCode, connectionDate)
       if (matched.error !== null) return matched
       return enterIfConnected('커플 정보를 동기화하지 못했습니다. 다시 시도해 주세요.')
     })
@@ -70,9 +119,11 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
   return {
     inviteCode,
     setInviteCode: (value: string) => setInviteCode(value.trim().toUpperCase()),
-    canJoin: InviteCode.isValid(inviteCode) && !loading,
+    canJoin: InviteCode.isValid(inviteCode) && connectionDate !== '' && !loading,
     canCreate: connectionDate !== '',
-    generatedCode,
+    inviteLoaded,
+    invite,
+    changeInviteDate,
     connectionDate,
     setConnectionDate,
     copied,
