@@ -26,12 +26,12 @@ export async function authenticate(
 ): Promise<{ userId: string; token: string }> {
   const header = req.headers.get('authorization') ?? ''
   const token = /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1]
-  if (!token) throw new PlannerError('로그인이 필요합니다.', 401)
+  if (!token) throw new PlannerError('로그인이 필요해요.', 401)
 
   const user = await verifyToken(token).catch((error: unknown) => {
     console.error('[AuthGuard] Token check failed:', error)
-    throw new PlannerError('로그인을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.', 503)
+    throw new PlannerError('로그인을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
   })
-  if (!user) throw new PlannerError('유효하지 않은 인증 세션입니다.', 401)
+  if (!user) throw new PlannerError('로그인이 만료됐어요. 다시 로그인해 주세요.', 401)
   return { userId: user.id, token }
 }

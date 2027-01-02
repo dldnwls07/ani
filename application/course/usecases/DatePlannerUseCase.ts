@@ -66,7 +66,7 @@ export class DatePlannerUseCase {
   ): Promise<Result<Recommendation>> {
     const day = parseLocalDateString(targetDate)
     if (!day) {
-      return { data: null, error: '올바른 날짜를 선택해 주세요.' }
+      return { data: null, error: '날짜를 다시 골라 주세요.' }
     }
 
     const dayRange = { start: startOfDay(day), end: addDays(startOfDay(day), 1) }
@@ -76,13 +76,13 @@ export class DatePlannerUseCase {
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
     if (schedules.error !== null) {
-      return { data: null, error: `일정 조회 실패: ${schedules.error}` }
+      return { data: null, error: `일정을 불러오지 못했어요: ${schedules.error}` }
     }
     if (external.error !== null) {
-      return { data: null, error: `일정 조회 실패: ${external.error}` }
+      return { data: null, error: `일정을 불러오지 못했어요: ${external.error}` }
     }
     if (wishlist.error !== null) {
-      return { data: null, error: `저장한 장소 조회 실패: ${wishlist.error}` }
+      return { data: null, error: `저장한 장소를 불러오지 못했어요: ${wishlist.error}` }
     }
 
     // Birthdays and holidays on a phone are all-day, and nobody is busy because of them.
@@ -96,7 +96,7 @@ export class DatePlannerUseCase {
       ...(preferredMap && { preferredMap }),
     })
     if (error || !data?.data) {
-      return { data: null, error: error ?? '데이트 코스 추천에 실패했습니다.' }
+      return { data: null, error: error ?? '데이트 코스를 추천하지 못했어요.' }
     }
 
     return { data: data.data, error: null }
@@ -124,7 +124,7 @@ export class DatePlannerUseCase {
       }
     )
     return error || !data?.data
-      ? { data: null, error: error ?? '장소를 바꾸지 못했습니다.' }
+      ? { data: null, error: error ?? '장소를 바꾸지 못했어요.' }
       : { data: data.data, error: null }
   }
 }

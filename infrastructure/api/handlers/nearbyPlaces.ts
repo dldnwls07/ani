@@ -20,7 +20,7 @@ export const createNearbyPlacesHandler = (deps: GuardDeps) =>
       const area = parseText(MAX_AREA_LENGTH, body.area)
       const foods = parseChoices(COURSE_FOODS, body.foods)
       if (!area || !foods || !isOneOf(PLACE_KINDS, body.kind)) {
-        throw badRequest('지역이나 종류가 올바르지 않습니다.')
+        throw badRequest('지역이나 종류가 올바르지 않아요.')
       }
       const preferredSource = parsePreferredSource(body.preferredMap)
       const places = await findNearbyPlaces(area, body.kind, foods, preferredSource)

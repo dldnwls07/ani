@@ -35,14 +35,14 @@ const truncate = (value: unknown): string =>
 function parseList(raw: unknown, name: string, max: number): Record<string, unknown>[] {
   const list: unknown[] | null = raw === undefined ? [] : Array.isArray(raw) ? raw : null
   if (!list || list.length > max || !list.every((item) => item && typeof item === 'object')) {
-    throw badRequest(`${name}는 최대 ${max}개 이하의 배열이어야 합니다.`)
+    throw badRequest(`${name}는 ${max}개까지 보낼 수 있어요.`)
   }
   return list as Record<string, unknown>[]
 }
 
 function parseTimezoneOffset(raw: unknown = 0): number {
   if (typeof raw !== 'number' || !(Math.abs(raw) <= MAX_TIMEZONE_OFFSET)) {
-    throw badRequest('timezoneOffset 값이 올바르지 않습니다.')
+    throw badRequest('timezoneOffset 값이 올바르지 않아요.')
   }
   return raw
 }
@@ -57,7 +57,7 @@ function readSchedules(raw: unknown, toDayMinute: (time: number) => number) {
     const title = truncate(schedule.title)
     // A course on top of a schedule that was left out without a word would be worse than none.
     if (Number.isNaN(startsAt) || Number.isNaN(endsAt)) {
-      throw badRequest(`일정${title && ` "${title}"`}의 시간을 읽을 수 없습니다. 일정을 확인해 주세요.`)
+      throw badRequest(`일정${title && ` "${title}"`}의 시간을 읽을 수 없어요. 일정을 확인해 주세요.`)
     }
 
     // The calendar shows a schedule that ends before it starts as its start, so it counts as that.
@@ -81,11 +81,11 @@ export const createDatePlannerHandler = ({ quota, model, ...guards }: CourseDeps
     async handle(body, token): Promise<Recommendation> {
       const { targetDate } = body
       if (!isLocalDateString(targetDate)) {
-        throw badRequest('targetDate는 유효한 YYYY-MM-DD 날짜여야 합니다.')
+        throw badRequest('날짜를 다시 골라 주세요.')
       }
       const timezoneOffset = parseTimezoneOffset(body.timezoneOffset)
       const answers = parseCourseAnswers(body.answers)
-      if (!answers) throw badRequest('질문의 답이 올바르지 않습니다.')
+      if (!answers) throw badRequest('질문의 답이 올바르지 않아요.')
       const preferredSource = parsePreferredSource(body.preferredMap)
 
       const dayStart = Date.parse(`${targetDate}T00:00:00Z`) + timezoneOffset * MINUTE_MS

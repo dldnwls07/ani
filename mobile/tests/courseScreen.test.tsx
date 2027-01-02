@@ -165,7 +165,7 @@ it('does not ask when today is used up', async () => {
   await open({ remaining: 0, preferences: EMPTY_PREFERENCES })
   expect(screen.getByText(/내일 다시/)).toBeOnTheScreen()
   await skipToSummary()
-  await press('오늘은 다 썼어요')
+  await press('코스 추천받기')
   expect(recommend).not.toHaveBeenCalled()
   expect(screen.getByText(/내일 다시/)).toBeOnTheScreen()
 })
@@ -196,7 +196,7 @@ async function openResult() {
 
 it('shows the other courses and says when there are fewer than three', async () => {
   await openResult()
-  expect(screen.getByText(/2개뿐/)).toBeOnTheScreen()
+  expect(screen.getByText(/코스는 2개/)).toBeOnTheScreen()
   await press('2. 전시')
   expect(screen.getByText('성수 전시')).toBeOnTheScreen()
   expect(screen.queryByText('성수 산책')).toBeNull()
@@ -205,7 +205,7 @@ it('shows the other courses and says when there are fewer than three', async () 
 it('puts a place from the list into the course without using the AI', async () => {
   await openResult()
   await fireEvent.press(screen.getAllByRole('button', { name: '다른 곳 보기' })[1])
-  expect(screen.getByText(/먹고 싶다고 한 음식/)).toBeOnTheScreen()
+  expect(screen.getByText(/고른 음식을 파는 식당/)).toBeOnTheScreen()
   expect(screen.getByText(/직접 확인해 주세요/)).toBeOnTheScreen()
   expect(nearby).toHaveBeenCalledWith('성수동', 'CAFE', ['KOREAN'])
   await fireEvent.press(screen.getByText('식당'))
@@ -213,7 +213,7 @@ it('puts a place from the list into the course without using the AI', async () =
   expect(screen.getByText('새로운카페')).toBeOnTheScreen()
   expect(screen.queryByText('어니언 성수')).toBeNull()
   expect(swap).not.toHaveBeenCalled()
-  expect(screen.queryByText(/먹고 싶다고 한 음식/)).toBeNull()
+  expect(screen.queryByText(/고른 음식을 파는 식당/)).toBeNull()
 })
 
 it('asks the AI for one place and keeps the remaining count when nothing was found', async () => {
@@ -278,20 +278,20 @@ it('accepts custom other answers in multi- and single-select questions and forwa
   await press('다음')
   await press('건너뛰기')
 
-  await press('기타 (직접 쓰기)')
-  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '빈티지한')
+  await press('기타')
+  await fireEvent.changeText(screen.getByLabelText('직접 입력'), '빈티지한')
   await press('다음')
 
-  await press('기타 (직접 쓰기)')
-  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '브런치')
+  await press('기타')
+  await fireEvent.changeText(screen.getByLabelText('직접 입력'), '브런치')
   await press('다음')
 
-  await press('기타 (직접 쓰기)')
-  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '3만 원 안쪽')
+  await press('기타')
+  await fireEvent.changeText(screen.getByLabelText('직접 입력'), '3만 원 안쪽')
   await press('다음')
 
-  await press('기타 (직접 쓰기)')
-  await fireEvent.changeText(screen.getByLabelText('직접 쓰기'), '자전거')
+  await press('기타')
+  await fireEvent.changeText(screen.getByLabelText('직접 입력'), '자전거')
   await press('다음')
 
   expect(screen.getByRole('button', { name: '분위기 빈티지한, 바꾸기' })).toBeOnTheScreen()

@@ -71,8 +71,8 @@ function withItem(
   }
 }
 
-const SWAP_FAILED = '장소를 바꾸지 못했습니다.'
-const FAILED = '데이트 코스를 만들지 못했습니다.'
+const SWAP_FAILED = '장소를 바꾸지 못했어요.'
+const FAILED = '데이트 코스를 만들지 못했어요.'
 
 /** Changes when the state is cleared, so a course that arrives after signing out is dropped. */
 let run = 0

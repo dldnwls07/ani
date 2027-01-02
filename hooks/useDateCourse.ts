@@ -20,7 +20,7 @@ async function saveStop(
   owner: Pick<NewSchedule, 'coupleId' | 'creatorId'>
 ): Promise<Result<unknown>> {
   const range = getTimeRange(day, item.time, item.endTime)
-  if (!range) return { data: null, error: `올바르지 않은 시간 형식(${item.time})` }
+  if (!range) return { data: null, error: `시간을 읽을 수 없어요 (${item.time})` }
   return attempt(
     () =>
       scheduleUseCase.createSchedule({
@@ -79,7 +79,7 @@ export function useDateCourse() {
     if (!recommendation || !course || !userId || !coupleId) return
     if (saving || planner.isSwapping || planner.isSaved) return
     if (!parsedDate) {
-      setSaveError('올바른 날짜를 선택해 주세요.')
+      setSaveError('날짜를 다시 골라 주세요.')
       return
     }
     setSaving(true)
@@ -98,7 +98,7 @@ export function useDateCourse() {
     if (savedCount > 0) useScheduleRevision.getState().bump()
     if (failures.length > 0) {
       setSaveError(
-        `일정 저장에 실패했습니다 (${savedCount}/${course.items.length}건 저장됨): ${failures[0]}`
+        `일정을 다 담지 못했어요 (${course.items.length}개 중 ${savedCount}개 담음): ${failures[0]}`
       )
       return
     }

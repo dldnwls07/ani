@@ -90,5 +90,5 @@ export const databaseCourseQuota: CourseQuota = {
 /** The model is only called when the remaining quota could be checked or counted. */
 export function throwQuotaUnavailable(error: unknown): never {
   console.error('[CourseQuota] Check failed:', error)
-  throw new PlannerError('남은 횟수를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.', 503)
+  throw new PlannerError('남은 횟수를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
 }

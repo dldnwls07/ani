@@ -37,7 +37,7 @@ export interface GeminiClient {
 function getValidatedApiKey(): string {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey || apiKey === 'your-gemini-api-key' || apiKey.includes('your_')) {
-    throw new GeminiClientError('Gemini API 키가 설정되지 않았습니다.', 503)
+    throw new GeminiClientError('Gemini API 키가 설정되지 않았어요.', 503)
   }
   return apiKey
 }
@@ -64,15 +64,15 @@ async function callModel(
       })
       return response.text ?? ''
     } catch (err: unknown) {
-      if (signal.aborted) throw new GeminiClientError('AI 응답 시간이 초과되었습니다.', 504)
+      if (signal.aborted) throw new GeminiClientError('AI 응답이 너무 오래 걸려요. 다시 시도해 주세요.', 504)
       console.error('[GeminiClient] API call failed:', err)
       if (err instanceof ApiError && (err.status === 429 || err.status >= 500)) {
         throw new GeminiClientError(
-          'AI 서비스가 지금 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+          'AI 서비스가 지금 요청을 처리할 수 없어요. 잠시 후 다시 시도해 주세요.',
           503
         )
       }
-      throw new GeminiClientError('AI 응답 생성 중 오류가 발생했습니다.', 502)
+      throw new GeminiClientError('AI 응답 생성 중 문제가 생겼어요.', 502)
     }
   })
 }

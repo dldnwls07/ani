@@ -142,8 +142,8 @@ export async function verifyStops(
     // Says so when it was time that ran out, not the map services.
     getRemainingMs(deadlineMs)
     throw found.some(({ check }) => check.quotaExceeded)
-      ? new PlannerError('장소 검색 API 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.', 429)
-      : new PlannerError('장소 검증 API 호출에 실패했습니다. 잠시 후 다시 시도해 주세요.', 503)
+      ? new PlannerError('장소 검색 API 한도를 넘었어요. 잠시 후 다시 시도해 주세요.', 429)
+      : new PlannerError('장소 검증 API 호출에 실패했어요. 잠시 후 다시 시도해 주세요.', 503)
   }
 
   const places = found.map(({ check }) => check.matched).filter((p): p is PlaceResult => p !== null)

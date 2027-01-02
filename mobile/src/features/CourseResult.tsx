@@ -103,19 +103,19 @@ export function CourseResult({ remaining }: CourseResultProps) {
         )}
         {courses.length < COURSES_PER_RECOMMENDATION && !isLocked && (
           <Txt variant="bodySm" color={colors.inkSoft}>
-            지도에서 확인된 코스가 {courses.length}개뿐이라 그것만 보여드려요.
+            지도에서 확인된 코스는 {courses.length}개예요.
           </Txt>
         )}
         {lacksMeal(result, planner.answers?.foods ?? []) && !isLocked && (
           <Txt variant="bodySm" color={colors.inkSoft}>
-            먹고 싶다고 한 음식을 파는 곳은 확인하지 못했어요. ‘다른 곳 보기’의 식당 목록에서 골라 보세요.
+            고른 음식을 파는 식당은 찾지 못했어요. ‘다른 곳 보기’에서 직접 골라 보세요.
           </Txt>
         )}
         <View style={styles.heading}>
           <View style={styles.headerRow}>
             <Badge
               icon="verified"
-              label="실제 장소 확인됨"
+              label="지도에서 확인한 장소"
               background={colors.successTint}
               color={colors.onSuccessTint}
             />
@@ -147,7 +147,7 @@ export function CourseResult({ remaining }: CourseResultProps) {
           ))}
         </View>
         <Txt variant="bodySm" color={colors.inkSoft}>
-          예산은 참고용이에요. 가격과 영업시간은 가기 전에 확인해 주세요.
+          예산은 참고만 했어요. 가격과 영업시간은 가기 전에 확인해 주세요.
         </Txt>
       </Screen>
       <StopSheet
