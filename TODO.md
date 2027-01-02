@@ -152,6 +152,12 @@
 - [ ] Figma에 반영: 코스 탭(질문, 답 확인, 결과, 장소 바꾸기 시트), 캘린더 경로 버튼
 - [ ] 보고만 함(새 기능): AI가 추가로 묻는 질문, 영업 여부 확인, 네이버 지도 경로(여러 곳을 잇는 공식 링크를 확인하지 못함)
 
+### Phase 19: 웹 UI 및 웹 잔재 제거 (2027-01-02)
+- [x] Next.js 웹 페이지(`app/` 웹 라우트·레이아웃·CSS), `components/`, `hooks/useSessionSync.ts`, Tailwind·PostCSS 설정 삭제 (`app/api/`만 유지)
+- [x] 루트 및 `mobile/` 웹 전용 의존성(`framer-motion`, `lucide-react`, `tailwindcss`, `postcss`, `autoprefixer`, `react-native-web`, `react-dom`)과 Expo Web 분기·설정 제거
+- [x] `eslint.config.mjs` 및 `tests/unit/mobile-only-architecture.test.ts`로 모바일 전용 + API 서버 구조 강제
+- [x] `AGENTS.md`, `.agents/GEMINI.md`, `.agents/rules/ai-team-standards.md`, `PLAN.md`, `README.md`, `docs/*`를 모바일 전용 기준으로 정비
+
 ### 아키텍처·문서 정비 (완료 ✅)
 - [x] Realtime/Auth 경계 정리(`IRealtimeClient`, `AuthUseCase` 라이프사이클), ESLint 직접 Supabase 참조 차단, 코드 주석 영문 통일 및 `AGENTS.md`·`PLAN.md` 최신화 (2027-01-01)
 
