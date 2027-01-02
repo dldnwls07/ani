@@ -27,6 +27,8 @@ const QUESTIONS: Record<SurveyStep, { name: string; title: string; hint?: string
   transport: { name: '이동', title: '어떻게 다녀요?' },
 }
 
+const USED_UP = '오늘 추천을 모두 썼어요. 내일 다시 받을 수 있어요.'
+
 type Survey = ReturnType<typeof useCourseSurvey>
 
 export function CourseSurvey({ setup }: { setup: CourseSetup }) {
@@ -63,6 +65,8 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
         </Txt>
         {question.hint && <Txt color={colors.inkSoft}>{question.hint}</Txt>}
       </View>
+      {/* Said before the questions, not after six answers. */}
+      <Notice message={step === 'date' && setup.remaining === 0 ? USED_UP : null} />
       <Answer step={step} survey={survey} partnerAvoid={setup.partnerAvoid} />
     </Screen>
   )
@@ -233,7 +237,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
           이대로 찾아볼까요?
         </Txt>
         <Txt color={colors.inkSoft}>
-          {isUsedUp ? '오늘 추천을 모두 썼어요. 내일 다시 받을 수 있어요.' : '바꾸고 싶은 답을 누르세요.'}
+          {isUsedUp ? USED_UP : '바꾸고 싶은 답을 누르세요.'}
         </Txt>
       </View>
       <Notice message={survey.error} />

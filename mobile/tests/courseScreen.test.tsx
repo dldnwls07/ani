@@ -90,6 +90,7 @@ it('keeps the answers and the reason when a course cannot be made', async () => 
 
 it('does not ask when today is used up', async () => {
   await open({ remaining: 0 })
+  expect(screen.getByText(/내일 다시/)).toBeTruthy()
   await skipToSummary()
   await press('오늘은 다 썼어요')
   expect(recommend).not.toHaveBeenCalled()
