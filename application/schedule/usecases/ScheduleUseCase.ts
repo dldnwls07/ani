@@ -39,7 +39,7 @@ function pickOccurrenceChanges({
 export class ScheduleUseCase {
   constructor(private readonly scheduleRepository: IScheduleRepository) {}
 
-  async getSchedules(coupleId: UUID, range: DateRange): Promise<Result<Schedule[]>> {
+  async getSchedules(coupleId: UUID, range: DateRange): Promise<Result<readonly Schedule[]>> {
     const { data, error } = await this.scheduleRepository.findByRange(coupleId, range)
     return error !== null ? { data: null, error } : { data: expandSchedules(data, range), error }
   }

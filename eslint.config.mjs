@@ -143,13 +143,24 @@ const eslintConfig = [
     },
   },
   {
-    files: [
-      'app/**/*.ts',
-      'app/**/*.tsx',
-      'components/**/*.ts',
-      'components/**/*.tsx',
-      'hooks/useSessionSync.ts',
-    ],
+    files: ['app/**/*.ts', 'app/**/*.tsx', 'components/**/*.ts', 'components/**/*.tsx'],
+    ignores: ['app/api/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/infrastructure/*', '@supabase/*'],
+              message: 'Screens get everything from hooks and never touch the infrastructure layer.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['app/api/**/*.ts', 'hooks/useSessionSync.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -158,7 +169,29 @@ const eslintConfig = [
             {
               group: ['@/infrastructure/supabase/*', '@supabase/*'],
               message:
-                'UI and web hooks must not access Supabase directly; use application use cases or domain ports.',
+                'Routes and web hooks must not access Supabase directly; use application use cases or domain ports.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['mobile/src/**/*.ts', 'mobile/src/**/*.tsx'],
+    // Sets the runtime config before anything else loads.
+    ignores: ['mobile/src/bootstrap.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/infrastructure/*', '@supabase/*', '@google/genai'],
+              message: 'Screens get everything from hooks and never touch the infrastructure layer.',
+            },
+            {
+              group: ['@/app/*', '@/components/*', 'next', 'next/*'],
+              message: 'The mobile app has its own screens.',
             },
           ],
         },

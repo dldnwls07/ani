@@ -5,11 +5,11 @@ import { User } from '@/domain/user/entities/User'
 import { Result, UUID } from '@/domain/shared/types'
 
 export interface AuthSession {
-  accessToken: string
-  user: {
-    id: UUID
-    email?: string
-    userMetadata?: Record<string, unknown>
+  readonly accessToken: string
+  readonly user: {
+    readonly id: UUID
+    readonly email?: string
+    readonly userMetadata?: Record<string, unknown>
   }
 }
 
@@ -24,16 +24,16 @@ export type AuthStateChangeEvent =
 
 /** What a native provider dialog returns, as opposed to the browser redirect. */
 export interface ProviderIdToken {
-  provider: SocialProvider
-  token: string
+  readonly provider: SocialProvider
+  readonly token: string
   /** Unhashed value; the token carries its SHA-256. */
-  nonce: string
+  readonly nonce: string
   /** Apple sends the name on the first authorization only, and never inside the token. */
-  fullName?: string
+  readonly fullName?: string
 }
 
 export interface OAuthRedirectResult {
-  url?: string
+  readonly url?: string
 }
 
 export interface IAuthRepository {

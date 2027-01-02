@@ -24,23 +24,23 @@ export const SWAPS_PER_RECOMMENDATION = 3
 
 /** Lasting tastes of one person, saved and filled in the next time. */
 export interface DatePreferences {
-  moods: CourseMood[]
-  foods: CourseFood[]
-  avoid: string
-  budget: CourseBudget | null
-  transport: CourseTransport | null
+  readonly moods: readonly CourseMood[]
+  readonly foods: readonly CourseFood[]
+  readonly avoid: string
+  readonly budget: CourseBudget | null
+  readonly transport: CourseTransport | null
 }
 
 export interface SavedDatePreferences extends DatePreferences {
-  userId: UUID
+  readonly userId: UUID
 }
 
 /** Everything a course is made from. An empty answer means the question was skipped. */
 export interface CourseAnswers extends DatePreferences {
-  timeSlot: CourseTimeSlot | null
-  area: string
+  readonly timeSlot: CourseTimeSlot | null
+  readonly area: string
   /** What the other partner avoids, taken from their saved preferences. */
-  partnerAvoid: string
+  readonly partnerAvoid: string
 }
 
 export const EMPTY_PREFERENCES: DatePreferences = {

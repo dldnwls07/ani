@@ -19,18 +19,18 @@ import { UUID, Result } from '@/domain/shared/types'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 
 export interface SwapRequest {
-  id: RecommendationId
-  course: DateCourse
-  itemIndex: number
-  wish: SwapWish
-  answers: CourseAnswers | null
+  readonly id: RecommendationId
+  readonly course: DateCourse
+  readonly itemIndex: number
+  readonly wish: SwapWish
+  readonly answers: CourseAnswers | null
 }
 
 /** The new place, or why there is none. A use is counted either way. */
 export interface SwapOutcome {
-  item: DateCourseItem | null
-  message: string | null
-  swapsLeft: number
+  readonly item: DateCourseItem | null
+  readonly message: string | null
+  readonly swapsLeft: number
 }
 
 const MAX_WISHLIST_HINTS = 10

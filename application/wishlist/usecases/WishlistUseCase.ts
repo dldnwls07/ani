@@ -8,7 +8,7 @@ import { Result, UUID } from '@/domain/shared/types'
 export class WishlistUseCase {
   constructor(private readonly wishlistRepository: IWishlistRepository) {}
 
-  async getWishlist(coupleId: UUID): Promise<Result<WishItem[]>> {
+  async getWishlist(coupleId: UUID): Promise<Result<readonly WishItem[]>> {
     return this.wishlistRepository.findByCoupleId(coupleId)
   }
 

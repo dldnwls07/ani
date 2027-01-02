@@ -190,7 +190,7 @@ function Choices<T extends string>({
   onChange,
 }: {
   labels: Record<T, string>
-  selected: T[]
+  selected: readonly T[]
   onChange: (selected: T[]) => void
 }) {
   return (

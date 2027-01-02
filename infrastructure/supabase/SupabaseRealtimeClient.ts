@@ -18,12 +18,12 @@ interface ProfileRealtimeRow {
 }
 
 function mapProfileUpdate(row: ProfileRealtimeRow): PartnerProfileUpdate {
-  const update: PartnerProfileUpdate = {}
-  if ('status_message' in row) update.statusMessage = row.status_message
-  if ('status_updated_at' in row) update.statusUpdatedAt = row.status_updated_at
-  if ('nickname' in row) update.nickname = row.nickname
-  if ('avatar_url' in row) update.avatarUrl = row.avatar_url
-  return update
+  return {
+    ...('status_message' in row && { statusMessage: row.status_message }),
+    ...('status_updated_at' in row && { statusUpdatedAt: row.status_updated_at }),
+    ...('nickname' in row && { nickname: row.nickname }),
+    ...('avatar_url' in row && { avatarUrl: row.avatar_url }),
+  }
 }
 
 export class SupabaseRealtimeClient implements IRealtimeClient {

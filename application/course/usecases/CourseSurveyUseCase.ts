@@ -11,10 +11,10 @@ import { Result, UUID } from '@/domain/shared/types'
 
 export interface CourseSetup {
   /** The user's answers from last time. */
-  preferences: DatePreferences
-  partnerAvoid: string
+  readonly preferences: DatePreferences
+  readonly partnerAvoid: string
   /** Courses the account can still ask for today. */
-  remaining: number
+  readonly remaining: number
 }
 
 /** The database counts a day in Korean time, wherever the phone is. */

@@ -12,7 +12,7 @@ interface Found {
 const NO_FOODS: CourseFood[] = []
 
 /** Places of an area by kind. Kept only while the screen is open, so nothing is stored. */
-export function useNearbyPlaces(area: string, kind: PlaceKind, foods: CourseFood[] = NO_FOODS) {
+export function useNearbyPlaces(area: string, kind: PlaceKind, foods: readonly CourseFood[] = NO_FOODS) {
   const [found, setFound] = useState<Partial<Record<PlaceKind, Found>>>({})
   const current = found[kind]
   const isMissing = !current

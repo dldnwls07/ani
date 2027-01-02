@@ -6,15 +6,15 @@
 export type UUID = string
 
 export interface BaseEntity {
-  id: UUID
-  createdAt: string
-  updatedAt?: string
+  readonly id: UUID
+  readonly createdAt: string
+  readonly updatedAt?: string
 }
 
 /** A half-open interval: `end` is not part of it. */
 export interface DateRange {
-  start: Date
-  end: Date
+  readonly start: Date
+  readonly end: Date
 }
 
 /**

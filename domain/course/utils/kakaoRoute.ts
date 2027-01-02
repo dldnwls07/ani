@@ -6,13 +6,13 @@ import type { CourseTransport } from '@/domain/course/entities/CourseAnswers'
 import type { Coordinates } from '@/domain/course/entities/DateCourse'
 
 export interface RouteStop extends Partial<Coordinates> {
-  name: string
+  readonly name: string
 }
 
 export interface RouteLink {
-  from: string
-  to: string
-  url: string
+  readonly from: string
+  readonly to: string
+  readonly url: string
 }
 
 const MODES: Record<CourseTransport, string> = { WALK: 'walk', TRANSIT: 'traffic', CAR: 'car' }
@@ -21,7 +21,7 @@ const MAX_STOPS = 7
 
 /** One link for the whole route, or one for each part when KakaoMap cannot show it at once. */
 export function getKakaoRouteLinks(
-  stops: RouteStop[],
+  stops: readonly RouteStop[],
   transport: CourseTransport | null
 ): RouteLink[] {
   const mode = MODES[transport ?? 'WALK']

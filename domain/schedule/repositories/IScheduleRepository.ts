@@ -10,7 +10,7 @@ export interface IScheduleRepository {
    * Stored schedules that can matter for the range: those overlapping it, every series that began
    * before its end, and the exceptions of series. `expandSchedules` turns them into occurrences.
    */
-  findByRange(coupleId: UUID, range: DateRange): Promise<Result<Schedule[]>>
+  findByRange(coupleId: UUID, range: DateRange): Promise<Result<readonly Schedule[]>>
   create(schedule: NewSchedule): Promise<Result<Schedule>>
   update(id: UUID, changes: ScheduleUpdate): Promise<Result<Schedule>>
   delete(id: UUID): Promise<Result<void>>

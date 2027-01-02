@@ -9,12 +9,12 @@ import type { Result } from '@/domain/shared/types'
 export class PlaceSearchUseCase {
   constructor(private readonly apiClient: IApiClient) {}
 
-  findNearby(area: string, kind: PlaceKind, foods: CourseFood[]): Promise<Result<Place[]>> {
+  findNearby(area: string, kind: PlaceKind, foods: readonly CourseFood[]): Promise<Result<readonly Place[]>> {
     return this.request('/api/places/nearby', { area, kind, foods })
   }
 
   /** In the order of the names, with null for the ones not on the map. */
-  locate(names: string[]): Promise<Result<(Place | null)[]>> {
+  locate(names: readonly string[]): Promise<Result<readonly (Place | null)[]>> {
     return this.request('/api/places/locate', { names })
   }
 

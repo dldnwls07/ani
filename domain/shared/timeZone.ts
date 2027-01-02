@@ -1,8 +1,18 @@
 // ============================================================
 // Wall-clock arithmetic in an IANA time zone (Domain layer).
-// A "wall clock" is a Date whose UTC fields hold the local date and time of the zone, so days and
-// months can be added without daylight-saving jumps.
 // ============================================================
+
+declare const wallClockBrand: unique symbol
+
+/**
+ * A Date whose UTC fields hold the local date and time of a zone, so days and months can be added
+ * without daylight-saving jumps. It is not an instant, and the type keeps the two apart.
+ */
+export type WallClock = Date & { readonly [wallClockBrand]: true }
+
+export function shiftWallClock(wallClock: WallClock, ms: number): WallClock {
+  return new Date(wallClock.getTime() + ms) as WallClock
+}
 
 export function getDeviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -33,7 +43,7 @@ function getFormatter(timeZone: string): Intl.DateTimeFormat {
   return formatter
 }
 
-export function toWallClock(instant: Date, timeZone: string): Date {
+export function toWallClock(instant: Date, timeZone: string): WallClock {
   const parts: Record<string, number> = {}
   for (const { type, value } of getFormatter(timeZone).formatToParts(instant)) {
     parts[type] = Number(value)
@@ -48,10 +58,10 @@ export function toWallClock(instant: Date, timeZone: string): Date {
       parts.second,
       instant.getUTCMilliseconds()
     )
-  )
+  ) as WallClock
 }
 
-export function fromWallClock(wallClock: Date, timeZone: string): Date {
+export function fromWallClock(wallClock: WallClock, timeZone: string): Date {
   const offsetAt = (instant: Date) => toWallClock(instant, timeZone).getTime() - instant.getTime()
   // The offset at the guess can be the one before a clock change, so it is looked up once more.
   const guess = new Date(wallClock.getTime() - offsetAt(wallClock))
