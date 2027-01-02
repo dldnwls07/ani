@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { parseRecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import { createTestDb, runAs, SCHEMA_SQL, USER_A, USER_B } from './testDb'
 
 const MIGRATIONS = path.resolve(__dirname, '../../supabase/migrations')
@@ -56,6 +57,31 @@ describe('recurring schedules', () => {
       runAs(db, USER_B, `UPDATE schedules SET color = '${color}' WHERE id = '${SERIES}' RETURNING color`)
     expect(await paint('BLUE')).toMatchObject({ ok: true, rows: [{ color: 'BLUE' }] })
     expect(await paint('#123456')).toMatchObject({ ok: false })
+  })
+
+  it('accepts exactly the rules the app can read', async () => {
+    await runAs(db, USER_A, insertSeries('SHARED'))
+    const values = [
+      'FREQ=DAILY',
+      'FREQ=WEEKLY;INTERVAL=2;UNTIL=20271231',
+      'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10',
+      'FREQ=MONTHLY;INTERVAL=3;BYDAY=-1FR',
+      'FREQ=DAILY;BYDAY=MO',
+      'FREQ=WEEKLY;BYDAY=2MO',
+      'FREQ=WEEKLY;BYDAY=XX',
+      'FREQ=MONTHLY;BYDAY=SA',
+      'FREQ=MONTHLY;BYDAY=5SA',
+      'FREQ=DAILY;COUNT=0',
+      'FREQ=DAILY;UNTIL=20270101;COUNT=3',
+    ]
+    for (const value of values) {
+      const { ok } = await runAs(
+        db,
+        USER_A,
+        `UPDATE schedules SET recurrence_rule = '${value}' WHERE id = '${SERIES}'`
+      )
+      expect([value, ok]).toEqual([value, parseRecurrenceRule(value) !== null])
+    }
   })
 
   it('gives an occurrence the privacy of its series, whatever the client sends', async () => {

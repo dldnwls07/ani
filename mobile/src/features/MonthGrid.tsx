@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar, type CalendarView } from '@/hooks/useCalendar'
 import { type MonthItem } from '@/hooks/monthLayout'
+import { WEEKDAY_LABELS } from '@/hooks/recurrenceLabels'
 import { getHolidayName } from '@/domain/shared/holidays'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { Button, IconButton, Txt } from '../ui/primitives'
@@ -10,7 +11,6 @@ import { borders, colors, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { MonthBars, monthCellHeight } from './MonthBars'
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 type Calendar = ReturnType<typeof useCalendar>
 
 const MONTH_STEP = { previous: '이전 달', next: '다음 달' }
@@ -81,7 +81,7 @@ export function MonthGrid(props: MonthGridProps) {
   return (
     <View style={isPicker && styles.picker}>
       <View style={styles.weekdays}>
-        {WEEKDAYS.map((weekday, index) => (
+        {WEEKDAY_LABELS.map((weekday, index) => (
           <Txt
             key={weekday}
             variant="labelSm"
