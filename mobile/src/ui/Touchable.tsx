@@ -14,6 +14,8 @@ export function Touchable({ disabled, busy, style, accessibilityState, ...props 
   return (
     <Pressable
       {...props}
+      // Android otherwise fades the border, fill and label separately, so their overlaps show.
+      needsOffscreenAlphaCompositing
       accessibilityState={{ ...accessibilityState, disabled: blocked, busy: Boolean(busy) }}
       disabled={blocked}
       style={({ pressed }) => [

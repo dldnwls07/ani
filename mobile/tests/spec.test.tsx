@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native'
-import { AccessibilityInfo, Animated, Insets, StyleSheet } from 'react-native'
-import { Button, Chip, Field, IconButton, Segmented, SwitchRow } from '../src/ui/primitives'
+import { AccessibilityInfo, Animated, Insets, PixelRatio, Platform, StyleSheet } from 'react-native'
+import { Button, Chip, Field, IconButton, Segmented, SwitchRow, Txt } from '../src/ui/primitives'
 import { isDismissDrag, Sheet } from '../src/ui/Sheet'
 import { colors, MIN_TOUCH_TARGET, ownerMeta, scheduleColors, typography } from '../src/ui/theme'
 
@@ -110,5 +110,21 @@ describe('opening a sheet', () => {
     await unmount()
     jest.restoreAllMocks()
     jest.useRealTimers()
+  })
+})
+
+describe('capped text on Android', () => {
+  it.each([
+    [1.5, 16 / 1.5],
+    [1, 16],
+  ])('keeps the line in proportion at a font scale of %s', async (scale, lineHeight) => {
+    jest.replaceProperty(Platform, 'OS', 'android')
+    jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(scale)
+    await render(
+      <Txt variant="labelSm" maxFontSizeMultiplier={1}>
+        막대
+      </Txt>
+    )
+    expect(StyleSheet.flatten(screen.getByText('막대').props.style).lineHeight).toBeCloseTo(lineHeight)
   })
 })

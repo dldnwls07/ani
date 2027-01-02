@@ -1,4 +1,4 @@
-import { StyleSheet, Text, TextProps } from 'react-native'
+import { PixelRatio, Platform, StyleSheet, Text, TextProps } from 'react-native'
 import { colors, typography } from '../theme'
 
 interface TxtProps extends TextProps {
@@ -6,6 +6,13 @@ interface TxtProps extends TextProps {
   color?: string
   /** Fixed-width digits, for times, dates and counters. */
   tabular?: boolean
+}
+
+/** Android caps only the font size, so the line has to be capped here or the text sinks in its box. */
+function capLineHeight(variant: keyof typeof typography, max: number | null | undefined) {
+  const scale = PixelRatio.getFontScale()
+  if (Platform.OS !== 'android' || !max || scale <= max) return null
+  return { lineHeight: (typography[variant].lineHeight * max) / scale }
 }
 
 export function Txt({
@@ -18,7 +25,13 @@ export function Txt({
   return (
     <Text
       {...props}
-      style={[typography[variant], { color }, tabular && styles.tabular, style]}
+      style={[
+        typography[variant],
+        capLineHeight(variant, props.maxFontSizeMultiplier),
+        { color },
+        tabular && styles.tabular,
+        style,
+      ]}
     />
   )
 }

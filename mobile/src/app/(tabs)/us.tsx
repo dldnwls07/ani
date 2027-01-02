@@ -276,6 +276,6 @@ const styles = StyleSheet.create({
   firstRow: { paddingTop: 0 },
   lastRow: { paddingBottom: 0 },
   divided: { borderTopWidth: 1, borderTopColor: colors.hairline },
-  time: { width: 48, lineHeight: 22 },
+  time: { minWidth: 48, lineHeight: 22 },
   todayText: { flex: 1, gap: 2 },
 })

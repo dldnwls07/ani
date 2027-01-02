@@ -188,7 +188,7 @@ const type = (
   fontSize: number,
   lineHeight: number,
   { letterSpacing = 0, tabular = false }: { letterSpacing?: number; tabular?: boolean } = {}
-): TextStyle => ({
+): TextStyle & { lineHeight: number } => ({
   fontFamily,
   fontSize,
   lineHeight,
