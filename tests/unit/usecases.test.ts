@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
+import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { InviteCode } from '@/domain/couple/entities/Couple'
+import { IAnniversaryRepository } from '@/domain/couple/repositories/IAnniversaryRepository'
 import { WishItem } from '@/domain/wishlist/entities/WishItem'
 import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRepository'
 import { MockAuthRepository } from '@/infrastructure/mock/repositories/MockAuthRepository'
@@ -130,6 +132,35 @@ describe('CoupleUseCase', () => {
     const invalid = await useCase.matchCouple('bad')
     expect(invalid.data).toBeNull()
     expect(invalid.error).toBeTruthy()
+  })
+})
+
+describe('AnniversaryUseCase', () => {
+  const setup = () => {
+    const create = vi.fn<IAnniversaryRepository['create']>(async (item) => ({
+      data: { ...item, id: 'new' },
+      error: null,
+    }))
+    const useCase = new AnniversaryUseCase({ create, findByCoupleId: vi.fn(), delete: vi.fn() })
+    const add = (title: string, date = '2027-02-28') =>
+      useCase.addAnniversary({ coupleId: 'c', title, date, isRecurring: true })
+    return { create, add }
+  }
+
+  it('saves the title without the spaces around it', async () => {
+    const { add, create } = setup()
+    expect((await add(`  ${'가'.repeat(100)} `)).data?.title).toBe('가'.repeat(100))
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['an empty title', '   ', '2027-02-28'],
+    ['a title over 100 characters', '가'.repeat(101), '2027-02-28'],
+    ['a day that does not exist', '생일', '2027-02-29'],
+  ])('refuses %s', async (_name, title, date) => {
+    const { add, create } = setup()
+    expect((await add(title, date)).error).toBeTruthy()
+    expect(create).not.toHaveBeenCalled()
   })
 })
 

@@ -27,6 +27,7 @@ function stubFetch(status: number, payload: unknown) {
 
 afterEach(() => {
   configureRuntime({ apiBaseUrl: '' })
+  vi.useRealTimers()
 })
 
 describe('ApiClient', () => {
@@ -56,6 +57,27 @@ describe('ApiClient', () => {
       data: null,
       error: '요청이 많습니다.',
     })
+  })
+
+  it.each([
+    ['a page instead of JSON', '<html>Bad gateway</html>'],
+    ['JSON that is not an object', 'null'],
+  ])('does not take %s for an answer', async (_name, text) => {
+    vi.stubGlobal('fetch', async () => new Response(text))
+    const result = await new ApiClient(authWith('token')).post('/api/date-planner', {})
+    expect(result).toMatchObject({ data: null, error: expect.stringContaining('읽지 못했습니다') })
+  })
+
+  it('stops waiting for a server that never answers', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    )
+    const result = new ApiClient(authWith('token')).post('/api/date-planner', {})
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect((await result).error).toContain('너무 늦어')
   })
 })
 

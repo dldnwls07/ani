@@ -91,13 +91,12 @@ describe('SupabaseRealtimeClient', () => {
       old: {},
     })
     const clearedUpdate = onUpdate.mock.calls[0][0]
-    expect(clearedUpdate).toEqual({
+    expect(clearedUpdate).toStrictEqual({
       statusMessage: 'Coffee break',
       statusUpdatedAt: '2027-01-01T00:00:00.000Z',
       nickname: 'Alex',
       avatarUrl: null,
     })
-    expect('avatarUrl' in clearedUpdate).toBe(true)
 
     mockState.channelHandlers[0].handler({
       new: {
@@ -106,8 +105,7 @@ describe('SupabaseRealtimeClient', () => {
       old: {},
     })
     const partialUpdate = onUpdate.mock.calls[1][0]
-    expect(partialUpdate).toEqual({ statusMessage: 'Reading' })
-    expect('avatarUrl' in partialUpdate).toBe(false)
+    expect(partialUpdate).toStrictEqual({ statusMessage: 'Reading' })
 
     cleanup()
     expect(mockState.supabaseBrowser.removeChannel).toHaveBeenCalledWith(mockState.channel)

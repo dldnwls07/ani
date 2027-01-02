@@ -1,0 +1,158 @@
+import { act, renderHook } from '@testing-library/react-native'
+import type { Schedule } from '@/domain/schedule/entities/Schedule'
+import { useAuthStore } from '@/hooks/useAuthStore'
+import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { useScheduleForm } from '@/hooks/useScheduleForm'
+import { scheduleUseCase } from '@/infrastructure/di/usecases'
+
+jest.mock('@/infrastructure/di/usecases', () => ({
+  scheduleUseCase: {
+    createSchedule: jest.fn(),
+    updateSchedule: jest.fn(),
+    updateOccurrence: jest.fn(),
+    cancelOccurrence: jest.fn(),
+    deleteSchedule: jest.fn(),
+    getSeries: jest.fn(),
+  },
+}))
+
+const useCase = jest.mocked(scheduleUseCase)
+const schedule = (changes: Partial<Schedule> = {}): Schedule => ({
+  id: 's',
+  coupleId: 'couple',
+  creatorId: 'me',
+  title: '저녁',
+  startDatetime: new Date(2027, 0, 5, 18).toISOString(),
+  endDatetime: new Date(2027, 0, 5, 20).toISOString(),
+  isAllDay: false,
+  scheduleType: 'SHARED',
+  createdAt: '2027-01-01T00:00:00Z',
+  ...changes,
+})
+const occurrence = (changes: Partial<Schedule> = {}) =>
+  schedule({ recurrenceRule: 'FREQ=WEEKLY', timeZone: 'Asia/Seoul', originalDate: '2027-01-05', ...changes })
+
+async function setup() {
+  const { result } = await renderHook(() => useScheduleForm(new Date(2027, 0, 5)))
+  /** Runs one step on the form as it is now. */
+  const run = (step: (form: typeof result.current) => unknown) =>
+    act(async () => void (await step(result.current)))
+  return { form: () => result.current, run }
+}
+
+beforeEach(() => {
+  useAuthStore.setState({ user: { id: 'me' } as never })
+  useCoupleStore.setState({ couple: { id: 'couple' } as never })
+  for (const method of Object.values(useCase)) {
+    jest.mocked(method as jest.Mock).mockResolvedValue({ data: schedule(), error: null })
+  }
+})
+
+describe('a new schedule', () => {
+  it('needs a title, then saves it for both and closes', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openAdd())
+    expect(form().canSave).toBe(false)
+    await run((f) => f.setTitle('  영화 '))
+    await run((f) => f.save())
+    expect(useCase.createSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '영화', coupleId: 'couple', creatorId: 'me', scheduleType: 'SHARED', attendee: 'BOTH' })
+    )
+    expect(form().isOpen).toBe(false)
+  })
+
+  it('can be private', async () => {
+    const { run } = await setup()
+    await run((f) => f.openAdd())
+    await run((f) => f.setTitle('선물 사기'))
+    await run((f) => f.togglePrivate())
+    await run((f) => f.save())
+    expect(useCase.createSchedule.mock.calls[0][0].scheduleType).toBe('PRIVATE')
+  })
+
+  it('is not sent while it ends before it starts or stops repeating before it begins', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openAdd())
+    await run((f) => f.setTitle('여행'))
+    await run((f) => f.times.setEndDate(new Date(2027, 0, 3)))
+    await run((f) => f.save())
+    expect(form().error).toContain('종료가 시작보다')
+
+    await run((f) => f.times.setEndDate(new Date(2027, 0, 6)))
+    await run((f) => f.repeat?.setRule({ frequency: 'WEEKLY', interval: 1, until: '2020-01-01' }))
+    await run((f) => f.save())
+    expect(form().error).toContain('반복 종료일')
+    expect(useCase.createSchedule).not.toHaveBeenCalled()
+  })
+
+  it('stays open with the reason when saving fails, even by an exception', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openAdd())
+    await run((f) => f.setTitle('영화'))
+    useCase.createSchedule.mockRejectedValue(new Error('offline'))
+    await run((f) => f.save())
+    expect(form()).toMatchObject({ isOpen: true, title: '영화', pending: null, canSave: true })
+    expect(form().error).toContain('일정 등록에 실패했습니다')
+  })
+})
+
+describe('an existing schedule', () => {
+  it('cannot be hidden again once shared, or deleted by the partner', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(schedule({ creatorId: 'partner' })))
+    expect(form()).toMatchObject({ canChangePrivacy: false, canDelete: false })
+    await run((f) => f.save())
+    expect(useCase.updateSchedule.mock.calls[0][1]).not.toHaveProperty('scheduleType')
+  })
+
+  it('stays HIDDEN when something else changes', async () => {
+    const { run } = await setup()
+    await run((f) => f.openEdit(schedule({ scheduleType: 'HIDDEN' })))
+    await run((f) => f.setNotes('메모'))
+    await run((f) => f.save())
+    expect(useCase.updateSchedule).toHaveBeenCalledWith(
+      's',
+      expect.objectContaining({ description: '메모', scheduleType: 'HIDDEN' })
+    )
+  })
+})
+
+describe('one day of a repeating schedule', () => {
+  it('changes only that day by default, and the whole series when asked', async () => {
+    const series = occurrence({ title: '운동', originalDate: undefined })
+    useCase.getSeries.mockResolvedValue({ data: series, error: null })
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(occurrence()))
+    expect(form().repeat).toBeNull()
+    await run((f) => f.save())
+    expect(useCase.updateOccurrence).toHaveBeenCalledTimes(1)
+    expect(useCase.updateOccurrence.mock.calls[0][2]).not.toHaveProperty('recurrenceRule')
+
+    await run((f) => f.openEdit(occurrence()))
+    await run((f) => f.chooseScope('series'))
+    expect(form().title).toBe('운동')
+    await run((f) => f.save())
+    expect(useCase.updateSchedule).toHaveBeenCalledWith(
+      's',
+      expect.objectContaining({ recurrenceRule: 'FREQ=WEEKLY' })
+    )
+  })
+
+  it('ignores a series that arrives after another schedule was opened', async () => {
+    let finish: (loaded: { data: Schedule; error: null }) => void = () => {}
+    useCase.getSeries.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(occurrence()))
+    await run((f) => f.openEdit(schedule({ id: 'other' })))
+    await run(() => finish({ data: occurrence(), error: null }))
+    expect(form()).toMatchObject({ canEditSeries: false, canChooseScope: false })
+  })
+
+  it('says why the series could not be loaded', async () => {
+    useCase.getSeries.mockRejectedValue(new Error('offline'))
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(occurrence()))
+    expect(form().error).toMatch(/^반복 일정을 불러오지 못했습니다: (?!null)/)
+    expect(form().canDelete).toBe(false)
+  })
+})
