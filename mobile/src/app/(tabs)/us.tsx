@@ -13,9 +13,8 @@ import { getScheduleKey, getScheduleShortTime } from '@/hooks/scheduleLabels'
 import { useSchedules } from '@/hooks/useSchedules'
 import { useMyStatus, useSignOut } from '@/hooks/useSessionActions'
 import { STATUS_LABELS, type StatusLabel } from '@/hooks/statusLabels'
-import { useOpenCourse } from '../../features/useOpenCourse'
 import { useToday } from '../../features/useToday'
-import { Icon, IconName } from '../../ui/Icon'
+import type { IconName } from '../../ui/Icon'
 import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { ChipRow } from '../../ui/ChipRow'
 import { Screen } from '../../ui/Screen'
@@ -72,7 +71,6 @@ export default function UsScreen() {
         <DaysTogetherCard connectionDate={couple.connectionDate} />
         <StatusCard partner={partner} />
         <TodayCard />
-        <PlannerCard />
       </Screen>
       <SettingsSheet visible={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </>
@@ -228,25 +226,6 @@ function TodayCard() {
   )
 }
 
-function PlannerCard() {
-  const openCourse = useOpenCourse()
-  return (
-    <Card style={styles.planner}>
-      <View style={styles.plannerTitle}>
-        <Icon name="explore" size={20} color={colors.onCharcoal} />
-        <Txt variant="titleLg" color={colors.onCharcoal} style={styles.shrink}>
-          오늘 빈 시간에 맞춘 데이트 코스
-        </Txt>
-      </View>
-      <Button
-        kind="outline"
-        label="코스 추천받기"
-        onPress={() => openCourse(new Date())}
-      />
-    </Card>
-  )
-}
-
 function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const paddingBottom = useSheetBottomPadding()
   const { signingOut, error, signOut } = useSignOut()
@@ -297,6 +276,4 @@ const styles = StyleSheet.create({
   divided: { borderTopWidth: 1, borderTopColor: colors.hairline },
   time: { width: 48, lineHeight: 22 },
   todayText: { flex: 1, gap: 2 },
-  planner: { backgroundColor: colors.charcoal, borderColor: colors.charcoal },
-  plannerTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 })
