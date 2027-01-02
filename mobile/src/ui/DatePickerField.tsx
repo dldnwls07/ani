@@ -5,7 +5,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import { Icon } from './Icon'
-import { Button, Field, IconButton, Txt } from './primitives'
+import { Button, IconButton, Txt } from './primitives'
 import { Sheet, useSheetBottomPadding } from './Sheet'
 import { colors, radius, space } from './theme'
 import { Touchable } from './Touchable'
@@ -40,19 +40,6 @@ export function DatePickerField({
   const [open, setOpen] = useState(false)
   const [draftDate, setDraftDate] = useState<Date>(() => toDateValue(value, maximumDate ?? new Date()))
   const bottomPadding = useSheetBottomPadding(space.lg)
-
-  if (Platform.OS === 'web') {
-    return (
-      <Field
-        label={label}
-        icon="calendar_today"
-        placeholder="2025-01-01"
-        maxLength={10}
-        value={value}
-        onChangeText={onChange}
-      />
-    )
-  }
 
   const parsed = parseLocalDateString(value)
   const displayText = parsed ? format(parsed, 'yyyy년 M월 d일', { locale: ko }) : ''

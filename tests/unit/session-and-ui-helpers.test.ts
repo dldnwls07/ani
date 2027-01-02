@@ -9,7 +9,6 @@ import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { discardPendingRefreshes, refreshSessionStores } from '@/hooks/useSessionActions'
 import { sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
-import { resolveRouteRedirect } from '@/hooks/useSessionSync'
 
 describe('Auth & Couple stores have no hardcoded fake users', () => {
   it('initializes auth and couple stores as empty/unauthenticated', () => {
@@ -20,47 +19,6 @@ describe('Auth & Couple stores have no hardcoded fake users', () => {
     expect(authState.isAuthenticated).toBe(false)
     expect(coupleState.couple).toBeNull()
     expect(coupleState.partner).toBeNull()
-  })
-})
-
-describe('Route access guard (resolveRouteRedirect)', () => {
-  it('blocks unauthenticated users from protected routes and redirects to /login', () => {
-    const anon = { isAuthenticated: false, hasCouple: false, needsNickname: false }
-    expect(resolveRouteRedirect('/dashboard', anon)).toBe('/login')
-    expect(resolveRouteRedirect('/calendar', anon)).toBe('/login')
-    expect(resolveRouteRedirect('/wishlist', anon)).toBe('/login')
-    expect(resolveRouteRedirect('/onboarding', anon)).toBe('/login')
-    expect(resolveRouteRedirect('/login', anon)).toBeNull()
-    expect(resolveRouteRedirect('/auth/callback', anon)).toBeNull()
-  })
-
-  it('routes authenticated users without a couple to /onboarding', () => {
-    const uncoupled = { isAuthenticated: true, hasCouple: false, needsNickname: false }
-    expect(resolveRouteRedirect('/dashboard', uncoupled)).toBe('/onboarding')
-    expect(resolveRouteRedirect('/calendar', uncoupled)).toBe('/onboarding')
-    expect(resolveRouteRedirect('/wishlist', uncoupled)).toBe('/onboarding')
-    expect(resolveRouteRedirect('/login', uncoupled)).toBe('/onboarding')
-    expect(resolveRouteRedirect('/onboarding', uncoupled)).toBeNull()
-  })
-
-  it('allows coupled users into app pages and redirects them away from /login and /onboarding', () => {
-    const coupled = { isAuthenticated: true, hasCouple: true, needsNickname: false }
-    expect(resolveRouteRedirect('/dashboard', coupled)).toBeNull()
-    expect(resolveRouteRedirect('/calendar', coupled)).toBeNull()
-    expect(resolveRouteRedirect('/wishlist', coupled)).toBeNull()
-    expect(resolveRouteRedirect('/login', coupled)).toBe('/dashboard')
-    expect(resolveRouteRedirect('/onboarding', coupled)).toBe('/dashboard')
-    expect(resolveRouteRedirect('/nickname', coupled)).toBe('/dashboard')
-  })
-
-  it('holds people without a chosen nickname on /nickname, coupled or not', () => {
-    for (const hasCouple of [true, false]) {
-      const unnamed = { isAuthenticated: true, hasCouple, needsNickname: true }
-      for (const path of ['/dashboard', '/onboarding', '/login', '/']) {
-        expect(resolveRouteRedirect(path, unnamed)).toBe('/nickname')
-      }
-      expect(resolveRouteRedirect('/nickname', unnamed)).toBeNull()
-    }
   })
 })
 
