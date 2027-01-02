@@ -21,32 +21,65 @@ export interface RecurrenceRule {
   readonly interval: number
   /** Last day an occurrence may start on, YYYY-MM-DD. */
   readonly until: string | null
+  /** How many occurrences there are, changed and cancelled ones included. Never next to `until`. */
+  readonly count: number | null
+  /** Sunday is 0. Several days of a WEEKLY rule, or none for the weekday it starts on. */
+  readonly weekdays: readonly number[]
+  /** Makes a MONTHLY rule follow its one weekday: 1 to 4, or -1 for the last one of the month. */
+  readonly monthWeek: number | null
 }
 
+/** A rule that goes on for ever, on the day it starts on. */
+export const createRule = (frequency: RecurrenceFrequency, interval = 1): RecurrenceRule => ({
+  frequency,
+  interval,
+  until: null,
+  count: null,
+  weekdays: [],
+  monthWeek: null,
+})
+
+const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+/** The database checks the same form. */
 const RULE_PATTERN =
-  /^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(?:;INTERVAL=([1-9]\d?))?(?:;UNTIL=(\d{4})(\d{2})(\d{2}))?$/
+  /^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(?:;INTERVAL=([1-9]\d?))?(?:;BYDAY=(-1|[1-4])?([A-Z]{2}(?:,[A-Z]{2})*))?(?:;UNTIL=(\d{4})(\d{2})(\d{2})|;COUNT=([1-9]\d{0,2}))?$/
+export const MAX_COUNT = 999
 const DEFAULT_MONTHS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export function parseRecurrenceRule(value: string): RecurrenceRule | null {
   const match = RULE_PATTERN.exec(value)
   if (!match) return null
-  const [, frequency, interval, year, month, day] = match
+  const [, frequency, interval, monthWeek, days, year, month, day, count] = match
   const until = year ? `${year}-${month}-${day}` : null
   if (until && !parseLocalDateString(until)) return null
+
+  const weekdays = days ? [...new Set(days.split(','))].map((name) => WEEKDAYS.indexOf(name)).sort() : []
+  const fits = monthWeek
+    ? frequency === 'MONTHLY' && weekdays.length === 1
+    : frequency === 'WEEKLY' || weekdays.length === 0
+  if (!fits || weekdays.includes(-1)) return null
   return {
     frequency: frequency as RecurrenceFrequency,
     interval: interval ? Number(interval) : 1,
     until,
+    count: count ? Number(count) : null,
+    weekdays,
+    monthWeek: monthWeek ? Number(monthWeek) : null,
   }
 }
 
 /** Throws on a rule that could not be read back. */
-export function formatRecurrenceRule({ frequency, interval, until }: RecurrenceRule): string {
+export function formatRecurrenceRule(rule: RecurrenceRule): string {
+  const { frequency, interval, until, count, weekdays, monthWeek } = rule
   const value = [
     `FREQ=${frequency}`,
     ...(interval > 1 ? [`INTERVAL=${interval}`] : []),
-    ...(until ? [`UNTIL=${until.replaceAll('-', '')}`] : []),
+    ...(weekdays.length > 0
+      ? [`BYDAY=${monthWeek ?? ''}${weekdays.map((weekday) => WEEKDAYS[weekday]).join()}`]
+      : []),
+    ...(until !== null ? [`UNTIL=${until.replaceAll('-', '')}`] : []),
+    ...(count !== null ? [`COUNT=${count}`] : []),
   ].join(';')
   if (!(interval >= 1) || !parseRecurrenceRule(value)) throw new RangeError(`Invalid rule: ${value}`)
   return value
@@ -57,32 +90,85 @@ export function getDefaultUntil(start: Date): string {
   return formatLocalDate(addMonths(start, DEFAULT_MONTHS))
 }
 
+/** Which week of its month a day of the month is in, as `monthWeek` counts. */
+export function getMonthWeek(dayOfMonth: number): number {
+  const week = Math.ceil(dayOfMonth / 7)
+  // Most months have no fifth one, and a series would skip them.
+  return week > 4 ? -1 : week
+}
+
 const toDay = (wallClock: WallClock) => wallClock.toISOString().slice(0, 10)
 
-/** The nth start of the series, or null when that month has no such day (RFC 5545 skips it). */
-function getNthStart(
-  first: WallClock,
-  { frequency, interval }: RecurrenceRule,
-  n: number
-): WallClock | null {
+/** The starts in the nth day, week, month or year of the series. Those before its first also count. */
+function getStartsIn(first: WallClock, rule: RecurrenceRule, n: number): WallClock[] {
+  const { frequency, interval, weekdays, monthWeek } = rule
   const step = n * interval
   const next = shiftWallClock(first, 0)
-  if (frequency === 'DAILY' || frequency === 'WEEKLY') {
-    next.setUTCDate(first.getUTCDate() + step * (frequency === 'WEEKLY' ? 7 : 1))
-    return next
+  if (frequency === 'DAILY') {
+    next.setUTCDate(first.getUTCDate() + step)
+    return [next]
   }
-  next.setUTCMonth(first.getUTCMonth() + step * (frequency === 'YEARLY' ? 12 : 1))
-  return next.getUTCDate() === first.getUTCDate() ? next : null
+  if (frequency === 'WEEKLY') {
+    // Weeks begin on Monday unless a rule says otherwise, which decides what "every 2 weeks" skips.
+    const fromMonday = (weekday: number) => (weekday + 6) % 7
+    const monday = step * 7 - fromMonday(first.getUTCDay())
+    return (weekdays.length > 0 ? weekdays : [first.getUTCDay()])
+      .map((weekday) => shiftWallClock(first, (monday + fromMonday(weekday)) * DAY_MS))
+      .sort((a, b) => a.getTime() - b.getTime())
+  }
+  const months = step * (frequency === 'YEARLY' ? 12 : 1)
+  if (monthWeek === null) {
+    next.setUTCMonth(first.getUTCMonth() + months)
+    // RFC 5545 skips a month without the day.
+    return next.getUTCDate() === first.getUTCDate() ? [next] : []
+  }
+  // Counted from the 1st on, or from the 1st of the next month back.
+  next.setUTCMonth(first.getUTCMonth() + months + (monthWeek < 0 ? 1 : 0), 1)
+  const toWeekday = (weekdays[0] - next.getUTCDay() + 7) % 7
+  next.setUTCDate(1 + toWeekday + (monthWeek < 0 ? monthWeek : monthWeek - 1) * 7)
+  return [next]
 }
 
 /** A number of steps that is certainly not past `from`, so old series do not count from day one. */
 function getFirstStep(
   first: WallClock,
   from: WallClock,
-  { frequency, interval }: RecurrenceRule
+  { frequency, interval, count }: RecurrenceRule
 ): number {
+  if (count !== null) return 0
   const longestDays = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[frequency] * interval
   return Math.max(0, Math.floor((from.getTime() - first.getTime()) / (longestDays * DAY_MS)) - 1)
+}
+
+/**
+ * Makes the first occurrence and the rule agree, as RFC 5545 wants: a series that starts on another
+ * weekday than it repeats on begins with the next one it does, and "the second Saturday" follows
+ * the day it starts on.
+ */
+export function startSeries(
+  range: DateRange,
+  rule: RecurrenceRule,
+  timeZone: string
+): { range: DateRange; rule: RecurrenceRule } {
+  const start = toWallClock(range.start, timeZone)
+  if (rule.monthWeek !== null) {
+    const weekdays = [start.getUTCDay()]
+    return { range, rule: { ...rule, weekdays, monthWeek: getMonthWeek(start.getUTCDate()) } }
+  }
+  if (rule.weekdays.length === 0) return { range, rule }
+
+  const duration = toWallClock(range.end, timeZone).getTime() - start.getTime()
+  const first =
+    [0, 1].flatMap((n) => getStartsIn(start, { ...rule, interval: 1 }, n)).find((day) => day >= start) ??
+    start
+  return {
+    range: {
+      start: fromWallClock(first, timeZone),
+      end: fromWallClock(shiftWallClock(first, duration), timeZone),
+    },
+    // One weekday is what a rule without any means, which older versions of the app can read.
+    rule: rule.weekdays.length === 1 ? { ...rule, weekdays: [] } : rule,
+  }
 }
 
 const MAX_REPEATING_DAYS = 366
@@ -109,17 +195,21 @@ function expandSeries(series: Schedule, rule: RecurrenceRule, range: DateRange):
   const to = toWallClock(range.end, timeZone)
 
   const occurrences: Schedule[] = []
+  let total = 0
   for (let n = getFirstStep(first, from, rule); ; n++) {
-    const start = getNthStart(first, rule, n)
-    if (!start) continue
-    if (start >= to || (rule.until && toDay(start) > rule.until)) return occurrences
-    if (start < from) continue
-    occurrences.push({
-      ...series,
-      startDatetime: fromWallClock(start, timeZone).toISOString(),
-      endDatetime: fromWallClock(shiftWallClock(start, duration), timeZone).toISOString(),
-      originalDate: toDay(start),
-    })
+    for (const start of getStartsIn(first, rule, n)) {
+      if (start < first) continue
+      total += 1
+      const isOver = (rule.until && toDay(start) > rule.until) || (rule.count && total > rule.count)
+      if (start >= to || isOver) return occurrences
+      if (start < from) continue
+      occurrences.push({
+        ...series,
+        startDatetime: fromWallClock(start, timeZone).toISOString(),
+        endDatetime: fromWallClock(shiftWallClock(start, duration), timeZone).toISOString(),
+        originalDate: toDay(start),
+      })
+    }
   }
 }
 

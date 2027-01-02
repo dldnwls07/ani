@@ -12,10 +12,31 @@ export const RECURRENCE_OPTIONS = [
 
 const UNITS = { DAILY: '일', WEEKLY: '주', MONTHLY: '개월', YEARLY: '년' } as const
 
-export function getRecurrenceLabel(rule: RecurrenceRule | null): string {
+/** Sunday first, as `getDay` counts. */
+export const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const
+
+/** How often, without the days. This is the label of one of the options above, if it is one. */
+export function getFrequencyLabel(rule: RecurrenceRule | null): string {
   const option = RECURRENCE_OPTIONS.find(({ frequency, interval }) =>
     rule ? frequency === rule.frequency && interval === rule.interval : frequency === null
   )
   if (option || !rule) return option?.label ?? ''
   return `${rule.interval}${UNITS[rule.frequency]}마다`
+}
+
+/** For example "둘째 토요일". */
+export function getMonthWeekLabel(monthWeek: number, weekday: number): string {
+  const week = monthWeek < 0 ? '마지막' : ['첫째', '둘째', '셋째', '넷째'][monthWeek - 1]
+  return `${week} ${WEEKDAY_LABELS[weekday]}요일`
+}
+
+/** For example "매주 월·수·금" or "매월 둘째 토요일". */
+export function getRecurrenceLabel(rule: RecurrenceRule | null): string {
+  const frequency = getFrequencyLabel(rule)
+  if (!rule || rule.weekdays.length === 0) return frequency
+  const days =
+    rule.monthWeek === null
+      ? rule.weekdays.map((weekday) => WEEKDAY_LABELS[weekday]).join('·')
+      : getMonthWeekLabel(rule.monthWeek, rule.weekdays[0])
+  return `${frequency} ${days}`
 }

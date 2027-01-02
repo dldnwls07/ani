@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
+import { createRule } from '@/domain/schedule/utils/recurrence'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
@@ -103,14 +104,32 @@ describe('a new schedule', () => {
     expect(form().error).toContain('종료가 시작보다')
 
     await run((f) => f.times.setEndDate(new Date(2027, 0, 6)))
-    await run((f) => f.repeat?.setRule({ frequency: 'WEEKLY', interval: 1, until: '2020-01-01' }))
+    await run((f) => f.repeat?.setRule({ ...createRule('WEEKLY'), until: '2020-01-01' }))
     await run((f) => f.save())
     expect(form().error).toContain('반복 종료일')
 
-    await run((f) => f.repeat?.setRule({ frequency: 'WEEKLY', interval: 1, until: '20270-01-01' }))
+    await run((f) => f.repeat?.setRule({ ...createRule('WEEKLY'), until: '20270-01-01' }))
     await run((f) => f.save())
     expect(form().error).toContain('다시 확인')
+
+    await run((f) => f.repeat?.setRule({ ...createRule('WEEKLY'), count: 0 }))
+    await run((f) => f.save())
+    expect(form().error).toContain('반복 횟수')
     expect(useCase.createSchedule).not.toHaveBeenCalled()
+  })
+
+  it('begins on the first of the weekdays it repeats on', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openAdd())
+    await run((f) => f.setTitle('운동'))
+    // A Tuesday.
+    await run((f) => f.times.setStartDate(new Date(2027, 0, 5)))
+    await run((f) => f.repeat?.setRule({ ...createRule('WEEKLY'), weekdays: [1, 5], count: 4 }))
+    await run((f) => f.save())
+    expect(form().error).toBeNull()
+    const [saved] = useCase.createSchedule.mock.lastCall ?? []
+    expect(saved?.recurrenceRule).toBe('FREQ=WEEKLY;BYDAY=MO,FR;COUNT=4')
+    expect(new Date(saved?.startDatetime ?? '').getDate()).toBe(8)
   })
 
   it('stays open with the reason when saving fails, even by an exception', async () => {
