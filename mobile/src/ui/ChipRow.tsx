@@ -18,6 +18,11 @@ export function ChipRow(props: Props) {
   const [content, setContent] = useState(0)
   const [offset, setOffset] = useState(0)
 
+  const hidden = Math.max(0, content - viewport)
+  // An elastic scroll view overshoots its ends, which hides nothing.
+  const passed = Math.min(Math.max(offset, 0), hidden)
+  const isMeasured = viewport > 0
+
   return (
     <View style={styles.row}>
       <ScrollView
@@ -31,8 +36,8 @@ export function ChipRow(props: Props) {
         scrollEventThrottle={16}
       />
       {/* A point of slack absorbs the fractional widths of high-density screens. */}
-      {offset > 1 && <EdgeFade side="start" />}
-      {content - viewport - offset > 1 && <EdgeFade side="end" />}
+      {isMeasured && passed > 1 && <EdgeFade side="start" />}
+      {isMeasured && hidden - passed > 1 && <EdgeFade side="end" />}
     </View>
   )
 }

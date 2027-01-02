@@ -21,6 +21,12 @@ const chips = (
 )
 
 describe('ChipRow edge fade', () => {
+  it('waits for both sizes before fading', async () => {
+    await render(chips)
+    await fireEvent(row(), 'contentSizeChange', 500, 40)
+    expect(edge('end')).toBeNull()
+  })
+
   it('fades only the sides that hide more chips', async () => {
     await render(chips)
     await measure(300, 500)
@@ -39,8 +45,11 @@ describe('ChipRow edge fade', () => {
   it('has no fade when every chip fits', async () => {
     await render(chips)
     await measure(300, 300)
-    expect(edge('start')).toBeNull()
-    expect(edge('end')).toBeNull()
+    for (const x of [0, 30, -30]) {
+      await scrollTo(x)
+      expect(edge('start')).toBeNull()
+      expect(edge('end')).toBeNull()
+    }
   })
 
   it.each([
