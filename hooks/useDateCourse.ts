@@ -9,7 +9,7 @@ import { useDatePlannerStore } from './useDatePlannerStore'
 import { useScheduleRevision } from './useScheduleRevision'
 import { showToast } from './useToast'
 
-/** Date choice, generation and "add to calendar" logic of the date course sheet. */
+/** Date choice, generation and "add to calendar" logic of a date course. */
 export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   const user = useAuthStore((s) => s.user)
   const couple = useCoupleStore((s) => s.couple)
@@ -41,7 +41,7 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   const generate = () => {
     if (!couple || !parsedDate) return
     resetLocalState()
-    void planner.generate(couple.id, localDate)
+    void planner.generate(couple.id, localDate, planner.answers ?? undefined)
   }
 
   const addToCalendar = async () => {

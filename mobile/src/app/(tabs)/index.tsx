@@ -8,13 +8,13 @@ import { toMonthItems } from '@/hooks/monthLayout'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCalendar } from '@/hooks/useCalendar'
-import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
 import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
+import { useOpenCourse } from '../../features/useOpenCourse'
 import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Icon } from '../../ui/Icon'
 import { Screen } from '../../ui/Screen'
@@ -23,7 +23,7 @@ import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space, typography } from 
 
 export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
-  const openPlannerModal = useDatePlannerStore((s) => s.openModal)
+  const openCourse = useOpenCourse()
   const calendar = useCalendar()
   const { selectedDate, view, calendarDays, followToday } = calendar
   const { schedules, error, isLoaded, retry } = useSchedules(calendar.visibleRange)
@@ -161,7 +161,7 @@ export default function CalendarScreen() {
               kind="soft"
               icon="explore"
               label="데이트 코스 추천받기"
-              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              onPress={() => openCourse(selectedDate)}
               style={styles.pillCta}
             />
           </View>
@@ -176,7 +176,7 @@ export default function CalendarScreen() {
               kind="soft"
               icon="explore"
               label="코스 추천"
-              onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
+              onPress={() => openCourse(selectedDate)}
               style={styles.pillCta}
             />
           </View>

@@ -1,4 +1,5 @@
 import type { CourseAnswers } from '@/domain/course/entities/CourseAnswers'
+import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
 import { formatMinutes, MinuteRange } from '@/domain/course/utils/freeTime'
 
 /** The one voice of the app's AI. Everything it writes for the couple goes through this. */
@@ -13,35 +14,6 @@ export const COURSE_PERSONA = `당신은 커플 앱 "우리사이"에서 데이�
 const FACT_RULES = `- 네이버 지도와 카카오맵에서 검색되는 실제 장소의 정확한 상호만 씁니다. 확실하지 않은 가게 대신 널리 알려진 장소를 고릅니다.
 - 가격, 영업시간, 휴무일, 메뉴 이름, 예약 가능 여부, 할인, 후기는 확인할 수 없으므로 쓰지 않습니다.
 - 자료에 없는 두 사람의 사정이나 취향을 아는 척하지 않습니다.`
-
-const LABELS = {
-  moods: {
-    CALM: '조용한',
-    LIVELY: '활기찬',
-    ROMANTIC: '로맨틱한',
-    UNIQUE: '색다른',
-    ACTIVE: '몸을 움직이는',
-    NATURE: '자연이 있는',
-  },
-  foods: {
-    KOREAN: '한식',
-    JAPANESE: '일식',
-    CHINESE: '중식',
-    WESTERN: '양식',
-    ASIAN: '아시아 음식',
-    DESSERT: '디저트',
-  },
-  budget: {
-    UNDER_50K: '둘이 합쳐 5만 원 아래',
-    UNDER_100K: '둘이 합쳐 10만 원 아래',
-    OVER_100K: '10만 원 넘어도 괜찮음',
-  },
-  transport: {
-    WALK: '걸어서 이동(장소끼리 가까워야 함)',
-    TRANSIT: '대중교통',
-    CAR: '자동차',
-  },
-} as const
 
 export interface CoursePromptInput {
   /** YYYY-MM-DD */
@@ -63,11 +35,11 @@ export function buildCoursePrompt(input: CoursePromptInput, feedback: string): s
     날짜: `${targetDate} ${weekday}`,
     비어_있는_시간: freeRanges.map((r) => `${formatMinutes(r.start)}~${formatMinutes(r.end)}`),
     지역: answers.area || null,
-    분위기: answers.moods.map((mood) => LABELS.moods[mood]),
-    먹고_싶은_것: answers.foods.map((food) => LABELS.foods[food]),
+    분위기: answers.moods.map((mood) => COURSE_LABELS.moods[mood]),
+    먹고_싶은_것: answers.foods.map((food) => COURSE_LABELS.foods[food]),
     피할_것: avoid,
-    예산: answers.budget && LABELS.budget[answers.budget],
-    이동: answers.transport && LABELS.transport[answers.transport],
+    둘이_합친_예산: answers.budget && COURSE_LABELS.budget[answers.budget],
+    이동: answers.transport && COURSE_LABELS.transport[answers.transport],
     그날의_일정: input.scheduleHints,
     저장한_장소: input.savedPlaces,
   }
@@ -84,6 +56,7 @@ ${FACT_RULES}
 - 빈 시간에 맞춰 3~5곳을 고릅니다. 빈 시간이 3시간보다 짧으면 1~2곳만 고릅니다.
 - 모든 장소는 같은 동네이거나 바로 옆 동네에 있어야 합니다.
 - "지역"이 있으면 반드시 그 지역에서 고릅니다. 없으면 그날의 일정이나 저장한 장소와 가까운 곳, 그것도 없으면 서울에서 고릅니다.
+- "이동"이 걸어서이면 모든 장소가 걸어서 15분 안에 있어야 합니다.
 - "피할_것"에 해당하는 음식이나 장소는 넣지 않습니다.
 - 식사 시간에는 식당을 넣고, 식당을 연달아 넣지 않습니다.
 ${feedback ? `\n[지난 답에서 고칠 점]\n${feedback}\n` : ''}

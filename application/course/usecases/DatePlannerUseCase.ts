@@ -2,6 +2,7 @@
 // DatePlannerUseCase - AI date course recommendation (Pure Application layer)
 // ============================================================
 import { addDays, startOfDay } from 'date-fns'
+import type { CourseAnswers } from '@/domain/course/entities/CourseAnswers'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { expandSchedules } from '@/domain/schedule/utils/recurrence'
@@ -48,7 +49,12 @@ export class DatePlannerUseCase {
     private readonly apiClient: IApiClient
   ) {}
 
-  async getAIRecommendation(coupleId: UUID, targetDate: string): Promise<Result<DateCourse>> {
+  /** Without answers the course is made from the day's schedules and saved places alone. */
+  async getAIRecommendation(
+    coupleId: UUID,
+    targetDate: string,
+    answers?: CourseAnswers
+  ): Promise<Result<DateCourse>> {
     const day = parseLocalDateString(targetDate)
     if (!day) {
       return { data: null, error: '올바른 날짜를 선택해 주세요.' }
@@ -76,6 +82,7 @@ export class DatePlannerUseCase {
       wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),
+      answers,
     })
     if (error || !data?.data) {
       return { data: null, error: error ?? '데이트 코스 추천에 실패했습니다.' }

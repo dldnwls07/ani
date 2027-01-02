@@ -1,0 +1,275 @@
+import { ReactNode } from 'react'
+import { StyleSheet, View } from 'react-native'
+import type { CourseSetup } from '@/application/course/usecases/CourseSurveyUseCase'
+import { MAX_AREA_LENGTH, MAX_AVOID_LENGTH } from '@/domain/course/entities/CourseAnswers'
+import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
+import { SURVEY_STEPS, SurveyStep, useCourseSurvey } from '@/hooks/useCourseSurvey'
+import { Button, Card, Chip, Field, Notice, Txt } from '../ui/primitives'
+import { Screen, ScreenFooter } from '../ui/Screen'
+import { colors, formRow, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
+import { MonthGrid, MonthNavigation } from './MonthGrid'
+
+const QUESTIONS: Record<SurveyStep, { name: string; title: string; hint?: string }> = {
+  date: { name: '날짜', title: '언제 만나요?', hint: '이미 있는 일정은 피해서 짜요.' },
+  area: {
+    name: '지역',
+    title: '어디서 만나요?',
+    hint: '비워 두면 그날 일정이나 저장한 장소와 가까운 곳에서 찾아요.',
+  },
+  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', hint: '여러 개 골라도 돼요.' },
+  food: { name: '음식', title: '뭐 먹고 싶어요?', hint: '여러 개 골라도 돼요.' },
+  budget: {
+    name: '예산',
+    title: '둘이 합쳐 얼마쯤 쓸까요?',
+    hint: '가격은 확인할 수 없어서 참고만 해요.',
+  },
+  transport: { name: '이동', title: '어떻게 다녀요?' },
+}
+
+type Survey = ReturnType<typeof useCourseSurvey>
+
+export function CourseSurvey({ setup }: { setup: CourseSetup }) {
+  const survey = useCourseSurvey(setup)
+  const { step } = survey
+  if (!step) return <Summary survey={survey} remaining={setup.remaining} />
+
+  const question = QUESTIONS[step]
+  return (
+    <Screen
+      // A new question starts at the top.
+      key={step}
+      header={
+        <Txt variant="labelLg" color={colors.inkSoft} tabular>
+          질문 {survey.stepNumber}/{SURVEY_STEPS.length}
+        </Txt>
+      }
+      footer={
+        <ScreenFooter>
+          {survey.back && <Button kind="outline" label="이전" onPress={survey.back} />}
+          <Button
+            kind="charcoal"
+            label={survey.summary[step] ? '다음' : '건너뛰기'}
+            disabled={step === 'date' && survey.isPastDate}
+            onPress={survey.next}
+            style={styles.grow}
+          />
+        </ScreenFooter>
+      }
+    >
+      <View style={styles.question}>
+        <Txt variant="headlineMd" accessibilityRole="header">
+          {question.title}
+        </Txt>
+        {question.hint && <Txt color={colors.inkSoft}>{question.hint}</Txt>}
+      </View>
+      <Answer step={step} survey={survey} partnerAvoid={setup.partnerAvoid} />
+    </Screen>
+  )
+}
+
+function Answer({
+  step,
+  survey,
+  partnerAvoid,
+}: {
+  step: SurveyStep
+  survey: Survey
+  partnerAvoid: string
+}) {
+  const { answers, update, calendar } = survey
+  switch (step) {
+    case 'date':
+      return (
+        <>
+          <View style={styles.monthHeader}>
+            <Txt variant="titleLg" tabular>
+              {calendar.formatTitle()}
+            </Txt>
+            <MonthNavigation calendar={calendar} />
+          </View>
+          <Card style={styles.monthCard}>
+            <MonthGrid calendar={calendar} />
+          </Card>
+          <Notice message={survey.isPastDate ? '지난 날은 추천할 수 없어요.' : null} />
+          <Group label="시간대">
+            <Choices
+              labels={COURSE_LABELS.timeSlot}
+              selected={toList(answers.timeSlot)}
+              onChange={(picked) => update({ timeSlot: picked.at(-1) ?? null })}
+            />
+          </Group>
+        </>
+      )
+    case 'area':
+      return (
+        <Field
+          label="지역"
+          icon="location_on"
+          placeholder="예: 성수동, 부산 해운대"
+          maxLength={MAX_AREA_LENGTH}
+          returnKeyType="done"
+          value={answers.area}
+          onChangeText={(area) => update({ area })}
+        />
+      )
+    case 'mood':
+      return (
+        <Choices
+          labels={COURSE_LABELS.moods}
+          selected={answers.moods}
+          onChange={(moods) => update({ moods })}
+        />
+      )
+    case 'food':
+      return (
+        <>
+          <Choices
+            labels={COURSE_LABELS.foods}
+            selected={answers.foods}
+            onChange={(foods) => update({ foods })}
+          />
+          <View style={styles.question}>
+            <Field
+              label="피하고 싶은 것"
+              placeholder="예: 땅콩, 날것, 매운 음식"
+              maxLength={MAX_AVOID_LENGTH}
+              returnKeyType="done"
+              value={answers.avoid}
+              onChangeText={(avoid) => update({ avoid })}
+            />
+            <Txt variant="bodySm" color={colors.inkSoft}>
+              상대방이 추천받을 때도 함께 피해요.
+            </Txt>
+            {Boolean(partnerAvoid) && (
+              <Txt variant="bodySm" color={colors.inkSoft}>
+                상대방이 피하는 것: {partnerAvoid}
+              </Txt>
+            )}
+          </View>
+        </>
+      )
+    case 'budget':
+      return (
+        <Choices
+          labels={COURSE_LABELS.budget}
+          selected={toList(answers.budget)}
+          onChange={(picked) => update({ budget: picked.at(-1) ?? null })}
+        />
+      )
+    case 'transport':
+      return (
+        <Choices
+          labels={COURSE_LABELS.transport}
+          selected={toList(answers.transport)}
+          onChange={(picked) => update({ transport: picked.at(-1) ?? null })}
+        />
+      )
+  }
+}
+
+const toList = <T,>(value: T | null): T[] => (value === null ? [] : [value])
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <Txt variant="labelMd">{label}</Txt>
+      {children}
+    </View>
+  )
+}
+
+/** Chips that turn on and off. The latest pick is last, which is all a single choice needs. */
+function Choices<T extends string>({
+  labels,
+  selected,
+  onChange,
+}: {
+  labels: Record<T, string>
+  selected: T[]
+  onChange: (selected: T[]) => void
+}) {
+  return (
+    <View style={styles.choices}>
+      {(Object.keys(labels) as T[]).map((value) => {
+        const isSelected = selected.includes(value)
+        return (
+          <Chip
+            key={value}
+            label={labels[value]}
+            kind={isSelected ? 'charcoal' : 'card'}
+            selected={isSelected}
+            onPress={() =>
+              onChange(
+                isSelected ? selected.filter((other) => other !== value) : [...selected, value]
+              )
+            }
+          />
+        )
+      })}
+    </View>
+  )
+}
+
+function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
+  const isUsedUp = remaining === 0
+  return (
+    <Screen
+      header={<Txt variant="labelLg" color={colors.inkSoft}>답 확인</Txt>}
+      footer={
+        <ScreenFooter>
+          <Button
+            kind="charcoal"
+            label={isUsedUp ? '오늘은 다 썼어요' : `코스 추천받기 · 오늘 ${remaining}번 남음`}
+            disabled={isUsedUp || survey.isPastDate}
+            onPress={survey.submit}
+            style={styles.grow}
+          />
+        </ScreenFooter>
+      }
+    >
+      <View style={styles.question}>
+        <Txt variant="headlineMd" accessibilityRole="header">
+          이대로 찾아볼까요?
+        </Txt>
+        <Txt color={colors.inkSoft}>
+          {isUsedUp ? '오늘 추천을 모두 썼어요. 내일 다시 받을 수 있어요.' : '바꾸고 싶은 답을 누르세요.'}
+        </Txt>
+      </View>
+      <Notice message={survey.error} />
+      <Card style={styles.summary}>
+        {SURVEY_STEPS.map((step) => (
+          <Touchable
+            key={step}
+            accessibilityRole="button"
+            accessibilityLabel={`${QUESTIONS[step].name} ${survey.summary[step] || '상관없음'}, 바꾸기`}
+            onPress={() => survey.edit(step)}
+            style={formRow}
+          >
+            <Txt variant="labelMd" color={colors.inkSoft}>
+              {QUESTIONS[step].name}
+            </Txt>
+            <Txt
+              color={survey.summary[step] ? colors.ink : colors.inkMuted}
+              style={styles.summaryValue}
+            >
+              {survey.summary[step] || '상관없음'}
+            </Txt>
+          </Touchable>
+        ))}
+      </Card>
+    </Screen>
+  )
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  question: { gap: space.sm },
+  group: { gap: space.md },
+  monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthCard: { padding: space.lg },
+  // The rows between chips leave room for the touch area above and below each one.
+  choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.md },
+  summary: { padding: 0, overflow: 'hidden' },
+  summaryValue: { flex: 1, textAlign: 'right' },
+})

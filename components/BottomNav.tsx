@@ -8,7 +8,6 @@ import { GlobalPlannerOverlay } from './GlobalPlannerOverlay'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 
 interface BottomNavProps {
-  onChatOpen?: () => void
   onDateOpen?: () => void
   datePlannerProps?: {
     initialDate?: string

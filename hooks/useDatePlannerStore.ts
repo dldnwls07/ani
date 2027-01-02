@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { format } from 'date-fns'
 import type { DateCourse } from '@/application/course/usecases/DatePlannerUseCase'
+import type { CourseAnswers } from '@/domain/course/entities/CourseAnswers'
 import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
 
@@ -8,52 +9,77 @@ interface DatePlannerState {
   isGenerating: boolean
   isVerified: boolean
   result: DateCourse | null
-  /** Why the last course could not be made. Kept until dismissed, as the sheet is closed by then. */
+  /** Why the last course could not be made. Kept until dismissed or another course is asked for. */
   error: string | null
   targetDate: string | null
+  /** What the last course was asked with, for another try. */
+  answers: CourseAnswers | null
   isModalOpen: boolean
-  
+
+  /** Starts over for another day. A course being made, or one for the same day, stays. */
+  selectDate: (date: string) => void
   openModal: (date?: string) => void
   closeModal: () => void
   openResultModal: () => void
-  generate: (coupleId: UUID, date: string) => Promise<void>
+  generate: (coupleId: UUID, date: string, answers?: CourseAnswers) => Promise<void>
   clear: () => void
 }
 
-export const useDatePlannerStore = create<DatePlannerState>((set) => ({
+const EMPTY = {
   isGenerating: false,
   isVerified: false,
   result: null,
   error: null,
   targetDate: null,
+  answers: null,
   isModalOpen: false,
+}
 
-  openModal: (date) => set((state) => ({ 
-    isModalOpen: true, 
-    targetDate: date || state.targetDate || format(new Date(), 'yyyy-MM-dd') 
-  })),
-  
+const FAILED = '데이트 코스를 만들지 못했습니다.'
+
+/** Changes when the state is cleared, so a course that arrives after signing out is dropped. */
+let run = 0
+
+export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
+  ...EMPTY,
+
+  selectDate: (date) => {
+    const { isGenerating, targetDate } = get()
+    if (!isGenerating && date !== targetDate) set({ ...EMPTY, targetDate: date })
+  },
+
+  openModal: (date) => {
+    get().selectDate(date || get().targetDate || format(new Date(), 'yyyy-MM-dd'))
+    set({ isModalOpen: true })
+  },
+
   closeModal: () => set({ isModalOpen: false }),
 
   // Opens the result modal from the floating overlay notification
   openResultModal: () => set({ isModalOpen: true }),
 
-  generate: async (coupleId, date) => {
-    // Start background generation: show loading state and clear prior result
-    set({ isGenerating: true, targetDate: date, result: null, error: null, isVerified: false, isModalOpen: false })
-    
-    try {
-      const { data, error } = await datePlannerUseCase.getAIRecommendation(coupleId, date)
-      if (!error && data) {
-        set({ isGenerating: false, result: data, isVerified: data.verified === true })
-      } else {
-        set({ isGenerating: false, error: error || '데이트 코스를 만들지 못했습니다.' })
-      }
-    } catch (e) {
-      console.error(e)
-      set({ isGenerating: false, error: '데이트 코스를 만들지 못했습니다.' })
-    }
+  generate: async (coupleId, date, answers) => {
+    // A second tap must not pay for a second course.
+    if (get().isGenerating) return
+    const current = ++run
+    set({ ...EMPTY, isGenerating: true, targetDate: date, answers: answers ?? null })
+
+    const { data, error } = await datePlannerUseCase
+      .getAIRecommendation(coupleId, date, answers)
+      .catch((e: unknown) => {
+        console.error(e)
+        return { data: null, error: FAILED }
+      })
+    if (current !== run) return
+    set(
+      data && !error
+        ? { isGenerating: false, result: data, isVerified: data.verified === true }
+        : { isGenerating: false, error: error || FAILED }
+    )
   },
 
-  clear: () => set({ isGenerating: false, result: null, error: null, targetDate: null, isVerified: false, isModalOpen: false })
+  clear: () => {
+    run += 1
+    set(EMPTY)
+  },
 }))

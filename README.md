@@ -11,20 +11,19 @@
 - **대시보드 (`/dashboard`)**: 사귄 날(`connection_date`) 기반 D-Day 및 기념일(100일 단위, 연 단위) 계산, 내 상태 변경 및 Supabase Realtime 기반 파트너 상태 동기화.
 - **공유 캘린더 (`/calendar`)**: 월별 일정 조회(앱은 주·목록 보기 포함), 여러 날 일정, 반복 일정과 한 번만 수정, 누구의 일정인지 지정, 메모, 나만 보기, 일정 등록/수정/삭제(본인 생성 일정만 삭제 가능), 생일 등 기념일 직접 추가(앱). 용어와 남은 차이는 [docs/calendar-domain.md](docs/calendar-domain.md), 장소 비우기, 오늘 이동, Supabase Realtime 자동 갱신.
 - **위시리스트 (`/wishlist`)**: 카테고리별 가고 싶은 곳 등록, 좋아요(동의) 토글, 안전한 외부 링크(`http://`, `https://`) 검증.
-- **AI 데이트 코스 추천 (`/api/date-planner`)**: Supabase 세션 Bearer 인증, 사용자별 호출 제한(5회/분), 입력 검증, `@google/genai`(`gemini-3.8-flash`) 기반 PGVEC 파이프라인, 네이버·카카오 공식 검색 API 실존 장소 검증(미일치 장소 제외·바꿔치기 금지), 최종 문구 다듬기 단계의 검증 장소 불변성 보장, 캘린더 일괄 등록 및 실패 알림.
-- **AI 채팅 API (`/api/chat`)**: Bearer 인증, 호출 제한(20회/분), 입력 길이 제한, `@google/genai` 연동.
+- **AI 데이트 코스 추천 (`/api/date-planner`)**: Supabase 세션 Bearer 인증, 입력 검증, 호출 제한(1분 5회, **계정당 하루 3번**). 질문 답과 그날의 빈 시간으로 `@google/genai`(`gemini-3.8-flash`)를 한 번 부르고, 코드가 시간 겹침과 네이버·카카오 검색으로 확인된 장소인지 검사합니다. 맞지 않는 장소는 빼고, 남은 곳이 모자라면 이유를 붙여 한 번만 다시 부릅니다.
 - **데이터 격리 (`supabase/schema.sql`)**: 모든 주요 테이블 RLS 적용, `get_my_couple_id()` 비재귀 헬퍼, `couple_id` 및 소유권 임의 변경 차단, `PRIVATE` 일정 작성자 격리, 멱등 실행 지원.
 - **알림 Edge Function (`supabase/functions/zapier-webhook`)**: `SUPABASE_WEBHOOK_SECRET` 및 `ZAPIER_WEBHOOK_URL` 필수 검증 후 일정 등록 시 Zapier 웹훅 호출.
 
-- **모바일 앱 (`mobile/`)**: 하단 탭은 캘린더·우리·저장·AI이고, 앱을 열면 캘린더가 먼저 보입니다. 캘린더의 월·주·목록은 머리글의 월 제목을 눌러 바꿉니다. 데이트 코스, 로그인·커플 연결, 일정 추가, 장소 저장 화면이 있습니다. 채팅과 코스 추천은 Next.js API를 HTTP로 호출합니다.
+- **모바일 앱 (`mobile/`)**: 하단 탭은 캘린더·우리·저장·코스이고, 앱을 열면 캘린더가 먼저 보입니다. 캘린더의 월·주·목록은 머리글의 월 제목을 눌러 바꿉니다. 코스 탭은 질문 6개(날짜만 필수)에 답하면 코스를 추천하고, 분위기·음식·예산·이동 답은 사람별로 저장해 다음에 미리 채웁니다. 로그인·커플 연결, 일정 추가, 장소 저장 화면이 있습니다. 코스 추천은 Next.js API를 HTTP로 호출합니다.
 
 ### 아직 구현되지 않은 범위
-- **모바일 디자인에만 있는 기능**: 저장한 장소의 메모·설명(저장할 컬럼 없음), 일정·위시리스트를 읽고 답하는 AI 채팅과 결과 카드(API는 메시지 텍스트만 받음), 장소별 네이버·카카오 링크 동시 제공(검증된 쪽 하나만 제공), 설정 화면(로그아웃만 제공), 연결 이후 처음 만난 날 등록.
+- **모바일 디자인에만 있는 기능**: 저장한 장소의 메모·설명(저장할 컬럼 없음), 장소별 네이버·카카오 링크 동시 제공(검증된 쪽 하나만 제공), 설정 화면(로그아웃만 제공), 연결 이후 처음 만난 날 등록.
 - **모바일 푸시 알림, 스토어 배포 설정**: 미구현입니다.
-- **커플 취향 설문**: `DatePlannerModal`의 4개 분위기 태그는 정적 표시이며, 설문 저장 테이블과 추천 연동은 미구현입니다.
+- **웹의 코스 질문**: 질문은 모바일 앱에만 있습니다. 웹 `DatePlannerModal`의 분위기 태그 4개는 표시만 하며, 웹 추천은 답 없이 일정과 저장한 장소로 만듭니다.
 - **장소 크롤링 및 영업 여부 확인**: 네이버·카카오 공식 검색 API만 사용하며, 별도 크롤러나 실시간 영업시간/휴무 확인 기능은 없습니다.
 - **다이어리**: 방문 후기/사진 기록 기능은 미구현입니다.
-- **일부 웹 UI 연결**: 웹 하단 네비게이션에서 `/wishlist` 진입 버튼과 `ChatBotModal` 열기 버튼, 초대 코드 생성 측의 자동 대시보드 이동, 커플 연결 해제 기능은 아직 연결되지 않았습니다.
+- **일부 웹 UI 연결**: 웹 하단 네비게이션에서 `/wishlist` 진입 버튼, 초대 코드 생성 측의 자동 대시보드 이동, 커플 연결 해제 기능은 아직 연결되지 않았습니다.
 
 ## 기술 스택
 
@@ -42,7 +41,7 @@
 domain/          엔티티, 값 객체, 저장소 인터페이스, 순수 유틸리티 (외부 계층 의존 금지)
 application/     유스케이스 (domain 인터페이스만 의존)
 infrastructure/  Supabase 저장소 구현, DI 조립 루트(di/usecases.ts), AI/장소/인증 어댑터
-app/             Next.js App Router 페이지 및 API Route Handlers (/api/date-planner, /api/chat)
+app/             Next.js App Router 페이지 및 API Route Handlers (/api/date-planner)
 components/      재사용 UI 컴포넌트 및 모달
 hooks/           Zustand 스토어, 웹·모바일 공용 화면 로직 훅
 mobile/          Expo 앱 (화면과 네이티브 설정만. 서버 전용 코드는 import 금지)
@@ -101,7 +100,7 @@ npm run dev
 
 ```bash
 cp mobile/.env.local.example mobile/.env.local
-npm run dev                    # API 서버 (채팅, 코스 추천)
+npm run dev                    # API 서버 (코스 추천)
 npm --prefix mobile run ios    # 또는 android, web
 ```
 
@@ -113,7 +112,7 @@ npm --prefix mobile run ios    # 또는 android, web
 
 - `EXPO_PUBLIC_` 값은 앱에 그대로 포함됩니다. Gemini·네이버·카카오 키는 서버에만 둡니다.
 - 소셜 로그인 확인에는 개발 빌드가 필요합니다. Expo Go는 앱 스킴과 Apple 권한이 다릅니다.
-- Expo 웹은 화면 확인용입니다. Next.js API에 CORS 설정이 없어 브라우저에서는 채팅과 코스 추천이 막히며, iOS·Android에서는 해당하지 않습니다.
+- Expo 웹은 화면 확인용입니다. Next.js API에 CORS 설정이 없어 브라우저에서는 코스 추천이 막히며, iOS·Android에서는 해당하지 않습니다.
 
 ## 품질 검사 및 Git 훅
 

@@ -1,13 +1,14 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
 import { Button, IconButton, Txt } from '../ui/primitives'
 import { colors, radius, space } from '../ui/theme'
 
-/** Progress and outcome of a course being generated while its sheet is closed. */
+/** Progress and outcome of a course while another tab is open. */
 export function PlannerBanner() {
-  const { isGenerating, result, error, isModalOpen, openModal, openResultModal, clear } =
-    useDatePlannerStore()
-  if (isModalOpen || (!isGenerating && !result && !error)) return null
+  const router = useRouter()
+  const { isGenerating, result, error, clear } = useDatePlannerStore()
+  if (!isGenerating && !result && !error) return null
 
   return (
     <View accessibilityLiveRegion="polite" style={styles.banner}>
@@ -17,11 +18,12 @@ export function PlannerBanner() {
       </Txt>
       {!isGenerating && (
         <>
-          {error ? (
-            <Button small kind="charcoal" label="다시 시도" onPress={() => openModal()} />
-          ) : (
-            <Button small kind="charcoal" label="확인하기" onPress={openResultModal} />
-          )}
+          <Button
+            small
+            kind="charcoal"
+            label={error ? '다시 시도' : '확인하기'}
+            onPress={() => router.navigate('/course')}
+          />
           <IconButton
             icon="close"
             label={error ? '알림 닫기' : '추천 결과 지우기'}
