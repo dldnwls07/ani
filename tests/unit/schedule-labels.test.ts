@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
-import { getScheduleShortTime, getScheduleTimeLabel } from '@/hooks/scheduleLabels'
+import { getScheduleEndTime, getScheduleShortTime, getScheduleTimeLabel } from '@/hooks/scheduleLabels'
 
 const day = (date: number, hours = 0) => new Date(2026, 11, date, hours)
 const schedule = (start: Date, end: Date, isAllDay = false) =>
@@ -22,5 +22,10 @@ describe('schedule labels', () => {
     expect(getScheduleTimeLabel(trip, day(29))).toBe('09:00부터 · 1/3일')
     expect(getScheduleTimeLabel(trip, day(30))).toBe('종일 · 2/3일')
     expect(getScheduleTimeLabel(trip, day(31))).toBe('18:00까지 · 3/3일')
+  })
+
+  it('gives an end time only when the schedule starts and ends that day', () => {
+    expect(getScheduleEndTime(schedule(day(29, 19), day(29, 21)), day(29))).toBe('21:00')
+    expect(getScheduleEndTime(schedule(day(29, 9), day(31, 18)), day(30))).toBeNull()
   })
 })

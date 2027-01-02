@@ -12,7 +12,7 @@ import {
   ViewStyle,
 } from 'react-native'
 import { Icon, IconName } from './Icon'
-import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, shadows, space, typography } from './theme'
+import { colors, formRow, hitSlopFor, MIN_TOUCH_TARGET, radius, shadows, space, typography } from './theme'
 import { Touchable } from './Touchable'
 
 interface TxtProps extends TextProps {
@@ -223,6 +223,24 @@ export function Badge({
   )
 }
 
+/** A text input with the app's defaults. Forms style it; they do not repeat the defaults. */
+export function Input({
+  label,
+  // Only fields that ask for it get a suggestion; iOS guesses for the others.
+  autoComplete = 'off',
+  ...input
+}: TextInputProps & { label: string }) {
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      placeholderTextColor={colors.inkMuted}
+      selectionColor={colors.primary}
+      {...input}
+      autoComplete={autoComplete}
+    />
+  )
+}
+
 interface FieldProps extends TextInputProps {
   label: string
   icon?: IconName
@@ -233,8 +251,6 @@ export function Field({
   label,
   icon,
   inputStyle,
-  // Only fields that ask for it get a suggestion; iOS guesses for the others.
-  autoComplete = 'off',
   ...input
 }: FieldProps) {
   return (
@@ -246,12 +262,9 @@ export function Field({
             <Icon name={icon} size={15} color={colors.inkSoft} />
           </View>
         )}
-        <TextInput
-          accessibilityLabel={label}
-          placeholderTextColor={colors.inkMuted}
-          selectionColor={colors.primary}
+        <Input
+          label={label}
           {...input}
-          autoComplete={autoComplete}
           style={[styles.input, icon && styles.inputWithIcon, inputStyle]}
         />
       </View>
@@ -352,10 +365,12 @@ export function Segmented<T extends string>({
 
 export function SwitchRow({
   label,
+  hint,
   value,
   onToggle,
 }: {
   label: string
+  hint?: string
   value: boolean
   onToggle: () => void
 }) {
@@ -363,11 +378,19 @@ export function SwitchRow({
     <Touchable
       accessibilityRole="switch"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ checked: value }}
       onPress={onToggle}
-      style={styles.switchRow}
+      style={formRow}
     >
-      <Txt variant="labelMd">{label}</Txt>
+      <Txt variant="labelMd" style={styles.flex}>
+        {label}
+        {hint && (
+          <Txt variant="bodySm" color={colors.inkMuted}>
+            {`  ${hint}`}
+          </Txt>
+        )}
+      </Txt>
       <View style={[styles.track, value && styles.trackOn]}>
         <View style={[styles.thumb, value && styles.thumbOn]} />
       </View>
@@ -376,17 +399,6 @@ export function SwitchRow({
 }
 
 const styles = StyleSheet.create({
-  switchRow: {
-    minHeight: MIN_TOUCH_TARGET,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
-  },
   track: {
     width: 44,
     height: 24,

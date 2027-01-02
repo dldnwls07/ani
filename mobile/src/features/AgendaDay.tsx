@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
+  getScheduleEndTime,
   getScheduleKey,
   getScheduleOwner,
   getScheduleRecurrenceLabel,
@@ -12,6 +13,7 @@ import {
 import { Icon } from '../ui/Icon'
 import { Card, IconButton, Txt } from '../ui/primitives'
 import { borders, colors, ownerColors, ownerMeta, radius, space } from '../ui/theme'
+import { Touchable } from '../ui/Touchable'
 import { DeleteButton } from './DeleteButton'
 
 interface AgendaDayProps {
@@ -100,57 +102,75 @@ function ScheduleRow({
   onEdit: () => void
 }) {
   const isPrivate = schedule.scheduleType !== 'SHARED'
-  const recurrence = getScheduleRecurrenceLabel(schedule)
   const owner = getScheduleOwner(schedule, userId)
   const meta = ownerMeta[owner]
 
+  const shortTime = getScheduleShortTime(schedule, day)
+  const endTime = getScheduleEndTime(schedule, day)
+  const timeLabel = getScheduleTimeLabel(schedule, day)
+  // The time column already says it, unless the schedule spans days.
+  const extraTime = endTime || timeLabel === shortTime ? null : timeLabel
+  const details = [extraTime, getScheduleRecurrenceLabel(schedule)].filter(Boolean).join(' · ')
+
   return (
-    <Card style={styles.row}>
-      <View style={[styles.ribbon, { backgroundColor: ownerColors[owner] }]} />
-      <Txt variant="timeMono" color={colors.inkSoft} tabular style={styles.time}>
-        {getScheduleShortTime(schedule, day)}
-      </Txt>
-      <View style={styles.text}>
-        <Txt variant="titleMd">{schedule.title}</Txt>
-        <View style={styles.metaRow}>
-          <View style={[styles.ownerPill, { backgroundColor: meta.tint }]}>
+    <Touchable
+      accessibilityRole="button"
+      // The row is one button, so its label carries everything the row shows.
+      accessibilityLabel={[
+        schedule.title,
+        meta.label,
+        timeLabel,
+        isPrivate && '나만 보기',
+        getScheduleRecurrenceLabel(schedule),
+        schedule.locationData?.name,
+        schedule.description,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityHint="일정을 수정해요"
+      onPress={onEdit}
+    >
+      <View style={styles.row}>
+        <View style={styles.time}>
+          <Txt variant="timeMono" tabular>
+            {shortTime}
+          </Txt>
+          {endTime && (
+            <Txt variant="timeMono" color={colors.inkMuted} tabular>
+              {endTime}
+            </Txt>
+          )}
+        </View>
+        <View style={[styles.ribbon, { backgroundColor: ownerColors[owner] }]} />
+        <View style={styles.text}>
+          <Txt variant="titleMd">{schedule.title}</Txt>
+          <View style={styles.metaRow}>
             <Txt variant="labelSmStrong" color={meta.text}>
               {meta.label}
             </Txt>
+            {isPrivate && <Icon name="lock" size={13} color={colors.inkMuted} />}
+            {details !== '' && (
+              <Txt variant="bodySm" color={colors.inkMuted} tabular style={styles.flexShrink}>
+                {details}
+              </Txt>
+            )}
           </View>
-          {isPrivate && <Icon name="lock" size={13} color={colors.inkMuted} />}
-          <Txt variant="bodySm" color={colors.inkMuted} tabular style={styles.flexShrink}>
-            {getScheduleTimeLabel(schedule, day)}
-          </Txt>
-        </View>
-        {recurrence && (
-          <Txt variant="bodySm" color={colors.inkSoft}>
-            {recurrence}
-          </Txt>
-        )}
-        {schedule.locationData?.name && (
-          <View style={styles.detail}>
-            <Icon name="location_on" size={13} color={colors.inkSoft} />
-            <Txt variant="bodySm" color={colors.inkSoft} style={styles.text}>
-              {schedule.locationData.name}
+          {schedule.locationData?.name && (
+            <View style={styles.detail}>
+              <Icon name="location_on" size={13} color={colors.inkSoft} />
+              <Txt variant="bodySm" color={colors.inkSoft} style={styles.text}>
+                {schedule.locationData.name}
+              </Txt>
+            </View>
+          )}
+          {schedule.description ? (
+            <Txt variant="bodySm" color={colors.inkSoft} numberOfLines={2}>
+              {schedule.description}
             </Txt>
-          </View>
-        )}
-        {schedule.description ? (
-          <Txt variant="bodySm" color={colors.inkSoft} numberOfLines={2}>
-            {schedule.description}
-          </Txt>
-        ) : null}
+          ) : null}
+        </View>
       </View>
-      <IconButton
-        icon="more_horiz"
-        label={`${schedule.title} 수정 및 더보기`}
-        iconSize={17}
-        color={colors.inkSoft}
-        onPress={onEdit}
-        style={styles.more}
-      />
-    </Card>
+    </Touchable>
   )
 }
 
@@ -182,19 +202,20 @@ function AnniversaryRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', padding: space.lg, gap: space.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: space.md,
+    gap: space.md,
+    borderTopWidth: borders.hairline,
+    borderTopColor: colors.hairline,
+  },
   ribbon: { width: borders.ribbon, alignSelf: 'stretch', borderRadius: radius.full },
-  time: { width: 52, paddingTop: 2 },
+  time: { minWidth: 44, paddingTop: 2 },
   text: { flex: 1, gap: space.xs },
   flexShrink: { flexShrink: 1 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
-  ownerPill: {
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-    borderRadius: radius.xs,
-  },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   detail: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  more: { alignSelf: 'center' },
   anniversary: { padding: space.lg, backgroundColor: colors.primaryTint },
   anniversaryIcon: {
     width: 34,

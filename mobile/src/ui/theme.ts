@@ -109,6 +109,18 @@ export function hitSlopFor(visualWidth: number, visualHeight = visualWidth): Ins
   return { top: vertical, bottom: vertical, left: horizontal, right: horizontal }
 }
 
+/** One line of a grouped form. It draws the line that separates it from the row above. */
+export const formRow = {
+  minHeight: MIN_TOUCH_TARGET,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: space.md,
+  paddingHorizontal: space.lg,
+  borderTopWidth: 1,
+  borderTopColor: colors.hairline,
+} as const
+
 /** Editorial hairline rule & card accent ribbon widths. */
 export const borders = {
   hairline: StyleSheet.hairlineWidth,

@@ -5,10 +5,13 @@ import { ko } from 'date-fns/locale'
 import { HALF_HOUR_OPTIONS } from '@/domain/shared/localDate'
 import { useCalendar } from '@/hooks/useCalendar'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
-import { Card, Txt } from '../ui/primitives'
-import { colors, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
+import { FormRow } from '../ui/Form'
+import { Txt } from '../ui/primitives'
+import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
+
+const VALUE_HEIGHT = 34
 
 type OpenField = 'startDate' | 'startTime' | 'endDate' | 'endTime' | null
 
@@ -39,19 +42,15 @@ export function ScheduleRangeFields({ form }: { form: ReturnType<typeof useSched
   const toggle = (field: OpenField) => setOpenField((open) => (open === field ? null : field))
 
   return (
-    <View style={styles.container}>
+    <>
       {edges.map((edge) => (
-        <View key={edge.label} style={styles.edge}>
-          <View style={styles.row}>
-            <Txt variant="labelMd" style={styles.label}>
-              {edge.label}
-            </Txt>
+        <View key={edge.label}>
+          <FormRow label={edge.label}>
             <ValueButton
               label={`${edge.label} 날짜`}
               value={format(edge.date, 'M월 d일 (EEE)', { locale: ko })}
               expanded={openField === edge.dateField}
               onPress={() => toggle(edge.dateField)}
-              wide
             />
             {!form.isAllDay && (
               <ValueButton
@@ -61,7 +60,7 @@ export function ScheduleRangeFields({ form }: { form: ReturnType<typeof useSched
                 onPress={() => toggle(edge.timeField)}
               />
             )}
-          </View>
+          </FormRow>
           {openField === edge.dateField && (
             <DatePicker
               value={edge.date}
@@ -82,7 +81,7 @@ export function ScheduleRangeFields({ form }: { form: ReturnType<typeof useSched
           )}
         </View>
       ))}
-    </View>
+    </>
   )
 }
 
@@ -98,19 +97,15 @@ export function DateField({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   return (
-    <View style={styles.edge}>
-      <View style={styles.row}>
-        <Txt variant="labelMd" style={styles.label}>
-          {label}
-        </Txt>
+    <View>
+      <FormRow label={label}>
         <ValueButton
           label={label}
           value={format(value, 'yyyy년 M월 d일 (EEE)', { locale: ko })}
           expanded={isOpen}
           onPress={() => setIsOpen(!isOpen)}
-          wide
         />
-      </View>
+      </FormRow>
       {isOpen && (
         <DatePicker
           value={value}
@@ -129,10 +124,10 @@ interface ValueButtonProps {
   value: string
   expanded: boolean
   onPress: () => void
-  wide?: boolean
 }
 
-function ValueButton({ label, value, expanded, onPress, wide }: ValueButtonProps) {
+/** The current value of a row. A tap opens its choices below. */
+export function ValueButton({ label, value, expanded, onPress }: ValueButtonProps) {
   return (
     <Touchable
       accessibilityRole="button"
@@ -143,9 +138,10 @@ function ValueButton({ label, value, expanded, onPress, wide }: ValueButtonProps
         Keyboard.dismiss()
         onPress()
       }}
-      style={[styles.value, wide && styles.wide, expanded && styles.valueOpen]}
+      hitSlop={hitSlopFor(MIN_TOUCH_TARGET, VALUE_HEIGHT)}
+      style={[styles.value, expanded && styles.valueOpen]}
     >
-      <Txt variant="labelLg" tabular>
+      <Txt variant="labelLg" color={expanded ? colors.onPrimaryTint : colors.ink} tabular>
         {value}
       </Txt>
     </Touchable>
@@ -155,7 +151,7 @@ function ValueButton({ label, value, expanded, onPress, wide }: ValueButtonProps
 function DatePicker({ value, onChange }: { value: Date; onChange: (day: Date) => void }) {
   const calendar = useCalendar(value)
   return (
-    <Card style={styles.calendar}>
+    <View style={styles.calendar}>
       <View style={styles.calendarHeader}>
         <Txt variant="titleMd" tabular>
           {calendar.formatTitle()}
@@ -163,7 +159,7 @@ function DatePicker({ value, onChange }: { value: Date; onChange: (day: Date) =>
         <MonthNavigation calendar={calendar} />
       </View>
       <MonthGrid calendar={{ ...calendar, setSelectedDate: onChange }} />
-    </Card>
+    </View>
   )
 }
 
@@ -209,35 +205,25 @@ function TimePicker({ value, onChange }: { value: string; onChange: (time: strin
 }
 
 const styles = StyleSheet.create({
-  container: { gap: space.sm },
-  edge: { gap: space.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  label: { width: 32 },
   value: {
-    flex: 2,
-    minHeight: MIN_TOUCH_TARGET,
-    alignItems: 'center',
+    minHeight: VALUE_HEIGHT,
     justifyContent: 'center',
     paddingHorizontal: space.md,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
   },
-  wide: { flex: 3 },
-  valueOpen: { borderColor: colors.charcoal },
-  calendar: { padding: space.md },
+  valueOpen: { backgroundColor: colors.primaryTint },
+  calendar: { gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.md },
   calendarHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   list: {
-    height: MIN_TOUCH_TARGET * 4,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
+    // The half row shows that there is more to scroll.
+    height: MIN_TOUCH_TARGET * 4.5,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
   },
   option: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: space.lg },
   optionSelected: { backgroundColor: colors.primaryTint },

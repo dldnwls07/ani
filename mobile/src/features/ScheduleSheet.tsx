@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ReactNode, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { ATTENDEE_OPTIONS } from '@/hooks/scheduleLabels'
 import { type EditScope, useScheduleForm } from '@/hooks/useScheduleForm'
-import { Button, Field, Notice, Segmented, SwitchRow, Txt } from '../ui/primitives'
-import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
+import { FormGroup, FormRow, FormTextRow, FormTitleInput, SheetForm } from '../ui/Form'
+import { Button, Notice, Segmented, SwitchRow } from '../ui/primitives'
+import { Sheet } from '../ui/Sheet'
 import { space } from '../ui/theme'
 import { AnniversaryFields } from './AnniversaryFields'
 import { DeleteButton } from './DeleteButton'
@@ -32,7 +33,6 @@ interface ScheduleSheetProps {
 }
 
 export function ScheduleSheet({ form, anniversaryForm, day }: ScheduleSheetProps) {
-  const paddingBottom = useSheetBottomPadding()
   const [kind, setKind] = useState<EntryKind>('schedule')
   const isEdit = form.editing !== null
 
@@ -42,30 +42,37 @@ export function ScheduleSheet({ form, anniversaryForm, day }: ScheduleSheetProps
     setKind('schedule')
   }
 
+  const switcher = !isEdit && (
+    <Segmented label="추가할 항목" options={ENTRY_KINDS} value={kind} onChange={setKind} />
+  )
+
   return (
     <Sheet visible={form.isOpen} onClose={close} title={isEdit ? '일정 수정' : '새로 추가'}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.content, { paddingBottom }]}
-      >
-        {!isEdit && (
-          <Segmented label="추가할 항목" options={ENTRY_KINDS} value={kind} onChange={setKind} />
-        )}
-        {kind === 'schedule' || isEdit ? (
-          <ScheduleFields form={form} />
-        ) : (
-          <AnniversaryFields form={anniversaryForm} initialDay={day} onSaved={close} />
-        )}
-      </ScrollView>
+      {kind === 'schedule' || isEdit ? (
+        <ScheduleFields form={form} top={switcher} />
+      ) : (
+        <AnniversaryFields form={anniversaryForm} initialDay={day} onSaved={close} top={switcher} />
+      )}
     </Sheet>
   )
 }
 
-function ScheduleFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
+function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top: ReactNode }) {
   return (
-    <>
-      <Notice message={form.error} />
+    <SheetForm
+      footer={
+        <>
+          <Notice message={form.error} />
+          <Button
+            label="저장"
+            loading={form.pending === 'save'}
+            disabled={!form.title.trim() || form.pending !== null}
+            onPress={() => void form.save()}
+          />
+        </>
+      }
+    >
+      {top}
       {form.canChooseScope && form.canEditSeries && (
         <Segmented
           label="수정할 범위"
@@ -74,68 +81,66 @@ function ScheduleFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
           onChange={form.chooseScope}
         />
       )}
-      <Field
-        label="제목"
-        placeholder="예: 성수동 저녁 식사"
-        maxLength={100}
-        value={form.title}
-        onChangeText={form.setTitle}
-      />
-      <SwitchRow label="종일" value={form.isAllDay} onToggle={form.toggleAllDay} />
-      <ScheduleRangeFields form={form} />
-      {form.canChangeRecurrence && <RecurrenceFields form={form} />}
-      <View style={styles.attendee}>
-        <Txt variant="labelMd">누구 일정</Txt>
-        <Segmented
-          label="누구 일정"
-          options={ATTENDEE_OPTIONS}
-          value={form.attendee}
-          onChange={form.setAttendee}
+      <FormGroup>
+        <FormTitleInput
+          label="일정 제목"
+          maxLength={100}
+          value={form.title}
+          onChangeText={form.setTitle}
         />
-      </View>
-      <Field
-        label="장소"
-        icon="location_on"
-        placeholder="장소 이름 또는 주소"
-        value={form.location}
-        onChangeText={form.setLocation}
-      />
-      <Field
-        label="메모"
-        placeholder="준비물이나 예약 정보"
-        multiline
-        value={form.notes}
-        onChangeText={form.setNotes}
-      />
-      {form.canChangePrivacy && (
-        <SwitchRow
-          label="나만 보기 (상대에게 숨김)"
-          value={form.isPrivate}
-          onToggle={form.togglePrivate}
-        />
-      )}
-      <View style={styles.actions}>
-        <Button
-          label="일정 저장"
-          loading={form.pending === 'save'}
-          disabled={!form.title.trim() || form.pending !== null}
-          onPress={() => void form.save()}
-        />
-        {form.canDelete && (
-          <DeleteButton
-            key={form.scope}
-            label={form.canChooseScope ? DELETE_LABELS[form.scope] : '일정 삭제'}
-            disabled={form.pending === 'save'}
-            onDelete={form.remove}
+      </FormGroup>
+      <FormGroup>
+        <SwitchRow label="종일" value={form.isAllDay} onToggle={form.toggleAllDay} />
+        <ScheduleRangeFields form={form} />
+        {form.canChangeRecurrence && <RecurrenceFields form={form} />}
+      </FormGroup>
+      <FormGroup>
+        <FormRow label="누구 일정">
+          <View style={styles.attendee}>
+            <Segmented
+              label="누구 일정"
+              options={ATTENDEE_OPTIONS}
+              value={form.attendee}
+              onChange={form.setAttendee}
+            />
+          </View>
+        </FormRow>
+        {form.canChangePrivacy && (
+          <SwitchRow
+            label="나만 보기"
+            hint="상대에게 숨겨요"
+            value={form.isPrivate}
+            onToggle={form.togglePrivate}
           />
         )}
-      </View>
-    </>
+      </FormGroup>
+      <FormGroup>
+        <FormTextRow
+          label="장소"
+          placeholder="이름 또는 주소"
+          value={form.location}
+          onChangeText={form.setLocation}
+        />
+        <FormTextRow
+          label="메모"
+          placeholder="준비물이나 예약 정보"
+          multiline
+          value={form.notes}
+          onChangeText={form.setNotes}
+        />
+      </FormGroup>
+      {form.canDelete && (
+        <DeleteButton
+          key={form.scope}
+          label={form.canChooseScope ? DELETE_LABELS[form.scope] : '일정 삭제'}
+          disabled={form.pending === 'save'}
+          onDelete={form.remove}
+        />
+      )}
+    </SheetForm>
   )
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space.lg, padding: space.xl },
-  attendee: { gap: space.sm },
-  actions: { gap: space.sm },
+  attendee: { flex: 1, paddingVertical: space.sm },
 })
