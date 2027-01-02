@@ -11,6 +11,10 @@ export interface IScheduleRepository {
    * before its end, and the exceptions of series. `expandSchedules` turns them into occurrences.
    */
   findByRange(coupleId: UUID, range: DateRange): Promise<Result<readonly Schedule[]>>
+  /** Stored schedules with `text` in their title, place or notes, in any letter case. */
+  search(coupleId: UUID, text: string): Promise<Result<readonly Schedule[]>>
+  /** Every changed or cancelled day of the couple's series. */
+  findExceptions(coupleId: UUID): Promise<Result<readonly Schedule[]>>
   create(schedule: NewSchedule): Promise<Result<Schedule>>
   update(id: UUID, changes: ScheduleUpdate): Promise<Result<Schedule>>
   delete(id: UUID): Promise<Result<void>>

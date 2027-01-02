@@ -57,6 +57,16 @@ export const ownerMeta = {
   BOTH: { dot: colors.charcoal, tint: colors.track, text: colors.ink },
 } as const
 
+/** A mark of the couple's own. White text is readable on each, and each is visible on every bar. */
+export const scheduleColors = {
+  ORANGE: '#C0560B',
+  YELLOW: '#9A6B00',
+  GREEN: '#3F7D20',
+  BLUE: '#2563EB',
+  PURPLE: '#7C3AED',
+  PINK: '#C0267E',
+} as const
+
 export const radius = {
   xs: 6,
   sm: 8,

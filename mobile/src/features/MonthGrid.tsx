@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar, type CalendarView } from '@/hooks/useCalendar'
 import { type MonthItem } from '@/hooks/monthLayout'
+import { getHolidayName } from '@/domain/shared/holidays'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { Button, IconButton, Txt } from '../ui/primitives'
 import { borders, colors, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
@@ -57,9 +58,14 @@ type MonthGridProps = { calendar: Calendar } & (
 )
 
 /** Red Sundays and blue Saturdays, as on a printed calendar. */
-export function getWeekdayColor(weekday: number, other: string): string {
+function getWeekdayColor(weekday: number, other: string): string {
   if (weekday === 0) return colors.onPrimaryTint
   return weekday === 6 ? colors.saturday : other
+}
+
+/** The same for one day, which is also red on a public holiday. */
+export function getDateColor(day: Date, other: string): string {
+  return getWeekdayColor(getHolidayName(day) ? 0 : day.getDay(), other)
 }
 
 /** A grid of the visible days, in whole weeks. */
@@ -130,7 +136,7 @@ function getDayColor({ day, filled, inPeriod, today }: DayNumberProps): string {
   if (filled) return colors.onPrimary
   if (!inPeriod) return colors.inkMuted
   if (today) return colors.primary
-  return getWeekdayColor(day.getDay(), colors.ink)
+  return getDateColor(day, colors.ink)
 }
 
 /** The day of the month, in the circle that marks today or the picked day. */
@@ -171,6 +177,7 @@ function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: D
   const anniversaries = items.filter((item) => item.tone === 'ANNIVERSARY')
   const label = [
     format(day, 'M월 d일 EEEE', { locale: ko }),
+    getHolidayName(day),
     today && '오늘',
     ...anniversaries.map((item) => item.title),
     items.length > anniversaries.length && '일정 있음',

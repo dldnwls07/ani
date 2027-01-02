@@ -5,13 +5,15 @@ import { ko } from 'date-fns/locale'
 import { formatMinutes, getFreeRanges } from '@/domain/course/utils/freeTime'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { getBusyMinutes, getMinuteOfDay, toWholeDays } from '@/domain/schedule/utils/timetable'
+import { getHolidayName } from '@/domain/shared/holidays'
 import { layoutWeek, type MonthItem } from '@/hooks/monthLayout'
-import { ATTENDEE_LABELS } from '@/hooks/scheduleLabels'
+import { ATTENDEE_LABELS, getColorLabel } from '@/hooks/scheduleLabels'
 import { Txt } from '../ui/primitives'
 import { borders, colors, MIN_TOUCH_TARGET, ownerMeta, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
+import { ColorDot } from './ColorDot'
 import { BAR_TONES, columnWidth } from './MonthBars'
-import { DayNumber, getWeekdayColor } from './MonthGrid'
+import { DayNumber, getDateColor } from './MonthGrid'
 import { HOUR_HEIGHT } from './TimetableBlockView'
 import { TimetableColumn } from './TimetableColumn'
 import { useNow } from './useNow'
@@ -138,16 +140,16 @@ function DayHead({
   selected: boolean
   onPress: () => void
 }) {
-  const label = format(day, 'M월 d일 EEEE', { locale: ko })
+  const label = [format(day, 'M월 d일 EEEE', { locale: ko }), getHolidayName(day), today && '오늘', '하루 보기']
   return (
     <Touchable
       accessibilityRole="button"
-      accessibilityLabel={`${label}${today ? ', 오늘' : ''}, 하루 보기`}
+      accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.dayHead, selected && styles.selected]}
     >
-      <Txt variant="labelSm" color={getWeekdayColor(day.getDay(), colors.inkMuted)} maxFontSizeMultiplier={1.2}>
+      <Txt variant="labelSm" color={getDateColor(day, colors.inkMuted)} maxFontSizeMultiplier={1.2}>
         {format(day, 'EEEEE', { locale: ko })}
       </Txt>
       <DayNumber day={day} filled={today} today={today} isSmall />
@@ -178,6 +180,7 @@ function AllDayRow({ days, items, onOpen }: Pick<TimetableProps, 'days' | 'items
           const bar = [styles.allDayBar, { backgroundColor: tint }]
           const title = (
             <Txt variant="labelSm" color={text} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              <ColorDot color={schedule?.color} />
               {item.title}
             </Txt>
           )
@@ -196,7 +199,7 @@ function AllDayRow({ days, items, onOpen }: Pick<TimetableProps, 'days' | 'items
               {schedule ? (
                 <Touchable
                   accessibilityRole="button"
-                  accessibilityLabel={`${item.title}, 종일`}
+                  accessibilityLabel={[item.title, getColorLabel(schedule), '종일'].filter(Boolean).join(', ')}
                   onPress={() => onOpen(schedule)}
                   style={bar}
                 >

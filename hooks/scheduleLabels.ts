@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { Schedule, ScheduleType } from '@/domain/schedule/entities/Schedule'
+import { Schedule, ScheduleColor, ScheduleType } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer, getAttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { parseRecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import { getScheduleDaySpan, isShorterThanDay } from '@/domain/schedule/utils/scheduleDate'
@@ -40,6 +40,20 @@ export const ATTENDEE_OPTIONS = (['BOTH', 'ME', 'PARTNER'] as const).map((value)
   value,
   label: ATTENDEE_LABELS[value],
 }))
+
+export const COLOR_LABELS: Record<ScheduleColor, string> = {
+  ORANGE: '주황',
+  YELLOW: '노랑',
+  GREEN: '초록',
+  BLUE: '파랑',
+  PURPLE: '보라',
+  PINK: '분홍',
+}
+
+/** Says the dot in front of a title. */
+export function getColorLabel({ color }: Schedule): string | null {
+  return color ? `${COLOR_LABELS[color]} 표시` : null
+}
 
 /** The words for changing one occurrence or the whole series. */
 export const EDIT_SCOPE_OPTIONS = [

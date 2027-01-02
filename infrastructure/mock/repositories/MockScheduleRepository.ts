@@ -23,6 +23,22 @@ export class MockScheduleRepository implements IScheduleRepository {
     return { data: filtered, error: null }
   }
 
+  async search(coupleId: UUID, text: string): Promise<Result<Schedule[]>> {
+    const wanted = text.toLowerCase()
+    const found = this.schedules.filter(
+      s =>
+        s.coupleId === coupleId &&
+        !s.isCancelled &&
+        [s.title, s.description, s.locationData?.name].some(value => value?.toLowerCase().includes(wanted))
+    )
+    return { data: found, error: null }
+  }
+
+  async findExceptions(coupleId: UUID): Promise<Result<Schedule[]>> {
+    const found = this.schedules.filter(s => s.coupleId === coupleId && s.recurringScheduleId)
+    return { data: found, error: null }
+  }
+
   async create(schedule: NewSchedule): Promise<Result<Schedule>> {
     const newSchedule: Schedule = {
       ...schedule,

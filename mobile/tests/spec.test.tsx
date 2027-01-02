@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native'
 import { Insets, StyleSheet } from 'react-native'
 import { Button, Chip, Field, IconButton, Segmented, SwitchRow } from '../src/ui/primitives'
 import { isDismissDrag } from '../src/ui/Sheet'
-import { colors, MIN_TOUCH_TARGET } from '../src/ui/theme'
+import { colors, MIN_TOUCH_TARGET, ownerMeta, scheduleColors } from '../src/ui/theme'
 
 const noop = () => {}
 
@@ -36,6 +36,11 @@ describe('text contrast', () => {
     ['saturday', 'card'],
   ] as const)('%s on %s is at least 4.5:1', (text, background) => {
     expect(contrast(colors[text], colors[background])).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(Object.entries(scheduleColors))('shows a %s mark on every bar and a check on it', (_name, mark) => {
+    expect(contrast(colors.onPrimary, mark)).toBeGreaterThanOrEqual(4.5)
+    for (const { tint } of Object.values(ownerMeta)) expect(contrast(mark, tint)).toBeGreaterThanOrEqual(3)
   })
 
   it('writes placeholders in a readable color', async () => {

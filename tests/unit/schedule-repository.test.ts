@@ -1,5 +1,6 @@
 import { ScheduleUpdate } from '@/domain/schedule/entities/Schedule'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 
 const { insert, update, row } = vi.hoisted(() => ({
@@ -94,4 +95,18 @@ describe('all-day schedules in another time zone', () => {
     expect(result.error).toContain('날짜와 시간')
     expect(update).not.toHaveBeenCalled()
   })
+})
+
+it('searches for signs as they are, not as a pattern or a filter', async () => {
+  const request = vi.fn(async (_url: unknown) => Response.json([]))
+  const client = createClient('https://db.test', 'key', { global: { fetch: request } })
+  await new SupabaseScheduleRepository(client).search('couple', '50% (a_b)*,"c\\')
+
+  const { searchParams } = new URL(String(request.mock.calls[0][0]))
+  const pattern = String.raw`"50% \\(a_b\\)\\*,\"c\\\\"`
+  expect(searchParams.get('or')).toBe(
+    `(title.imatch.${pattern},description.imatch.${pattern},location_data->>name.imatch.${pattern})`
+  )
+  expect(searchParams.get('couple_id')).toBe('eq.couple')
+  expect(searchParams.get('is_cancelled')).toBe('eq.false')
 })

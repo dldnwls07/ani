@@ -2,6 +2,7 @@ import { StyleSheet, View, type DimensionValue } from 'react-native'
 import { layoutWeek, type MonthItem } from '@/hooks/monthLayout'
 import { Txt } from '../ui/primitives'
 import { colors, ownerMeta, radius } from '../ui/theme'
+import { ColorDot } from './ColorDot'
 
 const MAX_LANES = 2
 // Rows have a fixed height, so their text does not grow. The day list below follows the setting.
@@ -49,6 +50,7 @@ export function MonthBars({ week, items }: {
               ellipsizeMode="clip"
               maxFontSizeMultiplier={1}
             >
+              <ColorDot color={item.schedule?.color} />
               {item.title}
             </Txt>
           </View>

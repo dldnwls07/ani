@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
+import { getHolidayName } from '@/domain/shared/holidays'
 import { formatLocalDate } from '@/domain/shared/localDate'
 import { getCalendarTitle } from '@/hooks/calendarTitle'
 import { toMonthItems } from '@/hooks/monthLayout'
@@ -18,6 +19,7 @@ import { AgendaDay } from '../../features/AgendaDay'
 import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSheet'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { RouteSheet } from '../../features/RouteSheet'
+import { ScheduleSearchSheet } from '../../features/ScheduleSearchSheet'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
 import { Timetable } from '../../features/Timetable'
 import { useOpenCourse } from '../../features/useOpenCourse'
@@ -42,11 +44,10 @@ export default function CalendarScreen() {
     if (!isMoving(schedule)) form.openEdit(schedule)
   }
   const [isViewSheetOpen, setIsViewSheetOpen] = useState(false)
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
 
   useScreenReturn(() => {
     followToday()
-    // The partner's anniversaries are not delivered live.
-    anniversaries.reload()
   })
 
   const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
@@ -119,6 +120,13 @@ export default function CalendarScreen() {
               </Touchable>
             </View>
             <View style={styles.actions}>
+              <IconButton
+                icon="search"
+                label="일정 검색"
+                size={36}
+                iconSize={20}
+                onPress={() => setIsSearchOpen(true)}
+              />
               <MonthNavigation calendar={calendar} />
               <IconButton
                 icon="add"
@@ -135,7 +143,8 @@ export default function CalendarScreen() {
       >
         <Notice message={error} onRetry={retry} />
         <Notice message={route.error} onDismiss={route.close} />
-        <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
+        <Notice message={anniversaries.loadError} onRetry={anniversaries.reload} />
+        <Notice message={anniversaries.removeError} onDismiss={anniversaries.clearRemoveError} />
         {view === 'day' && routeButton}
         {isTimetable && !isLoaded && schedules.length === 0 && (
           <LoadingRow label="일정을 불러오고 있어요" />
@@ -172,9 +181,16 @@ export default function CalendarScreen() {
             {agendaDays.map((day) => (
               <View key={day.toISOString()} style={styles.agenda}>
                 <View style={styles.dayHead}>
-                  <Txt variant="titleLg" accessibilityRole="header" tabular>
-                    {format(day, 'M월 d일 EEEE', { locale: ko })}
-                  </Txt>
+                  <View style={styles.dayTitle}>
+                    <Txt variant="titleLg" accessibilityRole="header" tabular>
+                      {format(day, 'M월 d일 EEEE', { locale: ko })}
+                    </Txt>
+                    {getHolidayName(day) && (
+                      <Txt variant="labelMd" color={colors.onPrimaryTint}>
+                        {getHolidayName(day)}
+                      </Txt>
+                    )}
+                  </View>
                   {view !== 'agenda' && routeButton}
                 </View>
                 <AgendaDay
@@ -215,6 +231,16 @@ export default function CalendarScreen() {
         onAnniversarySaved={anniversaries.reload}
       />
       <RouteSheet stops={route.stops} onClose={route.close} />
+      <ScheduleSearchSheet
+        visible={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelect={(schedule) => {
+          calendar.setSelectedDate(new Date(schedule.startDatetime))
+          // The list has no single day to point at.
+          if (view === 'agenda') calendar.setView('month')
+          setIsSearchOpen(false)
+        }}
+      />
       <CalendarViewSheet
         visible={isViewSheetOpen}
         value={view}
@@ -246,6 +272,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
   },
+  dayTitle: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
   pillCta: { borderRadius: radius.full },
   suggest: {
     flexDirection: 'row',

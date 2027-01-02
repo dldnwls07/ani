@@ -7,6 +7,10 @@ export type ScheduleType = 'SHARED' | 'PRIVATE' | 'HIDDEN'
 
 export type ScheduleAttendee = 'CREATOR' | 'PARTNER' | 'BOTH'
 
+export const SCHEDULE_COLORS = ['ORANGE', 'YELLOW', 'GREEN', 'BLUE', 'PURPLE', 'PINK'] as const
+
+export type ScheduleColor = (typeof SCHEDULE_COLORS)[number]
+
 export interface LocationData {
   readonly name: string
   readonly lat?: number
@@ -26,6 +30,8 @@ export interface Schedule extends BaseEntity {
   readonly scheduleType: ScheduleType
   /** Who it is for, seen from the creator. Null when nobody said. */
   readonly attendee?: ScheduleAttendee | null
+  /** A mark the couple gives a meaning to. It does not say whose schedule it is. */
+  readonly color?: ScheduleColor | null
   /** RRULE of a series. */
   readonly recurrenceRule?: string | null
   /** IANA zone whose clock a timed series follows. */
@@ -47,7 +53,10 @@ type NewTimes = ScheduleTimes | { [Key in keyof ScheduleTimes]?: never }
 /** What may change on one occurrence. Its couple, privacy and day belong to the series. */
 export type OccurrenceUpdate = NewTimes &
   Partial<
-    Pick<Schedule, 'title' | 'description' | 'locationData' | 'attendee' | 'timeZone' | 'isCancelled'>
+    Pick<
+      Schedule,
+      'title' | 'description' | 'locationData' | 'attendee' | 'color' | 'timeZone' | 'isCancelled'
+    >
   >
 
 export type ScheduleUpdate = OccurrenceUpdate &

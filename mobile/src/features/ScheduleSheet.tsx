@@ -8,6 +8,7 @@ import { Button, Notice, Segmented, SwitchRow } from '../ui/primitives'
 import { Sheet } from '../ui/Sheet'
 import { space } from '../ui/theme'
 import { AnniversaryFields } from './AnniversaryFields'
+import { ColorFields } from './ColorFields'
 import { DeleteButton } from './DeleteButton'
 import { RecurrenceFields } from './RecurrenceFields'
 import { ScheduleRangeFields } from './ScheduleRangeFields'
@@ -121,7 +122,7 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
 /** What few schedules need. The button names what it opens. */
 function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
   if (!form.showsMore) {
-    const names = [form.repeat && '반복', form.canChangePrivacy && '나만 보기', '메모']
+    const names = [form.repeat && '반복', form.canChangePrivacy && '나만 보기', '색', '메모']
     return (
       <Button
         small
@@ -144,6 +145,7 @@ function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
           onToggle={form.togglePrivate}
         />
       )}
+      <ColorFields form={form} />
       <FormTextRow label="메모" multiline value={form.notes} onChangeText={form.setNotes} />
     </FormGroup>
   )
