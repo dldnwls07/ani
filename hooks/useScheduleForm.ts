@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { addHours, format } from 'date-fns'
-import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { Schedule, ScheduleColor } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import {
@@ -24,8 +24,8 @@ export type EditScope = 'occurrence' | 'series'
 
 const TRY_LATER = '잠시 후 다시 시도해 주세요.'
 
-const usesMore = ({ recurrence, isPrivate, notes }: ScheduleFields) =>
-  recurrence !== null || isPrivate || notes !== ''
+const usesMore = ({ recurrence, isPrivate, color, notes }: ScheduleFields) =>
+  recurrence !== null || isPrivate || color !== null || notes !== ''
 
 /** State and save logic of the add/edit schedule sheet. */
 export function useScheduleForm(selectedDate: Date) {
@@ -188,9 +188,12 @@ export function useScheduleForm(selectedDate: Date) {
     setNotes: (notes: string) => change({ notes }),
     attendee: fields.attendee,
     setAttendee: (attendee: AttendeeForViewer) => change({ attendee }),
+    color: fields.color,
+    /** Choosing the same one again takes it off. */
+    toggleColor: (color: ScheduleColor) => change({ color: fields.color === color ? null : color }),
     isPrivate: fields.isPrivate,
     canChangePrivacy,
-    /** Repeating, hiding and notes stay folded until they are asked for or already in use. */
+    /** Repeating, hiding, the color and notes stay folded until they are asked for or already in use. */
     showsMore,
     showMore: () => setShowsMore(true),
     togglePrivate: () => change({ isPrivate: !fields.isPrivate }),

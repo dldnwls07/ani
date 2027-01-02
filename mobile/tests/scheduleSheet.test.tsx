@@ -27,8 +27,14 @@ it('asks only for the essentials and names what it folds away', async () => {
   expect(screen.getByLabelText('장소')).toBeOnTheScreen()
   expect(screen.queryByLabelText('메모')).toBeNull()
 
-  await fireEvent.press(screen.getByRole('button', { name: '반복 · 나만 보기 · 메모' }))
+  await fireEvent.press(screen.getByRole('button', { name: '반복 · 나만 보기 · 색 · 메모' }))
   expect(screen.getByLabelText('메모')).toBeOnTheScreen()
   expect(screen.getByLabelText(/^반복/)).toBeOnTheScreen()
   expect(screen.getByRole('switch', { name: /나만 보기/ })).toBeOnTheScreen()
+
+  const blue = () => screen.getByRole('button', { name: '파랑 표시' })
+  await fireEvent.press(blue())
+  expect(blue().props.accessibilityState).toMatchObject({ selected: true })
+  await fireEvent.press(blue())
+  expect(blue().props.accessibilityState).toMatchObject({ selected: false })
 })

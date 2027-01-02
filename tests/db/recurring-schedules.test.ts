@@ -50,6 +50,14 @@ describe('recurring schedules', () => {
     }
   })
 
+  it('stores only the colors the app can show', async () => {
+    await runAs(db, USER_A, insertSeries('SHARED'))
+    const paint = (color: string) =>
+      runAs(db, USER_B, `UPDATE schedules SET color = '${color}' WHERE id = '${SERIES}' RETURNING color`)
+    expect(await paint('BLUE')).toMatchObject({ ok: true, rows: [{ color: 'BLUE' }] })
+    expect(await paint('#123456')).toMatchObject({ ok: false })
+  })
+
   it('gives an occurrence the privacy of its series, whatever the client sends', async () => {
     expect(await runAs(db, USER_A, insertSeries('PRIVATE'))).toMatchObject({ ok: true })
     const occurrence = await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-05'))

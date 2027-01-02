@@ -9,6 +9,7 @@ import {
 } from '@/domain/schedule/entities/Schedule'
 import { reframeAttendee } from '@/domain/schedule/utils/attendee'
 import { expandSchedules, isOccurrence } from '@/domain/schedule/utils/recurrence'
+import { ScheduleSearchResult, toSearchResult } from '@/domain/schedule/utils/search'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
 
@@ -18,6 +19,7 @@ function pickOccurrenceChanges({
   description,
   locationData,
   attendee,
+  color,
   timeZone,
   isCancelled,
   ...rest
@@ -30,7 +32,16 @@ function pickOccurrenceChanges({
           endDatetime: rest.endDatetime,
           isAllDay: rest.isAllDay,
         }
-  const changes = { title, description, locationData, attendee, timeZone, isCancelled, ...times }
+  const changes = {
+    title,
+    description,
+    locationData,
+    attendee,
+    color,
+    timeZone,
+    isCancelled,
+    ...times,
+  }
   return Object.fromEntries(
     Object.entries(changes).filter(([, value]) => value !== undefined)
   ) as OccurrenceUpdate
@@ -42,6 +53,21 @@ export class ScheduleUseCase {
   async getSchedules(coupleId: UUID, range: DateRange): Promise<Result<readonly Schedule[]>> {
     const { data, error } = await this.scheduleRepository.findByRange(coupleId, range)
     return error !== null ? { data: null, error } : { data: expandSchedules(data, range), error }
+  }
+
+  /** Finds schedules of any time by what is written on them. */
+  async searchSchedules(
+    coupleId: UUID,
+    text: string,
+    now = new Date()
+  ): Promise<Result<ScheduleSearchResult>> {
+    const [matches, exceptions] = await Promise.all([
+      this.scheduleRepository.search(coupleId, text),
+      this.scheduleRepository.findExceptions(coupleId),
+    ])
+    if (matches.error !== null) return matches
+    if (exceptions.error !== null) return exceptions
+    return { data: toSearchResult(matches.data, exceptions.data, now), error: null }
   }
 
   async createSchedule(schedule: NewSchedule): Promise<Result<Schedule>> {
@@ -83,6 +109,7 @@ export class ScheduleUseCase {
       isAllDay: occurrence.isAllDay,
       locationData: occurrence.locationData,
       timeZone: occurrence.timeZone,
+      color: occurrence.color,
       attendee: reframeAttendee(occurrence.attendee, occurrence.creatorId === userId),
       ...allowed,
       // An occurrence is as private as its series. The database enforces it as well.

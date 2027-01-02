@@ -101,7 +101,7 @@ describe('access rules', () => {
         `SELECT tablename FROM pg_publication_tables WHERE pubname = 'supabase_realtime' ORDER BY tablename`
       )
       expect(rows).toEqual(
-        ['couples', 'messages', 'profiles', 'schedules', 'wishlists'].map((tablename) => ({ tablename }))
+        ['anniversaries', 'couples', 'messages', 'profiles', 'schedules', 'wishlists'].map((tablename) => ({ tablename }))
       )
     })
 

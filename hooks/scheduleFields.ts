@@ -1,4 +1,4 @@
-import { NewSchedule, Schedule, ScheduleUpdate } from '@/domain/schedule/entities/Schedule'
+import { NewSchedule, Schedule, ScheduleColor, ScheduleUpdate } from '@/domain/schedule/entities/Schedule'
 import {
   AttendeeForViewer,
   getAttendeeForViewer,
@@ -28,6 +28,7 @@ export interface ScheduleFields {
   readonly range: DateRange
   /** Null on older schedules until somebody chooses. */
   readonly attendee: AttendeeForViewer | null
+  readonly color: ScheduleColor | null
   readonly recurrence: RecurrenceRule | null
 }
 
@@ -39,6 +40,7 @@ export const emptyFields = (range: DateRange): ScheduleFields => ({
   isPrivate: false,
   range,
   attendee: 'BOTH',
+  color: null,
   recurrence: null,
 })
 
@@ -50,6 +52,7 @@ export const toFields = (schedule: Schedule, userId: UUID | undefined): Schedule
   isPrivate: schedule.scheduleType !== 'SHARED',
   range: toEditableRange(schedule),
   attendee: getAttendeeForViewer(schedule, userId),
+  color: schedule.color ?? null,
   recurrence: schedule.recurrenceRule ? parseRecurrenceRule(schedule.recurrenceRule) : null,
 })
 
@@ -106,6 +109,7 @@ export function toChanges(
       isAllDay,
       locationData: fields.location.trim() ? { name: fields.location.trim() } : null,
       attendee: attendee && toStoredAttendee(attendee, isCreator),
+      color: fields.color,
       ...(!keepsTimes && { timeZone: getDeviceTimeZone() }),
       ...(!editsOccurrence && { recurrenceRule: recurrence && formatRecurrenceRule(recurrence) }),
       ...(canChangePrivacy && { scheduleType: toScheduleType(isPrivate, editing) }),

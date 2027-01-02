@@ -8,10 +8,16 @@ import {
   toDrawnMinutes,
   type TimetableBlock,
 } from '@/domain/schedule/utils/timetable'
-import { ATTENDEE_LABELS, getScheduleOwner, getScheduleTimeLabel } from '@/hooks/scheduleLabels'
+import {
+  ATTENDEE_LABELS,
+  getColorLabel,
+  getScheduleOwner,
+  getScheduleTimeLabel,
+} from '@/hooks/scheduleLabels'
 import { Txt } from '../ui/primitives'
 import { borders, ownerMeta, radius, shadows } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
+import { ColorDot } from './ColorDot'
 import { useBlockDrag } from './useBlockDrag'
 
 export const HOUR_HEIGHT = 56
@@ -88,7 +94,13 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
     >
       <Touchable
         accessibilityRole="button"
-        accessibilityLabel={[schedule.title, time, ATTENDEE_LABELS[owner], schedule.locationData?.name]
+        accessibilityLabel={[
+          schedule.title,
+          getColorLabel(schedule),
+          time,
+          ATTENDEE_LABELS[owner],
+          schedule.locationData?.name,
+        ]
           .filter(Boolean)
           .join(', ')}
         accessibilityActions={moveTo && MOVE_ACTIONS}
@@ -115,6 +127,7 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
           numberOfLines={length < TWO_LINES_MINUTES ? 1 : showsTime ? 2 : undefined}
           maxFontSizeMultiplier={1.2}
         >
+          <ColorDot color={schedule.color} />
           {schedule.title}
         </Txt>
         {showsTime && !isLifted && length >= TWO_LINES_MINUTES && (

@@ -4,6 +4,7 @@ import type { Anniversary } from '@/domain/couple/entities/Anniversary'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
   ATTENDEE_LABELS,
+  getColorLabel,
   getPrivacyLabel,
   getScheduleEndTime,
   getScheduleKey,
@@ -16,6 +17,7 @@ import { Icon } from '../ui/Icon'
 import { Card, IconButton, Txt } from '../ui/primitives'
 import { borders, colors, ownerMeta, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
+import { ColorDot } from './ColorDot'
 import { DeleteButton } from './DeleteButton'
 
 interface AgendaDayProps {
@@ -120,6 +122,7 @@ function ScheduleRow({
       // The row is one button, so its label carries everything the row shows.
       accessibilityLabel={[
         schedule.title,
+        getColorLabel(schedule),
         ATTENDEE_LABELS[owner],
         timeLabel,
         privacy,
@@ -145,7 +148,10 @@ function ScheduleRow({
         </View>
         <View style={[styles.ribbon, { backgroundColor: meta.dot }]} />
         <View style={styles.text}>
-          <Txt variant="titleMd">{schedule.title}</Txt>
+          <Txt variant="titleMd">
+            <ColorDot color={schedule.color} />
+            {schedule.title}
+          </Txt>
           <View style={styles.metaRow}>
             <Txt variant="labelSmStrong" color={meta.text}>
               {ATTENDEE_LABELS[owner]}

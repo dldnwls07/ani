@@ -10,7 +10,7 @@ export interface PartnerProfileUpdate {
   readonly avatarUrl?: string | null
 }
 
-export type CoupleSyncTable = 'schedules' | 'wishlists'
+export type CoupleSyncTable = 'schedules' | 'wishlists' | 'anniversaries'
 
 export interface CoupleTableSubscription {
   readonly table: CoupleSyncTable

@@ -7,6 +7,7 @@ import {
   NewSchedule,
   Schedule,
   ScheduleAttendee,
+  ScheduleColor,
   ScheduleType,
   ScheduleUpdate,
 } from '@/domain/schedule/entities/Schedule'
@@ -28,6 +29,7 @@ interface ScheduleRow {
   start_date: string | null
   end_date: string | null
   attendee: ScheduleAttendee | null
+  color: ScheduleColor | null
   recurrence_rule: string | null
   time_zone: string | null
   recurring_schedule_id: string | null
@@ -70,6 +72,7 @@ function toRow(data: Partial<Schedule>): Record<string, unknown> {
     location_data: data.locationData,
     schedule_type: data.scheduleType,
     attendee: data.attendee,
+    color: data.color,
     recurrence_rule: data.recurrenceRule,
     time_zone: data.timeZone,
     recurring_schedule_id: data.recurringScheduleId,
@@ -91,6 +94,7 @@ function toEntity(row: ScheduleRow): Schedule {
     locationData: row.location_data ?? null,
     scheduleType: row.schedule_type as ScheduleType,
     attendee: row.attendee,
+    color: row.color,
     recurrenceRule: row.recurrence_rule,
     timeZone: row.time_zone,
     recurringScheduleId: row.recurring_schedule_id,
@@ -100,6 +104,14 @@ function toEntity(row: ScheduleRow): Schedule {
     updatedAt: row.updated_at,
   }
 }
+
+/** A PostgREST filter value that matches `text` itself: escaped as a pattern, then quoted. */
+function toPattern(text: string): string {
+  const pattern = text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  return `"${pattern.replace(/[\\"]/g, '\\$&')}"`
+}
+
+const SEARCHED_COLUMNS = ['title', 'description', 'location_data->>name']
 
 export class SupabaseScheduleRepository implements IScheduleRepository {
   constructor(private readonly client: SupabaseClient = supabaseBrowser) {}
@@ -124,6 +136,33 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
             `recurring_schedule_id.not.is.null,and(${startsBefore},or(recurrence_rule.not.is.null,${endsInRange}))`
           )
           .order('start_datetime', { ascending: true }),
+      (rows: ScheduleRow[]) => rows.map(toEntity)
+    )
+  }
+
+  async search(coupleId: UUID, text: string): Promise<Result<Schedule[]>> {
+    const pattern = toPattern(text)
+    return query(
+      () =>
+        this.client
+          .from('schedules')
+          .select('*')
+          .eq('couple_id', coupleId)
+          .eq('is_cancelled', false)
+          // Not ilike: PostgREST reads a * in its value as a wildcard, and it cannot be escaped.
+          .or(SEARCHED_COLUMNS.map((column) => `${column}.imatch.${pattern}`).join()),
+      (rows: ScheduleRow[]) => rows.map(toEntity)
+    )
+  }
+
+  async findExceptions(coupleId: UUID): Promise<Result<Schedule[]>> {
+    return query(
+      () =>
+        this.client
+          .from('schedules')
+          .select('*')
+          .eq('couple_id', coupleId)
+          .not('recurring_schedule_id', 'is', null),
       (rows: ScheduleRow[]) => rows.map(toEntity)
     )
   }

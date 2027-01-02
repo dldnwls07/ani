@@ -162,6 +162,17 @@ describe('useAnniversaries', () => {
   })
 })
 
+it('loads the anniversaries again when the partner changes them', async () => {
+  const load = jest.mocked(anniversaryUseCase.getAnniversaries)
+  await renderHook(() => useAnniversaries())
+  const [options] = jest.mocked(realtimeClient.subscribeToCoupleTable).mock.lastCall ?? []
+  expect(options).toMatchObject({ table: 'anniversaries', coupleId: expect.any(String) })
+
+  load.mockClear()
+  await act(async () => options?.onUpsert())
+  expect(load).toHaveBeenCalledTimes(1)
+})
+
 describe('useDateCourse', () => {
   const stop = (time: string, place: string): DateCourseItem => ({
     time,

@@ -4,6 +4,7 @@ import { doesAnniversaryOccurOn, getMilestones } from '@/domain/couple/utils/ann
 import { anniversaryUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useCoupleStore } from './useCoupleStore'
+import { useCoupleTableSync } from './useCoupleTableSync'
 import { showToast } from './useToast'
 
 const TRY_LATER = '잠시 후 다시 시도해 주세요.'
@@ -33,6 +34,13 @@ export function useAnniversaries() {
   }, [coupleId, loadCount])
 
   const reload = useCallback(() => setLoadCount((count) => count + 1), [])
+
+  useCoupleTableSync({
+    table: 'anniversaries',
+    coupleId,
+    hasRow: (id) => anniversaries.some((item) => item.id === id),
+    onChange: reload,
+  })
 
   const savedOn = (day: Date) => anniversaries.filter((item) => doesAnniversaryOccurOn(item, day))
   const milestonesOn = (day: Date) => (connectionDate ? getMilestones(connectionDate, day) : [])
