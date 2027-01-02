@@ -12,6 +12,7 @@ import {
   ViewStyle,
 } from 'react-native'
 import { Icon, IconName } from './Icon'
+import { SurfaceColor } from './surface'
 import { colors, formRow, hitSlopFor, MIN_TOUCH_TARGET, radius, shadows, space, typography } from './theme'
 import { Touchable } from './Touchable'
 
@@ -38,7 +39,11 @@ export function Txt({
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>
+  return (
+    <SurfaceColor value={colors.card}>
+      <View style={[styles.card, style]}>{children}</View>
+    </SurfaceColor>
+  )
 }
 
 const BUTTON_COLORS = {

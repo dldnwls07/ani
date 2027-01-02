@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors, MAX_CONTENT_WIDTH, motion, radius, space } from './theme'
 import { IconButton, Txt } from './primitives'
+import { SurfaceColor } from './surface'
 
 const DRAG_START = 4
 const DISMISS_DISTANCE = 120
@@ -136,7 +137,8 @@ export function Sheet({
               </View>
             )}
           </View>
-          {children}
+          {/* Context crosses a modal, so a sheet opened from a card must restate its color. */}
+          <SurfaceColor value={colors.surface}>{children}</SurfaceColor>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
