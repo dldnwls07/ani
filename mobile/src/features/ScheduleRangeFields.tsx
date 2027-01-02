@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   valueOpen: { backgroundColor: colors.primaryTint },
-  calendar: { paddingHorizontal: space.md, paddingBottom: space.md },
+  calendar: { gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.md },
   calendarHeader: {
     flexDirection: 'row',
     alignItems: 'center',
