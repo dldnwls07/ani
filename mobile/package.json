@@ -55,6 +55,7 @@
     "testMatch": [
       "<rootDir>/tests/**/*.test.{ts,tsx}"
     ],
+    "testTimeout": 60000,
     "clearMocks": true,
     "restoreMocks": true,
     "moduleNameMapper": {

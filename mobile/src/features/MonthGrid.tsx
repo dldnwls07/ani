@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar, type CalendarView } from '@/hooks/useCalendar'
 import { type MonthItem } from '@/hooks/monthLayout'
+import { useHolidayName } from '@/hooks/useHolidays'
 import { WEEKDAY_LABELS } from '@/hooks/recurrenceLabels'
-import { getHolidayName } from '@/domain/shared/holidays'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { Button, IconButton, Txt } from '../ui/primitives'
 import { borders, colors, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
@@ -83,8 +83,8 @@ function getWeekdayColor(weekday: number, other: string): string {
 }
 
 /** The same for one day, which is also red on a public holiday. */
-export function getDateColor(day: Date, other: string): string {
-  return getWeekdayColor(getHolidayName(day) ? 0 : day.getDay(), other)
+export function getDateColor(day: Date, other: string, isHoliday: boolean): string {
+  return getWeekdayColor(isHoliday ? 0 : day.getDay(), other)
 }
 
 /** A grid of the visible days, in whole weeks. */
@@ -172,16 +172,17 @@ interface DayNumberProps {
   isSmall: boolean
 }
 
-function getDayColor({ day, filled, inPeriod, today }: DayNumberProps): string {
+function getDayColor({ day, filled, inPeriod, today }: DayNumberProps, isHoliday: boolean): string {
   if (filled) return colors.onPrimary
   if (!inPeriod) return colors.inkMuted
   if (today) return colors.primary
-  return getDateColor(day, colors.ink)
+  return getDateColor(day, colors.ink, isHoliday)
 }
 
 /** The day of the month, in the circle that marks today or the picked day. */
 export function DayNumber({ inPeriod = true, ...props }: DayNumberProps) {
   const { day, filled, today, isSmall } = props
+  const isHoliday = Boolean(useHolidayName(day))
   return (
     <View
       style={[
@@ -194,7 +195,7 @@ export function DayNumber({ inPeriod = true, ...props }: DayNumberProps) {
     >
       <Txt
         variant={filled || today ? 'labelMd' : 'bodySm'}
-        color={getDayColor({ ...props, inPeriod })}
+        color={getDayColor({ ...props, inPeriod }, isHoliday)}
         tabular
         maxFontSizeMultiplier={1.2}
       >
@@ -205,6 +206,7 @@ export function DayNumber({ inPeriod = true, ...props }: DayNumberProps) {
 }
 
 function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: DayCellProps) {
+  const holidayName = useHolidayName(day)
   // On the calendar, today fills the number and selection outlines the whole cell.
   const filled = isPicker ? selected : today
   const number = (
@@ -217,7 +219,7 @@ function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: D
   const anniversaries = items.filter((item) => item.tone === 'ANNIVERSARY')
   const label = [
     format(day, 'M월 d일 EEEE', { locale: ko }),
-    getHolidayName(day),
+    holidayName,
     today && '오늘',
     ...anniversaries.map((item) => item.title),
     items.length > anniversaries.length && '일정 있음',

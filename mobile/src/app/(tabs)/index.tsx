@@ -7,6 +7,7 @@ import { AttendeeFilter, matchesAttendeeFilter } from '@/domain/schedule/utils/a
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { getHolidayName } from '@/domain/shared/holidays'
 import { formatLocalDate } from '@/domain/shared/localDate'
+import { refreshHolidays, useHolidayName, useHolidayStore } from '@/hooks/useHolidays'
 import { getCalendarTitle } from '@/hooks/calendarTitle'
 import { toMonthItems } from '@/hooks/monthLayout'
 import { ATTENDEE_FILTER_LABELS } from '@/hooks/scheduleLabels'
@@ -65,11 +66,13 @@ export default function CalendarScreen() {
   }
 
   useEffect(() => {
+    void refreshHolidays()
     consumeScheduleDraft()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- consume pending draft once on initial mount
   }, [])
 
   useScreenReturn(() => {
+    void refreshHolidays()
     followToday()
     consumeScheduleDraft()
   })
@@ -92,7 +95,8 @@ export default function CalendarScreen() {
       : selectedSchedules.length + selectedSavedAnniversaries.length + selectedMilestones.length === 0
 
   const isTimetable = view === 'day' || view === 'week'
-  const { overline, title } = getCalendarTitle(view, selectedDate, calendarDays)
+  const { overline, title } = getCalendarTitle(view, selectedDate, calendarDays, useHolidayName(selectedDate))
+  const published = useHolidayStore((s) => s.published)
   const items = toMonthItems(schedules, calendarDays, anniversaries.titlesOn, userId)
   const routeButton = places.length > 1 && (
     <Button
@@ -225,9 +229,9 @@ export default function CalendarScreen() {
                     <Txt variant="titleLg" accessibilityRole="header" tabular>
                       {format(day, 'M월 d일 EEEE', { locale: ko })}
                     </Txt>
-                    {getHolidayName(day) && (
+                    {getHolidayName(day, published) && (
                       <Txt variant="labelMd" color={colors.onPrimaryTint}>
-                        {getHolidayName(day)}
+                        {getHolidayName(day, published)}
                       </Txt>
                     )}
                   </View>

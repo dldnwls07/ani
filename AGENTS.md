@@ -13,7 +13,7 @@
 | `domain/` | 엔티티, 값 객체, 저장소 인터페이스, `shared/types.ts`(`Result<T>`). 바깥 계층을 import하지 않음 |
 | `application/` | 유스케이스. `domain`에만 의존해야 함 |
 | `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(앱 조립 루트), `di/server.ts`(API 서버 조립 루트), `ai/`, `api/`(요청 처리는 `handlers/`), `places/`, `mock/`(단위 테스트용) |
-| `app/api/` | 모바일이 호출하는 Next.js API 라우트(`date-planner`, `places`). 웹 페이지·컴포넌트는 두지 않음 |
+| `app/api/` | 모바일이 호출하는 Next.js API 라우트(`date-planner`, `places`, `holidays`). 웹 페이지·컴포넌트는 두지 않음 |
 | `hooks/` | zustand 스토어, 플랫폼 중립 화면 로직 훅(모바일 화면·단위 테스트 공용) |
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
 | `assets/social/` | 모바일 로그인 제공사 로고(공식 파일). 다시 그리거나 색을 바꾸지 않음 |
@@ -48,7 +48,7 @@
 | `git config core.hooksPath .githooks` | pre-push 훅 활성화 (푸시 전 `npm run check` 자동 실행) |
 | `graphify update .` | 지식 그래프 갱신 (`schema.sql`은 `tree_sitter_sql`이 없어 그래프에서 빠짐) |
 
-환경 변수(API 서버: `.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`, 막히면 `gemini-3.5-flash-lite`로 자동 전환), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`.
+환경 변수(API 서버: `.env.local`, `.env.local.example` 참고): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`(선택, 기본 `gemini-3.8-flash`, 막히면 `gemini-3.5-flash-lite`로 자동 전환), `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `KAKAO_REST_API_KEY`, `KASI_SERVICE_KEY`(공휴일).
 모바일(`mobile/.env.local`): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_BASE_URL`. 앱에 포함되는 값이므로 서버 키를 넣지 않습니다.
 Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
@@ -64,6 +64,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - 네이버·카카오 검색 결과(장소 이름, 주소)는 AI에 보내지 않습니다(카카오 약관의 제3자 제공 제한). AI에는 AI가 직접 낸 이름(`proposedName`)만 다시 보냅니다.
 - 일정에는 장소 이름만 저장합니다. 경로를 열 때 좌표를 다시 검색하고, 경로는 카카오맵 링크(`domain/course/utils/kakaoRoute.ts`)로 엽니다.
 - 아이폰 달력에서 가져온 일정(`external_events`)은 제목과 시간만 저장하고, 제목을 AI에 보내지 않습니다. 사용자의 달력에는 앱이 표시를 남긴 이벤트만 고치거나 지웁니다.
+- 공휴일은 API 서버가 한국천문연구원 자료를 읽어 줍니다(`infrastructure/holidays`). `domain/shared/holidays.ts`의 목록은 서버에 닿기 전에만 쓰는 예비 자료입니다.
 - "나만 보기" 일정의 제목은 잠금 화면 알림과 아이폰 달력에 쓰지 않습니다.
 - 가격, 영업시간, 예약처럼 확인할 수 없는 내용은 추천에 쓰지 않습니다.
 - 유스케이스는 실패를 예외 대신 `Result`의 `error`로 돌려줍니다. 호출부는 `error`를 확인하고 사용자에게 알립니다.

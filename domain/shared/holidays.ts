@@ -1,10 +1,19 @@
 // ============================================================
-// Public holidays of Korea (Domain layer), from the almanac data of the Korea Astronomy and Space
-// Science Institute (astro.kasi.re.kr). 2026 also has the two days that became holidays that year.
-// The official almanac of 2028 comes out in mid-2027, so 2028 has to be compared with it then.
-// A temporary holiday is added here by hand.
+// Public holidays of Korea (Domain layer). The server publishes them from the data of the Korea
+// Astronomy and Space Science Institute. The list here is the same data as of 2027-01-02, for a
+// phone that has not reached the server yet.
 // ============================================================
-import { formatLocalDate } from './localDate'
+import { formatLocalDate, isLocalDateString } from './localDate'
+
+/** Holiday names by local date, by year. A year that is missing is not known. */
+export type HolidayYears = Readonly<Record<string, Readonly<Record<string, string>>>>
+
+/** What the server answers with. */
+export interface PublishedHolidays {
+  readonly years: HolidayYears
+  /** False when a year could not be read just now, so it is missing or from before. */
+  readonly isComplete: boolean
+}
 
 const SUBSTITUTE = '대체공휴일'
 
@@ -62,7 +71,7 @@ const HOLIDAYS: Readonly<Record<string, string>> = {
   '2028-01-27': '설날',
   '2028-01-28': '설날 연휴',
   '2028-03-01': '삼일절',
-  '2028-04-12': '국회의원 선거일',
+  '2028-04-12': '국회의원선거일',
   '2028-05-01': '노동절',
   '2028-05-02': '부처님오신날',
   '2028-05-05': '어린이날',
@@ -71,14 +80,33 @@ const HOLIDAYS: Readonly<Record<string, string>> = {
   '2028-08-15': '광복절',
   '2028-10-02': '추석 연휴',
   // Chuseok falls on National Foundation Day, which is why the 5th is off as well.
-  '2028-10-03': '추석',
+  '2028-10-03': '개천절 · 추석',
   '2028-10-04': '추석 연휴',
   '2028-10-05': SUBSTITUTE,
   '2028-10-09': '한글날',
   '2028-12-25': '성탄절',
 }
 
-/** The public holiday on a local day, if it is one. */
-export function getHolidayName(day: Date): string | undefined {
-  return HOLIDAYS[formatLocalDate(day)]
+/** The public holiday on a local day, if it is one. A published year replaces the one in the app. */
+export function getHolidayName(day: Date, published: HolidayYears = {}): string | undefined {
+  const date = formatLocalDate(day)
+  return (published[date.slice(0, 4)] ?? HOLIDAYS)[date]
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Takes what came from outside and leaves out every year that is not a list of its own days. */
+export function parseHolidayYears(raw: unknown): HolidayYears {
+  if (!isRecord(raw)) return {}
+  const years: Record<string, Record<string, string>> = {}
+  for (const [year, days] of Object.entries(raw)) {
+    if (!/^\d{4}$/.test(year) || !isRecord(days)) continue
+    const entries = Object.entries(days).filter(
+      (entry): entry is [string, string] =>
+        isLocalDateString(entry[0]) && entry[0].startsWith(year) && typeof entry[1] === 'string' && entry[1] !== ''
+    )
+    if (entries.length > 0) years[year] = Object.fromEntries(entries)
+  }
+  return years
 }
