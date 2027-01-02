@@ -12,6 +12,15 @@ import { DateRange, UUID } from '@/domain/shared/types'
 /** iOS drops everything past 64 scheduled alerts. */
 export const MAX_DEVICE_REMINDERS = 60
 
+/** What a reminder can be set to, in minutes. An all-day schedule counts from 9 in the morning. */
+export const REMINDER_MINUTES = { timed: [0, 10, 30, 60, 1440], allDay: [0, 1440] } as const
+
+/** The choice closest to `minutes`, for a schedule that became all-day or stopped being so. */
+export function toOfferedReminder(minutes: number, isAllDay: boolean): number {
+  const offered: readonly number[] = REMINDER_MINUTES[isAllDay ? 'allDay' : 'timed']
+  return offered.findLast((value) => value <= minutes) ?? 0
+}
+
 /** Alerts run out when the app stays closed for longer than this. */
 const PLANNED_DAYS = 180
 
@@ -41,10 +50,12 @@ export function planReminders(
       const { start } = toEditableRange(schedule)
       const time = schedule.isAllDay ? '종일' : format(start, 'a h:mm', { locale: ko })
       const day = format(start, 'M월 d일 (EEE)', { locale: ko })
-      const place = schedule.locationData?.name
+      // The partner may be looking at the same locked phone.
+      const isSecret = schedule.scheduleType !== 'SHARED'
+      const place = isSecret ? null : schedule.locationData?.name
       return {
-        at: subMinutes(start, minutes),
-        title: schedule.title,
+        at: subMinutes(start, toOfferedReminder(minutes, schedule.isAllDay)),
+        title: isSecret ? '일정 알림' : schedule.title,
         body: `${day} ${time}${place ? ` · ${place}` : ''}`,
       }
     })

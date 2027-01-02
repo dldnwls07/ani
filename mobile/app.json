@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "com.dldnwls07.couplecalendar",
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#C24141",
         "foregroundImage": "./assets/android-icon-foreground.png",

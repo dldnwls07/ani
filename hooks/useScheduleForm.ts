@@ -3,7 +3,7 @@ import { addHours, format } from 'date-fns'
 import { Schedule, ScheduleColor } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { getSeriesStart, isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
-import { getReminderScheduleId } from '@/domain/schedule/utils/reminders'
+import { getReminderScheduleId, toOfferedReminder } from '@/domain/schedule/utils/reminders'
 import {
   getDefaultRange,
   withEndDate,
@@ -14,7 +14,6 @@ import {
 import { DateRange, Result } from '@/domain/shared/types'
 import { reminderUseCase, scheduleUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
-import { toOfferedReminder } from './reminderLabels'
 import { emptyFields, getSeriesZone, ScheduleFields, toChanges, toFields } from './scheduleFields'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
@@ -49,6 +48,7 @@ export function useScheduleForm(selectedDate: Date) {
   const [showsMore, setShowsMore] = useState(false)
 
   const savedReminders = useReminderStore((s) => s.minutesById)
+  const reminderError = useReminderStore((s) => s.error)
   /** Undefined until one is chosen here, so what loads late still shows. */
   const [chosenReminder, setChosenReminder] = useState<number | null>()
   const [isReminderBlocked, setIsReminderBlocked] = useState(false)
@@ -61,10 +61,8 @@ export function useScheduleForm(selectedDate: Date) {
   const canChooseScope = opened !== null && isOccurrence(opened)
   const editsOccurrence = canChooseScope && scope === 'occurrence'
   const savedReminder = (opened && savedReminders?.get(getReminderScheduleId(opened))) ?? null
-  const reminder = toOfferedReminder(
-    chosenReminder === undefined ? savedReminder : chosenReminder,
-    fields.isAllDay
-  )
+  const wantedReminder = chosenReminder === undefined ? savedReminder : chosenReminder
+  const reminder = wantedReminder && toOfferedReminder(wantedReminder, fields.isAllDay)
   /** The stored schedule the form shows. */
   const editing = canChooseScope && scope === 'series' ? series : opened
   // The partner may have seen a shared schedule already, so it cannot become a secret afterwards.
@@ -88,6 +86,7 @@ export function useScheduleForm(selectedDate: Date) {
     setShowsMore(usesMore(shown) || Boolean(hasReminder))
     setError(null)
     setIsOpen(true)
+    if (hasReminder) void checkReminders()
   }
 
   const openEdit = (schedule: Schedule) => {
@@ -115,8 +114,12 @@ export function useScheduleForm(selectedDate: Date) {
 
   const chooseReminder = async (minutesBefore: number | null) => {
     setChosenReminder(minutesBefore)
-    setIsReminderBlocked(false)
-    if (minutesBefore === null) return
+    if (minutesBefore === null) setIsReminderBlocked(false)
+    else await checkReminders()
+  }
+
+  /** Alerts may be off in the system settings, also since the reminder was set. */
+  const checkReminders = async () => {
     const current = visit.current
     const { data: isAllowed } = await attempt(() => reminderUseCase.requestPermission(), TRY_LATER)
     if (current === visit.current) setIsReminderBlocked(!isAllowed)
@@ -125,12 +128,12 @@ export function useScheduleForm(selectedDate: Date) {
   /** Answers whether the reminder is stored as chosen. */
   const saveReminder = async (scheduleId: string): Promise<boolean> => {
     if (!userId || editsOccurrence || reminder === savedReminder) return true
-    const { error: reminderError } = await attempt(
+    const { error: saveError } = await attempt(
       () => reminderUseCase.setReminder(userId, scheduleId, reminder),
       TRY_LATER
     )
-    if (reminderError === null) useReminderStore.getState().setReminder(scheduleId, reminder)
-    return reminderError === null
+    if (saveError === null) useReminderStore.getState().setReminder(scheduleId, reminder)
+    return saveError === null
   }
 
   const close = () => {
@@ -287,6 +290,9 @@ export function useScheduleForm(selectedDate: Date) {
             /** Chosen, but the phone does not let this app show alerts. */
             isBlocked: isReminderBlocked,
           },
+    /** Shown where the reminder would be. */
+    reminderError: !editsOccurrence && savedReminders === null ? reminderError : null,
+    retryReminders: () => useScheduleRevision.getState().bump(),
     canSave: fields.title.trim().length > 0 && pending === null,
     save,
     canDelete,

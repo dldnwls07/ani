@@ -37,6 +37,14 @@ describe('planReminders', () => {
     expect(plan([schedule({ id: 'other' })], 10)).toEqual([])
   })
 
+  it('keeps a secret off the locked screen', () => {
+    const secret = schedule({ scheduleType: 'PRIVATE', locationData: { name: '백화점' } })
+    expect(plan([secret], 10)[0]).toMatchObject({
+      title: '일정 알림',
+      body: '1월 5일 (화) 오후 6:00',
+    })
+  })
+
   it('counts an all-day schedule from 9 in the morning', () => {
     const allDay = schedule({
       isAllDay: true,
@@ -47,6 +55,8 @@ describe('planReminders', () => {
       at: new Date(2027, 0, 7, 9),
       body: '1월 7일 (목) 종일',
     })
+    // Set while it still had a time, which is what the form shows as well.
+    expect(plan([allDay], 30)[0].at).toEqual(new Date(2027, 0, 7, 9))
     expect(plan([allDay], 1440)[0].at).toEqual(new Date(2027, 0, 6, 9))
   })
 

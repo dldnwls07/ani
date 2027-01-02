@@ -16,9 +16,14 @@ export function useReminderSync() {
     if (!coupleId) return
     let active = true
     const sync = async () => {
-      // A failure leaves the alerts from before, and the next change or start tries again.
-      const { data } = await attempt(() => reminderUseCase.sync(coupleId), '')
-      if (active && data) useReminderStore.getState().setReminders(data)
+      // A failure leaves the alerts from before. The next change or start tries again.
+      const { data, error } = await attempt(
+        () => reminderUseCase.sync(coupleId),
+        '잠시 후 다시 시도해 주세요.'
+      )
+      if (!active) return
+      if (error !== null) useReminderStore.getState().setError(`알림을 맞추지 못했습니다: ${error}`)
+      else useReminderStore.getState().setReminders(data)
     }
     void sync()
     return () => {

@@ -6,7 +6,20 @@ import { space } from '../ui/theme'
 import { ChoiceRow } from './ChoiceRow'
 
 /** An alert on the phone of whoever sets it. */
-export function ReminderFields({ reminder }: { reminder: NonNullable<ScheduleForm['reminder']> }) {
+export function ReminderFields({
+  form: { reminder, reminderError, retryReminders },
+}: {
+  form: Pick<ScheduleForm, 'reminder' | 'reminderError' | 'retryReminders'>
+}) {
+  if (!reminder) {
+    return (
+      reminderError && (
+        <View style={[styles.notice, styles.alone]}>
+          <Notice message={reminderError} onRetry={retryReminders} />
+        </View>
+      )
+    )
+  }
   return (
     <>
       <ChoiceRow
@@ -29,4 +42,5 @@ export function ReminderFields({ reminder }: { reminder: NonNullable<ScheduleFor
 
 const styles = StyleSheet.create({
   notice: { paddingHorizontal: space.lg, paddingBottom: space.md },
+  alone: { paddingTop: space.md },
 })

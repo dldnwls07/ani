@@ -138,7 +138,7 @@ function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
   return (
     <FormGroup>
       {form.repeat && <RecurrenceFields repeat={form.repeat} />}
-      {form.reminder && <ReminderFields reminder={form.reminder} />}
+      <ReminderFields form={form} />
       {form.canChangePrivacy && (
         <SwitchRow
           label="나만 보기"

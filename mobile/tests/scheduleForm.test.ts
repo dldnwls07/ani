@@ -75,6 +75,8 @@ describe('the reminder', () => {
     const { form, run } = await setup()
     await run((f) => f.openEdit(schedule()))
     expect(form().reminder).toBeNull()
+    await run(() => useReminderStore.getState().setError('offline'))
+    expect(form().reminderError).toBe('offline')
     await run(() => useReminderStore.getState().setReminders([{ scheduleId: 's', minutesBefore: 30 }]))
     expect(form().reminder?.minutesBefore).toBe(30)
     await run((f) => f.save())
@@ -98,6 +100,9 @@ describe('the reminder', () => {
     expect(form().reminder).toBeNull()
     await run((f) => f.chooseScope('series'))
     await run((f) => f.reminder?.choose(60))
+    expect(form().reminder?.isBlocked).toBe(true)
+    await run((f) => f.openEdit(schedule()))
+    // Alerts may have been turned off after the reminder was saved.
     expect(form().reminder?.isBlocked).toBe(true)
   })
 })
