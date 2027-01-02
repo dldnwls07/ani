@@ -193,15 +193,18 @@ export function usePreferredMap() {
 export function useConnectionDate() {
   const coupleId = useCoupleStore((s) => s.couple?.id)
   const connectionDate = useCoupleStore((s) => s.couple?.connectionDate ?? '')
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const changeConnectionDate = async (date: string) => {
-    if (!coupleId || date === connectionDate) return
+    if (!coupleId || saving || date === connectionDate) return
+    setSaving(true)
     setError(null)
     const { error: changeError } = await attempt(
       () => coupleUseCase.changeConnectionDate(coupleId, date),
       '잠시 후 다시 시도해 주세요.'
     )
+    setSaving(false)
     if (changeError !== null) {
       setError(`처음 만난 날을 바꾸지 못했습니다: ${changeError}`)
       return
@@ -212,5 +215,5 @@ export function useConnectionDate() {
     showToast('처음 만난 날을 바꿨어요')
   }
 
-  return { connectionDate, error, changeConnectionDate }
+  return { connectionDate, saving, error, changeConnectionDate }
 }

@@ -6,6 +6,7 @@ import { coupleUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useAuthStore } from './useAuthStore'
 import { refreshSessionStores } from './useSessionActions'
+import { showToast } from './useToast'
 
 const INVITE_FAILED = '만들어 둔 초대 코드를 불러오지 못했습니다.'
 
@@ -81,13 +82,21 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
       return { data: undefined, error: null }
     })
 
-  const changeInviteDate = (date: string) =>
-    run('처음 만난 날을 바꾸지 못했습니다.', async () => {
-      if (!invite) return { data: undefined, error: null }
+  const changeInviteDate = (date: string) => {
+    if (!invite || date === invite.couple.connectionDate) return Promise.resolve()
+    return run('처음 만난 날을 바꾸지 못했습니다.', async () => {
       const changed = await coupleUseCase.changeConnectionDate(invite.couple.id, date)
-      if (changed.error === null) setInvite({ ...invite, couple: { ...invite.couple, connectionDate: date } })
+      if (changed.error === null) {
+        setInvite((cur) =>
+          cur && cur.couple.id === invite.couple.id
+            ? { ...cur, couple: { ...cur.couple, connectionDate: date } }
+            : cur
+        )
+        showToast('처음 만난 날을 바꿨어요')
+      }
       return changed
     })
+  }
 
   const copyCode = async () => {
     try {
@@ -118,14 +127,20 @@ export function useCoupleConnect({ copyText, onConnected }: CoupleConnectOptions
 
   return {
     inviteCode,
-    setInviteCode: (value: string) => setInviteCode(value.trim().toUpperCase()),
+    setInviteCode: (value: string) => {
+      setError(null)
+      setInviteCode(value.trim().toUpperCase())
+    },
     canJoin: InviteCode.isValid(inviteCode) && connectionDate !== '' && !loading,
     canCreate: connectionDate !== '',
     inviteLoaded,
     invite,
     changeInviteDate,
     connectionDate,
-    setConnectionDate,
+    setConnectionDate: (date: string) => {
+      setError(null)
+      setConnectionDate(date)
+    },
     copied,
     loading,
     error,

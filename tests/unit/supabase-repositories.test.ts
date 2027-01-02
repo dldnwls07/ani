@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { change, query, toUserMessage } from '@/infrastructure/supabase/query'
+import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseWishlistRepository } from '@/infrastructure/supabase/repositories/SupabaseWishlistRepository'
@@ -186,5 +187,70 @@ describe('messages for failures', () => {
     }
     expect((await query(broken, () => 1)).error).toMatch(/^요청을 처리하지/)
     expect((await change(broken, 'nothing')).error).toMatch(/^요청을 처리하지/)
+  })
+})
+
+describe('couples', () => {
+  const ROW = {
+    id: 'couple-1',
+    invite_code: 'A7X9Q2',
+    partner_1_id: 'me',
+    partner_2_id: null,
+    connection_date: '2026-01-01',
+    theme_preference: null,
+    is_active: true,
+    created_at: '2027-01-03T12:00:00Z',
+  }
+
+  it('finds the newest unused invite created after the cutoff', async () => {
+    const since = new Date('2027-01-03T11:55:00.000Z')
+    const found = clientWith(() => Response.json(ROW))
+    const invite = await new SupabaseCoupleRepository(found.client).findUnusedInvite('me', since)
+    expect(invite.data).toMatchObject({ id: 'couple-1', inviteCode: 'A7X9Q2', connectionDate: '2026-01-01' })
+    expect(found.calls[0].params.get('partner_1_id')).toBe('eq.me')
+    expect(found.calls[0].params.get('partner_2_id')).toBe('is.null')
+    expect(found.calls[0].params.get('created_at')).toBe(`gte.${since.toISOString()}`)
+
+    const empty = clientWith(() => Response.json(null))
+    expect(await new SupabaseCoupleRepository(empty.client).findUnusedInvite('me', since)).toEqual({
+      data: null,
+      error: null,
+    })
+  })
+
+  it('deletes only unused invites created by that user', async () => {
+    const { client, sent } = clientWith(() => Response.json([]))
+    expect(await new SupabaseCoupleRepository(client).deleteUnusedInvites('me')).toEqual({
+      data: undefined,
+      error: null,
+    })
+    expect(sent('DELETE')[0].params.get('partner_1_id')).toBe('eq.me')
+    expect(sent('DELETE')[0].params.get('partner_2_id')).toBe('is.null')
+  })
+
+  it('updates connection_date and reports when no couple matches', async () => {
+    const ok = clientWith(() => Response.json([{ id: 'couple-1' }]))
+    expect(await new SupabaseCoupleRepository(ok.client).updateConnectionDate('couple-1', '2026-01-02')).toEqual({
+      data: undefined,
+      error: null,
+    })
+    expect(ok.sent('PATCH')[0].body).toEqual({ connection_date: '2026-01-02' })
+
+    const missing = clientWith(() => Response.json([]))
+    expect(
+      (await new SupabaseCoupleRepository(missing.client).updateConnectionDate('couple-1', '2026-01-02')).error
+    ).toBe('커플 정보를 찾을 수 없습니다.')
+  })
+
+  it('calls match_couple RPC with both invite code and connection date', async () => {
+    const { client, sent } = clientWith(() => Response.json('couple-1'))
+    expect(await new SupabaseCoupleRepository(client).matchPartner('A7X9Q2', '2026-01-02')).toEqual({
+      data: 'couple-1',
+      error: null,
+    })
+    expect(sent('POST')[0].body).toEqual({
+      p_invite_code: 'A7X9Q2',
+      p_connection_date: '2026-01-02',
+    })
   })
 })

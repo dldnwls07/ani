@@ -78,9 +78,23 @@ export default function ConnectScreen() {
 
 type Connect = ReturnType<typeof useCoupleConnect>
 
-function FirstDayField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+function FirstDayField({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string
+  disabled?: boolean
+  onChange: (date: string) => void
+}) {
   return (
-    <DatePickerField label="처음 만난 날" maximumDate={new Date()} value={value} onChange={onChange} />
+    <DatePickerField
+      label="처음 만난 날"
+      maximumDate={new Date()}
+      value={value}
+      disabled={disabled}
+      onChange={onChange}
+    />
   )
 }
 
@@ -106,11 +120,12 @@ function InviteTicket({ connect, invite }: { connect: Connect; invite: Invite })
     <View style={styles.form}>
       <FirstDayField
         value={connectionDate ?? ''}
+        disabled={connect.loading}
         onChange={(date) => void connect.changeInviteDate(date)}
       />
       <View style={styles.invite}>
         <View style={styles.inviteHeader}>
-          <Txt variant="labelMd">상대방에게 보내 주세요</Txt>
+          <Txt variant="labelMd">{isExpired ? '초대 코드' : '상대방에게 보내 주세요'}</Txt>
           <Txt
             variant="labelMd"
             color={secondsLeft <= LAST_MINUTE ? colors.onPrimaryTint : colors.inkSoft}

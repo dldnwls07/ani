@@ -88,6 +88,7 @@ describe('access rules', () => {
     it('has no way to match without a first day', async () => {
       await db.exec(`INSERT INTO couples(invite_code, partner_1_id) VALUES ('AAA111', '${USER_A}')`)
       expect(await as(USER_B, `SELECT match_couple('AAA111')`)).toMatchObject(refusedWith('does not exist'))
+      expect(await as(USER_B, `SELECT match_couple('AAA111', NULL)`)).toMatchObject(refusedWith('처음 만난 날이'))
       expect(await match(USER_B, 'AAA111')).toMatchObject(refusedWith('처음 만난 날이'))
     })
 

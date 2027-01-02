@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { useAuthStore } from '@/hooks/useAuthStore'
-import { authUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
+import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { authUseCase, coupleUseCase, sessionBootstrapUseCase } from '@/infrastructure/di/usecases'
 import LoginScreen from '../src/app/login'
 import NicknameScreen from '../src/app/nickname'
 import { SettingsSheet } from '../src/features/SettingsSheet'
@@ -11,6 +12,9 @@ jest.mock('@/infrastructure/di/usecases', () => ({
     signUp: jest.fn(),
     getSession: jest.fn(),
     signOut: jest.fn(),
+  },
+  coupleUseCase: {
+    changeConnectionDate: jest.fn(),
   },
   sessionBootstrapUseCase: {
     chooseNickname: jest.fn(),
@@ -32,6 +36,21 @@ jest.mock('../src/features/SocialSignIn', () => ({
   idTokenSources: {},
   SocialSignInButtons: () => null,
 }))
+jest.mock('@react-native-community/datetimepicker', () => {
+  const React = jest.requireActual('react')
+  const { Text } = jest.requireActual('react-native')
+  return function MockDateTimePicker({
+    onChange,
+  }: {
+    onChange?: (event: { type: string }, date?: Date) => void
+  }) {
+    return React.createElement(
+      Text,
+      { onPress: () => onChange?.({ type: 'set' }, new Date(2026, 0, 2)) },
+      '날짜 휠'
+    )
+  }
+})
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
@@ -44,10 +63,15 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ data: '민지', error: null })
   jest
+    .mocked(coupleUseCase.changeConnectionDate)
+    .mockReset()
+    .mockResolvedValue({ data: undefined, error: null })
+  jest
     .mocked(sessionBootstrapUseCase.updatePreferredMap)
     .mockReset()
     .mockResolvedValue({ data: undefined, error: null })
   useAuthStore.setState({ user: { id: 'me', nickname: '민지' } as never })
+  useCoupleStore.setState({ couple: { id: 'couple', connectionDate: '2026-01-01' } as never })
 })
 
 it('sends the chosen preferred map when signing up with email', async () => {
@@ -78,6 +102,28 @@ it('updates the preferred map from settings', async () => {
 
   expect(sessionBootstrapUseCase.updatePreferredMap).toHaveBeenCalledWith('me', 'KAKAO')
   expect(useAuthStore.getState().user?.preferredMap).toBe('KAKAO')
+})
+
+function countModals(node: unknown): number {
+  if (Array.isArray(node)) return node.reduce((sum, child) => sum + countModals(child), 0)
+  if (!node || typeof node !== 'object') return 0
+  const el = node as { type?: unknown; children?: unknown[] }
+  return (el.type === 'Modal' ? 1 : 0) + countModals(el.children)
+}
+
+it('updates the first day in place on iOS without opening a nested modal', async () => {
+  await render(<SettingsSheet visible onClose={jest.fn()} />)
+  await fireEvent.press(screen.getByRole('button', { name: '처음 만난 날' }))
+
+  expect(screen.getByRole('header', { name: '처음 만난 날' })).toBeOnTheScreen()
+  expect(countModals(screen.toJSON())).toBe(1)
+
+  await fireEvent.press(screen.getByText('날짜 휠'))
+  await fireEvent.press(screen.getByRole('button', { name: '확인' }))
+
+  expect(coupleUseCase.changeConnectionDate).toHaveBeenCalledWith('couple', '2026-01-02')
+  expect(useCoupleStore.getState().couple?.connectionDate).toBe('2026-01-02')
+  expect(screen.getByRole('header', { name: '설정' })).toBeOnTheScreen()
 })
 
 it('shows live password requirements on signup, toggles visibility, and allows 6-char login', async () => {

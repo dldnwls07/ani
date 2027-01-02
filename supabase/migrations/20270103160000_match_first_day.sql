@@ -41,7 +41,7 @@ BEGIN
   END IF;
 
   -- Never says which day the partner picked: the code alone must not reveal it
-  IF v_connection_date IS DISTINCT FROM p_connection_date THEN
+  IF p_connection_date IS NULL OR v_connection_date IS DISTINCT FROM p_connection_date THEN
     RAISE EXCEPTION '처음 만난 날이 상대방이 고른 날과 달라요. 함께 확인하고 다시 골라 주세요.';
   END IF;
 

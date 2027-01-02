@@ -65,6 +65,8 @@ it('brings back an unused code with the time that is left, then offers a new one
 
   await act(async () => jest.advanceTimersByTime(60_000))
   expect(screen.getByText('시간이 지났어요')).toBeTruthy()
+  expect(screen.getByText('초대 코드')).toBeTruthy()
+  expect(screen.queryByText('상대방에게 보내 주세요')).toBeNull()
   expect(screen.queryByRole('button', { name: '복사' })).toBeNull()
 
   await fireEvent.press(button('새 코드 만들기'))
@@ -105,4 +107,7 @@ it('joins with the code and the first day, and lets a wrong day be picked again'
   expect(coupleUseCase.matchCouple).toHaveBeenCalledWith('A7X9Q2', '2026-01-02')
   expect(screen.getByText('날짜가 달라요')).toBeTruthy()
   expect(button('연결하기')).toBeEnabled()
+
+  await fireEvent.press(screen.getByText(/처음 만난 날/))
+  expect(screen.queryByText('날짜가 달라요')).toBeNull()
 })
