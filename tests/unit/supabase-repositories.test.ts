@@ -124,6 +124,25 @@ describe('creating a profile', () => {
     expect(updated).toEqual({ data: undefined, error: null })
     expect(sent('PATCH')[0].body).toMatchObject({ preferred_map: 'NAVER' })
   })
+
+  it('strips legacy emojis from status_message and falls back to 온라인 when empty', async () => {
+    const readStatus = async (status_message: string) => {
+      const { client } = clientWith(() => Response.json([{ ...PROFILE, status_message }]))
+      const result = await new SupabaseUserRepository(client).findById('me')
+      return result.data?.statusMessage
+    }
+    expect(await readStatus('식사 중 🍱')).toBe('식사 중')
+    expect(await readStatus('🍱')).toBe('온라인')
+  })
+
+  it('strips emojis before writing status_message and falls back to 온라인 when empty', async () => {
+    const { client, sent } = clientWith(() => Response.json([{ id: 'me' }]))
+    const repo = new SupabaseUserRepository(client)
+
+    expect(await repo.updateStatus('me', '식사 중 🍱')).toEqual({ data: undefined, error: null })
+    expect(await repo.updateStatus('me', '🍱')).toEqual({ data: undefined, error: null })
+    expect(sent('PATCH').map((call) => call.body?.status_message)).toEqual(['식사 중', '온라인'])
+  })
 })
 
 describe('schedules', () => {

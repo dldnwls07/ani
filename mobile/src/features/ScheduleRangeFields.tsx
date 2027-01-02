@@ -13,6 +13,10 @@ import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
 
 const VALUE_HEIGHT = 34
+const OPTION_HEIGHT = MIN_TOUCH_TARGET
+const VISIBLE_ROWS = 5
+const CENTER_PAD = OPTION_HEIGHT * 2
+const PICKER_HEIGHT = OPTION_HEIGHT * VISIBLE_ROWS
 
 type OpenField = 'startDate' | 'startTime' | 'endDate' | 'endTime' | null
 
@@ -191,9 +195,23 @@ function TimeColumn({
   const listRef = useRef<ScrollViewInstance>(null)
   // Times off a 5-minute step (e.g. from a phone calendar) scroll to the option just before.
   const firstShown = options.filter((option) => option <= selected).at(-1) ?? options[0]
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option === firstShown)
+  )
+
   return (
-    <ScrollView ref={listRef} nestedScrollEnabled style={styles.column}>
-      {options.map((option) => {
+    <ScrollView
+      ref={listRef}
+      nestedScrollEnabled
+      showsVerticalScrollIndicator={false}
+      snapToInterval={OPTION_HEIGHT}
+      decelerationRate="fast"
+      onLayout={() => listRef.current?.scrollTo({ y: selectedIndex * OPTION_HEIGHT, animated: false })}
+      contentContainerStyle={styles.columnContent}
+      style={styles.column}
+    >
+      {options.map((option, index) => {
         const isSelected = option === selected
         return (
           <Touchable
@@ -201,13 +219,10 @@ function TimeColumn({
             accessibilityRole="button"
             accessibilityLabel={`${option}${unit}`}
             accessibilityState={{ selected: isSelected }}
-            onPress={() => onSelect(option)}
-            onLayout={
-              option === firstShown
-                ? ({ nativeEvent }) =>
-                    listRef.current?.scrollTo({ y: nativeEvent.layout.y, animated: false })
-                : undefined
-            }
+            onPress={() => {
+              onSelect(option)
+              listRef.current?.scrollTo({ y: index * OPTION_HEIGHT, animated: true })
+            }}
             style={[styles.option, isSelected && styles.optionSelected]}
           >
             <Txt
@@ -227,20 +242,30 @@ function TimeColumn({
 function TimePicker({ value, onChange }: { value: string; onChange: (time: string) => void }) {
   const [selectedHour = '00', selectedMinute = '00'] = value.split(':')
   return (
-    <View style={styles.timeColumns}>
-      <TimeColumn
-        options={HOUR_OPTIONS}
-        selected={selectedHour}
-        unit="시"
-        onSelect={(hour) => onChange(`${hour}:${selectedMinute}`)}
-      />
-      <View style={styles.columnDivider} />
-      <TimeColumn
-        options={FIVE_MINUTE_OPTIONS}
-        selected={selectedMinute}
-        unit="분"
-        onSelect={(minute) => onChange(`${selectedHour}:${minute}`)}
-      />
+    <View style={styles.pickerWrap}>
+      <View style={styles.columnHeaders}>
+        <Txt variant="labelSm" color={colors.inkMuted} style={styles.columnHeaderText}>
+          시
+        </Txt>
+        <Txt variant="labelSm" color={colors.inkMuted} style={styles.columnHeaderText}>
+          분
+        </Txt>
+      </View>
+      <View style={styles.timeColumns}>
+        <TimeColumn
+          options={HOUR_OPTIONS}
+          selected={selectedHour}
+          unit="시"
+          onSelect={(hour) => onChange(`${hour}:${selectedMinute}`)}
+        />
+        <View style={styles.columnDivider} />
+        <TimeColumn
+          options={FIVE_MINUTE_OPTIONS}
+          selected={selectedMinute}
+          unit="분"
+          onSelect={(minute) => onChange(`${selectedHour}:${minute}`)}
+        />
+      </View>
     </View>
   )
 }
@@ -260,17 +285,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  timeColumns: {
-    flexDirection: 'row',
-    // The half row shows that there is more to scroll.
-    height: MIN_TOUCH_TARGET * 4.5,
+  pickerWrap: {
     borderTopWidth: 1,
     borderTopColor: colors.hairline,
   },
+  columnHeaders: {
+    height: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.hairline,
+    backgroundColor: colors.surfaceRaised,
+  },
+  columnHeaderText: { flex: 1, textAlign: 'center' },
+  timeColumns: {
+    flexDirection: 'row',
+    height: PICKER_HEIGHT,
+  },
   column: { flex: 1 },
+  columnContent: { paddingVertical: CENTER_PAD },
   columnDivider: { width: 1, backgroundColor: colors.hairline },
   option: {
-    minHeight: MIN_TOUCH_TARGET,
+    height: OPTION_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,

@@ -93,6 +93,19 @@ describe('AuthUseCase', () => {
     const afterSignOut = await useCase.getSession()
     expect(afterSignOut.data).toBeNull()
   })
+
+  it('rejects weak or whitespace passwords in signUp without calling the repository', async () => {
+    const repo = new MockAuthRepository()
+    const signUpSpy = vi.spyOn(repo, 'signUp')
+    const useCase = new AuthUseCase(repo)
+
+    for (const password of ['123456', 'short1', 'secret 123']) {
+      const result = await useCase.signUp('a@example.com', password, 'Alex')
+      expect(result.data).toBeNull()
+      expect(result.error).toBeTruthy()
+    }
+    expect(signUpSpy).not.toHaveBeenCalled()
+  })
 })
 
 describe('CoupleUseCase', () => {

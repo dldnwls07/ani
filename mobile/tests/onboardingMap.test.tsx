@@ -7,6 +7,7 @@ import { SettingsSheet } from '../src/features/SettingsSheet'
 
 jest.mock('@/infrastructure/di/usecases', () => ({
   authUseCase: {
+    signIn: jest.fn(),
     signUp: jest.fn(),
     getSession: jest.fn(),
     signOut: jest.fn(),
@@ -55,7 +56,7 @@ it('sends the chosen preferred map when signing up with email', async () => {
   await fireEvent.changeText(screen.getByLabelText('닉네임'), '민지')
   await fireEvent.press(screen.getByRole('tab', { name: '카카오맵' }))
   await fireEvent.changeText(screen.getByLabelText('이메일'), 'minji@example.com')
-  await fireEvent.changeText(screen.getByLabelText(/비밀번호/), 'secret123')
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'secret123')
   await fireEvent.press(screen.getByRole('button', { name: '회원가입' }))
 
   expect(authUseCase.signUp).toHaveBeenCalledWith('minji@example.com', 'secret123', '민지', 'KAKAO')
@@ -77,4 +78,41 @@ it('updates the preferred map from settings', async () => {
 
   expect(sessionBootstrapUseCase.updatePreferredMap).toHaveBeenCalledWith('me', 'KAKAO')
   expect(useAuthStore.getState().user?.preferredMap).toBe('KAKAO')
+})
+
+it('shows live password requirements on signup, toggles visibility, and allows 6-char login', async () => {
+  jest.mocked(authUseCase.signIn).mockReset().mockResolvedValue({ data: {} as never, error: null })
+  await render(<LoginScreen />)
+
+  // Login mode hides signup rules and allows existing 6-character accounts.
+  expect(screen.queryByText('8자 이상')).toBeNull()
+  await fireEvent.changeText(screen.getByLabelText('이메일'), 'minji@example.com')
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), '123456')
+  expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled()
+
+  // Visibility toggle switches secureTextEntry.
+  expect(screen.getByLabelText('비밀번호').props.secureTextEntry).toBe(true)
+  await fireEvent.press(screen.getByRole('button', { name: '비밀번호 보기' }))
+  expect(screen.getByLabelText('비밀번호').props.secureTextEntry).toBe(false)
+  await fireEvent.press(screen.getByRole('button', { name: '비밀번호 숨기기' }))
+  expect(screen.getByLabelText('비밀번호').props.secureTextEntry).toBe(true)
+
+  // Signup mode validates 8+ chars, letter, number, and no spaces.
+  await fireEvent.press(screen.getByRole('button', { name: /회원가입/ }))
+  await fireEvent.changeText(screen.getByLabelText('닉네임'), '민지')
+  expect(screen.getByText('8자 이상')).toBeOnTheScreen()
+  expect(screen.getByText('영문 포함')).toBeOnTheScreen()
+  expect(screen.getByText('숫자 포함')).toBeOnTheScreen()
+
+  const signupButton = () => screen.getByRole('button', { name: '회원가입' })
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), '123456')
+  expect(signupButton()).toBeDisabled()
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'short1')
+  expect(signupButton()).toBeDisabled()
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'secret 123')
+  expect(screen.getByText('공백은 넣을 수 없어요')).toBeOnTheScreen()
+  expect(signupButton()).toBeDisabled()
+  await fireEvent.changeText(screen.getByLabelText('비밀번호'), 'secret123')
+  expect(screen.queryByText('공백은 넣을 수 없어요')).toBeNull()
+  expect(signupButton()).toBeEnabled()
 })

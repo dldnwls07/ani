@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { MAX_OTHER_LENGTH } from '@/domain/course/entities/CourseAnswers'
 import { Icon } from '../ui/Icon'
-import { Field, Txt } from '../ui/primitives'
-import { borders, colors, MIN_TOUCH_TARGET, radius, shadows, space } from '../ui/theme'
+import { Input, Txt } from '../ui/primitives'
+import { borders, colors, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 
 const OTHER_LABEL = '기타 (직접 쓰기)'
@@ -13,22 +13,18 @@ interface SurveyProgressProps {
   total: number
 }
 
-/** Six-segment progress bar along the top of the course survey. */
+/** Thin continuous progress bar along the top of the course survey. */
 export function SurveyProgress({ current, total }: SurveyProgressProps) {
+  const ratio = Math.max(0, Math.min(1, total > 0 ? current / total : 0))
   return (
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={`진행도 ${total}개 중 ${current}번째`}
       accessibilityValue={{ min: 0, max: total, now: current }}
-      style={styles.progress}
+      style={styles.progressTrack}
     >
-      {Array.from({ length: total }, (_, index) => (
-        <View
-          key={index}
-          style={[styles.segment, index < current && styles.segmentActive]}
-        />
-      ))}
+      <View style={[styles.progressFill, { width: `${ratio * 100}%` }]} />
     </View>
   )
 }
@@ -46,7 +42,7 @@ interface SurveyOptionGridProps<T extends string> {
   other: OtherOption
 }
 
-/** Two-column tactile paper tiles for multi-select questions, plus an expandable "기타" input. */
+/** Two-column flat paper tiles for multi-select questions, plus an inline expanding "기타" row. */
 export function SurveyOptionGrid<T extends string>({
   labels,
   selected,
@@ -117,7 +113,7 @@ interface SurveyOptionListProps<T extends string> {
   other?: OtherOption
 }
 
-/** Stacked paper cards for single-select questions. Re-tapping clears the choice. */
+/** Stacked flat paper rows for single-select questions. Re-tapping clears the choice. */
 export function SurveyOptionList<T extends string>({
   labels,
   selected,
@@ -194,13 +190,13 @@ function OtherToggleCard({
   other: OtherOption
 }) {
   return (
-    <View style={styles.otherBlock}>
+    <View style={[styles.otherCard, active && styles.cardSelected]}>
       <Touchable
         accessibilityRole="button"
         accessibilityLabel={OTHER_LABEL}
         accessibilityState={{ selected: active, expanded: active }}
         onPress={onPress}
-        style={[styles.otherToggle, active && styles.cardSelected]}
+        style={[styles.otherToggle, active && styles.otherToggleActive]}
       >
         <Icon
           name={active ? 'check' : 'add'}
@@ -208,7 +204,7 @@ function OtherToggleCard({
           color={active ? colors.onPrimaryTint : colors.inkSoft}
         />
         <Txt
-          variant={active ? 'titleMd' : 'bodyMd'}
+          variant={active ? 'labelLg' : 'bodyMd'}
           color={active ? colors.onPrimaryTint : colors.inkSoft}
           style={styles.grow}
         >
@@ -216,8 +212,8 @@ function OtherToggleCard({
         </Txt>
       </Touchable>
       {active && (
-        <View style={styles.otherInput}>
-          <Field
+        <View style={styles.otherInputWrap}>
+          <Input
             label="직접 쓰기"
             placeholder={other.placeholder}
             maxLength={MAX_OTHER_LENGTH}
@@ -225,6 +221,7 @@ function OtherToggleCard({
             autoFocus={autoFocus}
             value={other.text}
             onChangeText={other.onChange}
+            style={styles.otherField}
           />
         </View>
       )}
@@ -235,51 +232,63 @@ function OtherToggleCard({
 function SelectionMark({ selected }: { selected: boolean }) {
   return (
     <View style={[styles.mark, selected && styles.markSelected]}>
-      {selected && <Icon name="check" size={14} color={colors.onPrimary} />}
+      {selected && <Icon name="check" size={13} color={colors.onPrimary} />}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  progress: { flexDirection: 'row', gap: 6 },
-  segment: { flex: 1, height: 4, backgroundColor: colors.track, borderRadius: radius.full },
-  segmentActive: { backgroundColor: colors.primary },
-  grid: { gap: space.md },
-  gridRow: { flexDirection: 'row', gap: space.md },
+  progressTrack: {
+    height: 3,
+    backgroundColor: colors.track,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+  },
+  grid: { gap: space.sm },
+  gridRow: { flexDirection: 'row', gap: space.sm },
   tile: {
     flex: 1,
-    minHeight: 54,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     backgroundColor: colors.card,
-    borderWidth: borders.ring,
+    borderWidth: 1,
     borderColor: colors.hairline,
-    borderRadius: radius.lg,
-    ...shadows.card,
+    borderRadius: radius.md,
   },
-  list: { gap: space.md },
+  list: { gap: space.sm },
   listCard: {
-    minHeight: 56,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     backgroundColor: colors.card,
-    borderWidth: borders.ring,
+    borderWidth: 1,
     borderColor: colors.hairline,
-    borderRadius: radius.lg,
-    ...shadows.card,
+    borderRadius: radius.md,
   },
   cardSelected: {
     backgroundColor: colors.primaryTint,
     borderColor: colors.primary,
   },
-  otherBlock: { gap: space.sm },
+  otherCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
   otherToggle: {
     minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
@@ -287,22 +296,26 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: borders.ring,
-    borderColor: colors.hairline,
-    borderRadius: radius.lg,
   },
-  otherInput: {
-    padding: space.lg,
+  otherToggleActive: {
+    backgroundColor: colors.primaryTint,
+  },
+  otherInputWrap: {
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.lg,
-    ...shadows.card,
+  },
+  otherField: {
+    ...typography.bodyMd,
+    lineHeight: undefined,
+    minHeight: MIN_TOUCH_TARGET,
+    color: colors.ink,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
   },
   mark: {
-    width: 22,
-    height: 22,
+    width: 20,
+    height: 20,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: borders.ring,
