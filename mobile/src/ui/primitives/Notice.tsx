@@ -10,11 +10,14 @@ export function Notice({
   tone = 'error',
   onDismiss,
   onRetry,
+  action,
 }: {
   message: string | null
   tone?: 'error' | 'success'
   onDismiss?: () => void
   onRetry?: () => void
+  /** Another way out than trying again. */
+  action?: { label: string; onPress: () => void }
 }) {
   if (!message) return null
   const isError = tone === 'error'
@@ -33,6 +36,7 @@ export function Notice({
         {message}
       </Txt>
       {onRetry && <Button small kind="outline" label="다시 시도" onPress={onRetry} />}
+      {action && <Button small kind="outline" {...action} />}
       {onDismiss && (
         <IconButton icon="close" label="알림 닫기" size={24} color={color} onPress={onDismiss} />
       )}

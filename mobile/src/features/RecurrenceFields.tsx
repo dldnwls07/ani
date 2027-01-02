@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { parseISO } from 'date-fns'
 import {
@@ -22,7 +21,8 @@ import { FormRow, FormTextRow } from '../ui/Form'
 import { Chip, Segmented, Txt } from '../ui/primitives'
 import { colors, formRow, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
-import { DateField, ValueButton } from './ScheduleRangeFields'
+import { ChoiceRow } from './ChoiceRow'
+import { DateField } from './ScheduleRangeFields'
 
 const DEFAULT_COUNT = 10
 const END_OPTIONS = [
@@ -33,48 +33,33 @@ const END_OPTIONS = [
 
 type RuleProps = { rule: RecurrenceRule; setRule: (rule: RecurrenceRule) => void }
 
-/** Most schedules do not repeat, so the choices stay folded behind the current one. */
 export function RecurrenceFields({ repeat }: { repeat: NonNullable<ScheduleForm['repeat']> }) {
-  const [isOpen, setIsOpen] = useState(false)
   const { setRule, start, startDate } = repeat
   const rule = repeat.rule && followStart(repeat.rule, start)
   const current = getFrequencyLabel(rule)
 
   return (
     <>
-      <FormRow label="반복">
-        <ValueButton
-          label="반복"
-          value={getRecurrenceLabel(rule)}
-          expanded={isOpen}
-          onPress={() => setIsOpen(!isOpen)}
-        />
-      </FormRow>
-      {isOpen && (
-        <View style={styles.options}>
-          {RECURRENCE_OPTIONS.map(({ label, frequency, interval }) => (
-            <Chip
-              key={label}
-              label={label}
-              kind={label === current ? 'charcoal' : 'card'}
-              selected={label === current}
-              onPress={() => {
-                setRule(
-                  frequency && {
-                    ...createRule(frequency),
-                    ...rule,
-                    // The chosen days only make sense for the same kind of rule.
-                    ...(frequency !== rule?.frequency && { weekdays: [], monthWeek: null }),
-                    frequency,
-                    interval,
-                  }
-                )
-                setIsOpen(false)
-              }}
-            />
-          ))}
-        </View>
-      )}
+      <ChoiceRow
+        label="반복"
+        text={getRecurrenceLabel(rule)}
+        options={RECURRENCE_OPTIONS.map(({ label }) => ({ label, value: label }))}
+        value={current}
+        onChange={(label) => {
+          const option = RECURRENCE_OPTIONS.find((candidate) => candidate.label === label)
+          const { frequency = null, interval = 1 } = option ?? {}
+          setRule(
+            frequency && {
+              ...createRule(frequency),
+              ...rule,
+              // The chosen days only make sense for the same kind of rule.
+              ...(frequency !== rule?.frequency && { weekdays: [], monthWeek: null }),
+              frequency,
+              interval,
+            }
+          )
+        }}
+      />
       {rule?.frequency === 'WEEKLY' && <WeekdayRow rule={rule} setRule={setRule} start={start} />}
       {rule?.frequency === 'MONTHLY' && (
         <View style={[formRow, styles.monthDays]}>
@@ -188,13 +173,6 @@ function EndRows({ rule, setRule, startDate }: RuleProps & { startDate: Date }) 
 const CIRCLE = 34
 
 const styles = StyleSheet.create({
-  options: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-    paddingBottom: space.lg,
-  },
   monthDays: { justifyContent: 'flex-start', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.sm },
   segments: { flex: 1, paddingVertical: space.sm },
   weekdays: { paddingHorizontal: space.sm, gap: 0 },

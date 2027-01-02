@@ -3,8 +3,9 @@ import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { createRule } from '@/domain/schedule/utils/recurrence'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { useReminderStore } from '@/hooks/useReminderStore'
 import { useScheduleForm } from '@/hooks/useScheduleForm'
-import { scheduleUseCase } from '@/infrastructure/di/usecases'
+import { reminderUseCase, scheduleUseCase } from '@/infrastructure/di/usecases'
 
 jest.mock('@/infrastructure/di/usecases', () => ({
   scheduleUseCase: {
@@ -15,9 +16,11 @@ jest.mock('@/infrastructure/di/usecases', () => ({
     deleteSchedule: jest.fn(),
     getSeries: jest.fn(),
   },
+  reminderUseCase: { requestPermission: jest.fn(), setReminder: jest.fn() },
 }))
 
 const useCase = jest.mocked(scheduleUseCase)
+const reminders = jest.mocked(reminderUseCase)
 const schedule = (changes: Partial<Schedule> = {}): Schedule => ({
   id: 's',
   coupleId: 'couple',
@@ -44,9 +47,59 @@ async function setup() {
 beforeEach(() => {
   useAuthStore.setState({ user: { id: 'me' } as never })
   useCoupleStore.setState({ couple: { id: 'couple' } as never })
+  useReminderStore.getState().setReminders([])
   for (const method of Object.values(useCase)) {
     jest.mocked(method as jest.Mock).mockResolvedValue({ data: schedule(), error: null })
   }
+})
+
+describe('the reminder', () => {
+  beforeEach(() => {
+    useReminderStore.getState().setReminders([{ scheduleId: 's', minutesBefore: 30 }])
+    reminders.requestPermission.mockResolvedValue({ data: true, error: null })
+    reminders.setReminder.mockReset().mockResolvedValue({ data: undefined, error: null })
+  })
+
+  it('is saved for a new schedule once that has an id', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openAdd())
+    await run((f) => f.setTitle('저녁'))
+    await run((f) => f.reminder?.choose(10))
+    expect(form().reminder).toMatchObject({ minutesBefore: 10, isBlocked: false })
+    await run((f) => f.save())
+    expect(reminders.setReminder).toHaveBeenCalledWith('me', 's', 10)
+  })
+
+  it('shows what is saved, and saving without a change leaves it alone', async () => {
+    useReminderStore.getState().reset()
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(schedule()))
+    expect(form().reminder).toBeNull()
+    await run(() => useReminderStore.getState().setReminders([{ scheduleId: 's', minutesBefore: 30 }]))
+    expect(form().reminder?.minutesBefore).toBe(30)
+    await run((f) => f.save())
+    expect(reminders.setReminder).not.toHaveBeenCalled()
+  })
+
+  it('moves to what an all-day schedule offers and can be taken off', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(schedule()))
+    await run((f) => f.times.toggleAllDay())
+    expect(form().reminder?.minutesBefore).toBe(0)
+    await run((f) => f.reminder?.choose(null))
+    await run((f) => f.save())
+    expect(reminders.setReminder).toHaveBeenCalledWith('me', 's', null)
+  })
+
+  it('belongs to the series and says when the phone blocks it', async () => {
+    reminders.requestPermission.mockResolvedValue({ data: false, error: null })
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(occurrence()))
+    expect(form().reminder).toBeNull()
+    await run((f) => f.chooseScope('series'))
+    await run((f) => f.reminder?.choose(60))
+    expect(form().reminder?.isBlocked).toBe(true)
+  })
 })
 
 describe('what few schedules need', () => {

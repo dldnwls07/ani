@@ -5,18 +5,21 @@ import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
 import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBootstrapUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
+import { ReminderUseCase } from '@/application/schedule/usecases/ReminderUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { CourseSurveyUseCase } from '@/application/course/usecases/CourseSurveyUseCase'
 import { DatePlannerUseCase } from '@/application/course/usecases/DatePlannerUseCase'
 import { PlaceSearchUseCase } from '@/application/course/usecases/PlaceSearchUseCase'
 import { WishlistUseCase } from '@/application/wishlist/usecases/WishlistUseCase'
 import { IRealtimeClient } from '@/domain/shared/ports/IRealtimeClient'
+import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { ApiClient } from '@/infrastructure/http/ApiClient'
 import { SupabaseRealtimeClient } from '@/infrastructure/supabase/SupabaseRealtimeClient'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
 import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
 import { SupabaseAnniversaryRepository } from '@/infrastructure/supabase/repositories/SupabaseAnniversaryRepository'
+import { SupabaseReminderRepository } from '@/infrastructure/supabase/repositories/SupabaseReminderRepository'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 import { SupabaseCourseUsageRepository } from '@/infrastructure/supabase/repositories/SupabaseCourseUsageRepository'
 import { SupabaseDatePreferenceRepository } from '@/infrastructure/supabase/repositories/SupabaseDatePreferenceRepository'
@@ -38,6 +41,11 @@ export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
 export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
 export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
+export const reminderUseCase = new ReminderUseCase(
+  new SupabaseReminderRepository(),
+  scheduleRepository,
+  () => getRuntimeConfig().reminderScheduler
+)
 export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
 export const placeSearchUseCase = new PlaceSearchUseCase(apiClient)
 

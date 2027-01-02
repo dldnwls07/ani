@@ -1,11 +1,13 @@
 import { Tabs } from 'expo-router'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
+import { useReminderSync } from '@/hooks/useReminderSync'
 import { PlannerBanner } from '../../features/PlannerBanner'
 import { TabBar } from '../../features/TabBar'
 import { colors } from '../../ui/theme'
 
 export default function TabsLayout() {
   useRealtimeSync()
+  useReminderSync()
 
   return (
     <Tabs

@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react'
+import { reminderUseCase } from '@/infrastructure/di/usecases'
+import { attempt } from './attempt'
+import { useCoupleStore } from './useCoupleStore'
+import { useCoupleTableSync } from './useCoupleTableSync'
+import { useReminderStore } from './useReminderStore'
+import { useScheduleRevision } from './useScheduleRevision'
+
+/** Keeps the alerts of this device up to date while the app is open. */
+export function useReminderSync() {
+  const coupleId = useCoupleStore((s) => s.couple?.id)
+  const revision = useScheduleRevision((s) => s.revision)
+  const [changeCount, setChangeCount] = useState(0)
+
+  useEffect(() => {
+    if (!coupleId) return
+    let active = true
+    const sync = async () => {
+      // A failure leaves the alerts from before, and the next change or start tries again.
+      const { data } = await attempt(() => reminderUseCase.sync(coupleId), '')
+      if (active && data) useReminderStore.getState().setReminders(data)
+    }
+    void sync()
+    return () => {
+      active = false
+    }
+  }, [coupleId, revision, changeCount])
+
+  useCoupleTableSync({
+    table: 'schedules',
+    coupleId,
+    hasRow: () => true,
+    onChange: () => setChangeCount((count) => count + 1),
+  })
+}
