@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { parseText } from '@/domain/course/entities/CourseAnswers'
+import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { checkRateLimit, requireAuthenticatedUser } from '@/infrastructure/api/authGuard'
 import { badRequest, readJsonObject, toErrorResponse } from '@/infrastructure/api/routeHelpers'
 import { locatePlaces } from '@/infrastructure/places/nearbyPlaces'
@@ -25,7 +26,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    return NextResponse.json({ data: await locatePlaces(names as string[]) })
+    const places = await locatePlaces(names as string[])
+    if (!places) throw new PlannerError('장소를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
+    return NextResponse.json({ data: places })
   } catch (error: unknown) {
     return toErrorResponse(error, 'LocatePlaces API')
   }

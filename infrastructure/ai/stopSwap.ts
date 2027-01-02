@@ -5,6 +5,7 @@ import { buildSwapPrompt, PromptStop } from '@/infrastructure/ai/coursePrompt'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { askModel, parseOptions } from '@/infrastructure/ai/plannerModel'
 import { createPlaceLookup, toCourseItem } from '@/infrastructure/ai/stopVerifier'
+import { isInArea, keepOneArea } from '@/infrastructure/places/courseArea'
 
 const TOTAL_BUDGET_MS = 35000
 /** Models often name places that do not exist, and looking one up costs nothing. */
@@ -31,12 +32,12 @@ const toPromptStop = ({ time, category, proposedName }: CourseStop): PromptStop 
   name: proposedName,
 })
 
-/** Mean distance to the stops that stay. Null when the map gave no position. */
-function getDistanceToRest(
+/** Mean distance to some stops. Null when the map gave no position. */
+function getMeanDistance(
   place: Partial<Record<'lat' | 'lng', number>>,
-  others: CourseStop[]
+  stops: CourseStop[]
 ): number | null {
-  const distances = others.map((other) => getDistanceKm(place, other)).filter((d) => d !== null)
+  const distances = stops.map((stop) => getDistanceKm(place, stop)).filter((d) => d !== null)
   return distances.length > 0 ? distances.reduce((sum, d) => sum + d, 0) / distances.length : null
 }
 
@@ -62,19 +63,26 @@ export async function swapStop(input: SwapInput): Promise<DateCourseItem> {
   }
 
   const taken = new Set([target, ...others].map(({ place }) => place))
+  const matches = checks.map(({ matched }) => matched).filter((place) => place !== null)
+  // The area they typed is a promise. One the model chose is only as good as the distance.
+  const inArea = new Set(answers.area ? keepOneArea(matches, answers.area) : matches)
+  // A single stop has no others to stay near, so the place it replaces says where the date is.
+  const neighbors = others.length > 0 ? others : [target]
   const maxDistance = MAX_DISTANCE_KM[answers.transport ?? 'TRANSIT']
   const candidates = options
     .map((option, index) => ({ option, matched: checks[index].matched }))
     .flatMap(({ option, matched }) =>
-      matched && !taken.has(matched.name)
-        ? [{ option, matched, distance: getDistanceToRest(matched, others) }]
+      matched && inArea.has(matched) && !taken.has(matched.name)
+        ? [{ option, matched, distance: getMeanDistance(matched, neighbors) }]
         : []
     )
-    .filter(({ distance }) => distance === null || distance <= maxDistance)
+    .filter(({ matched, distance }) =>
+      distance === null ? isInArea(matched, area) : distance <= maxDistance
+    )
 
   const wantsCloser = wish.reasons.includes('CLOSER')
   // Measured here: the model cannot know distances.
-  const current = getDistanceToRest(target, others)
+  const current = getMeanDistance(target, neighbors)
   const fitting = wantsCloser
     ? candidates
         .filter(({ distance }) => distance !== null && (current === null || distance < current))

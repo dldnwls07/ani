@@ -314,14 +314,28 @@ export interface PlaceCheck {
   allProvidersFailed: boolean
 }
 
+interface PlaceMatches extends Omit<PlaceCheck, 'matched'> {
+  /** Every place with this name, the most likely first. */
+  matches: PlaceResult[]
+}
+
 export async function verifySinglePlace(
   placeName: string,
   area?: string,
   timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
 ): Promise<PlaceCheck> {
+  const { matches, ...check } = await findPlacesNamed(placeName, area, timeoutMs)
+  return { ...check, matched: matches[0] ?? null }
+}
+
+export async function findPlacesNamed(
+  placeName: string,
+  area?: string,
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
+): Promise<PlaceMatches> {
   const status = getPlaceProviderStatus()
   if (!status.anyConfigured) {
-    return { matched: null, quotaExceeded: false, allProvidersFailed: true }
+    return { matches: [], quotaExceeded: false, allProvidersFailed: true }
   }
 
   const [naver, kakao] = await Promise.all([
@@ -340,15 +354,17 @@ export async function verifySinglePlace(
   const allProvidersFailed = configuredOutcomes.every((o) => o.failed)
   const quotaExceeded = configuredOutcomes.some((o) => o.quotaExceeded) && allProvidersFailed
 
-  const allResults = deduplicatePlaceResults(naver.results, kakao.results)
   const exactName = normalizePlaceName(placeName)
-  const matches = allResults.filter((r) =>
+  // Same names stay apart here: they can be branches in different towns.
+  const matches = [...naver.results, ...kakao.results].filter((r) =>
     isNameMatch(placeName, r.name, `${r.address} ${r.roadAddress ?? ''}`, area)
   )
   // The same name exists in other towns, so the area counts before the exact spelling.
   const rank = (r: PlaceResult) =>
     (area && isInArea(r, area) ? 2 : 0) + (normalizePlaceName(r.name) === exactName ? 1 : 0)
-  const matched = matches.sort((a, b) => rank(b) - rank(a))[0] ?? null
-
-  return { matched, quotaExceeded, allProvidersFailed }
+  return {
+    matches: matches.sort((a, b) => rank(b) - rank(a)),
+    quotaExceeded,
+    allProvidersFailed,
+  }
 }

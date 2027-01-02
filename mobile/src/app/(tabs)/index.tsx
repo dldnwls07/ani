@@ -54,7 +54,7 @@ export default function CalendarScreen() {
         )
       : [selectedDate]
   const selectedSchedules = schedulesOn(selectedDate)
-  const route = useDayRoute()
+  const route = useDayRoute(format(selectedDate, 'yyyy-MM-dd'))
   const places = getPlacesInOrder(selectedSchedules)
   const selectedSavedAnniversaries = anniversaries.savedOn(selectedDate)
   const selectedMilestones = anniversaries.milestonesOn(selectedDate)
@@ -128,7 +128,7 @@ export default function CalendarScreen() {
         }
       >
         <Notice message={error} onRetry={retry} />
-        <Notice message={route.error} onDismiss={route.clearError} />
+        <Notice message={route.error} onDismiss={route.close} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
         {view !== 'agenda' && (
           // The grid takes the full width: the seven columns need it for titles.

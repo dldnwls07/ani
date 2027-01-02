@@ -1,13 +1,14 @@
 import type { CourseFood } from '@/domain/course/entities/CourseAnswers'
 import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
-import type { Place, PlaceKind } from '@/domain/course/entities/DateCourse'
+import { getDistanceKm, Place, PlaceKind } from '@/domain/course/entities/DateCourse'
 import { keepOneArea } from '@/infrastructure/places/courseArea'
 import {
   deduplicatePlaceResults,
+  findPlacesNamed,
+  PlaceResult,
   searchKakao,
   searchNaver,
   toPlace,
-  verifySinglePlace,
 } from '@/infrastructure/places/placeValidator'
 
 const MAX_PLACES = 15
@@ -42,7 +43,7 @@ export async function findNearbyPlaces(
   if (outcomes.every(({ failed, results }) => failed || results.length === 0)) {
     return outcomes.some(({ failed }) => failed) ? null : []
   }
-  const found = outcomes.reduce<ReturnType<typeof deduplicatePlaceResults>>(
+  const found = outcomes.reduce<PlaceResult[]>(
     (all, { results }) => deduplicatePlaceResults(all, results),
     []
   )
@@ -50,9 +51,28 @@ export async function findNearbyPlaces(
   return keepOneArea(ofKind, area).slice(0, MAX_PLACES).map(toPlace)
 }
 
-/** Finds saved place names on the map again, in the same order. Null for the ones not found. */
-export async function locatePlaces(names: string[]): Promise<(Place | null)[]> {
-  const matches = await Promise.all(names.map(async (name) => (await verifySinglePlace(name)).matched))
-  const nearby = new Set(keepOneArea(matches.filter((place) => place !== null), ''))
-  return matches.map((place) => (place && nearby.has(place) ? toPlace(place) : null))
+/**
+ * Finds saved place names on the map again, in the same order. Null for the ones not found, and
+ * instead of the list when a search failed, which says nothing about the place.
+ * Chains and common names exist many times, so the one closest to the day's other places is taken.
+ */
+export async function locatePlaces(names: string[]): Promise<(Place | null)[] | null> {
+  const searches = await Promise.all(names.map((name) => findPlacesNamed(name)))
+  if (searches.some(({ allProvidersFailed }) => allProvidersFailed)) return null
+
+  const candidates = searches.map(({ matches }) => matches.filter(({ lat }) => lat !== undefined))
+  const getDistanceToDay = (place: PlaceResult, ownIndex: number) =>
+    candidates
+      .filter((others, index) => index !== ownIndex && others.length > 0)
+      .reduce(
+        (sum, others) =>
+          sum + Math.min(...others.map((other) => getDistanceKm(place, other) ?? Infinity)),
+        0
+      )
+  return candidates.map((places, index) => {
+    const [closest] = places
+      .map((place) => ({ place, distance: getDistanceToDay(place, index) }))
+      .sort((a, b) => a.distance - b.distance)
+    return closest ? toPlace(closest.place) : null
+  })
 }

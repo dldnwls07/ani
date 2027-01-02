@@ -13,7 +13,7 @@
 | `domain/` | 엔티티, 값 객체, 저장소 인터페이스, `shared/types.ts`(`Result<T>`). 바깥 계층을 import하지 않음 |
 | `application/` | 유스케이스. `domain`에만 의존해야 함 |
 | `infrastructure/` | `supabase/client.ts`, Supabase 저장소 구현, `di/usecases.ts`(조립 루트), `mock/`(단위 테스트용) |
-| `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/date-planner`), zustand 스토어 |
+| `app/`, `components/`, `hooks/` | 화면, API 라우트(`app/api/{date-planner,places}`), zustand 스토어 |
 | `mobile/` | Expo 앱. `src/app`(라우트), `src/features`, `src/ui`(디자인 토큰·공통 요소), `src/bootstrap.ts`(런타임 설정). 공용 코드는 `@/`로 가져옴 |
 | `assets/social/` | 웹·모바일 공용 로그인 제공사 로고(공식 파일). 다시 그리거나 색을 바꾸지 않음 |
 | `supabase/` | `schema.sql`(전체 스키마: 테이블·RLS·`match_couple`), `migrations/`(기존 DB에 적용할 변경. `schema.sql`에도 똑같이 넣고 테스트가 확인), Deno Edge Function (`tsc` 검사 제외) |
@@ -55,6 +55,9 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 - 반복 일정에서 바꾸거나 뺀 날은 `schedules`에 원래 반복을 가리키는 행으로 저장합니다. 커플과 공개 범위는 트리거가 원래 반복에 맞춥니다. 뺄 수 있는 사람은 반복을 만든 사람뿐입니다.
 - AI와 자유롭게 대화하는 기능은 두지 않습니다(비용과 사실이 아닌 답 때문에 2027-01-02 결정). `messages` 테이블은 남아 있지만 앱이 쓰지 않습니다.
 - 코스 추천은 계정당 하루 3번(한국 시간)이고 `consume_course_quota()`가 AI 호출 전에 셉니다. 추천 한 번에 모델 답은 최대 2번 받습니다(기본 모델이 막히면 예비 모델 호출이 한 번 더 생깁니다). 일정과 겹치는지, 장소가 있는지는 모델이 아닌 코드가 확인합니다.
+- 추천 한 번에 코스를 최대 3개 보여 줍니다. 장소 하나를 AI에게 바꿔 달라는 요청은 추천 한 번에 3번(코스 3개 합산)이고 `consume_course_swap()`이 AI 호출 전에 셉니다. 식당·카페·볼거리 목록은 AI 없이 지도 검색 결과를 그대로 보여 줍니다.
+- 네이버·카카오 검색 결과(장소 이름, 주소)는 AI에 보내지 않습니다(카카오 약관의 제3자 제공 제한). AI에는 AI가 직접 낸 이름(`proposedName`)만 다시 보냅니다.
+- 일정에는 장소 이름만 저장합니다. 경로를 열 때 좌표를 다시 검색하고, 경로는 카카오맵 링크(`domain/course/utils/kakaoRoute.ts`)로 엽니다.
 - 가격, 영업시간, 예약처럼 확인할 수 없는 내용은 추천에 쓰지 않습니다.
 - 유스케이스는 실패를 예외 대신 `Result`의 `error`로 돌려줍니다. 호출부는 `error`를 확인하고 사용자에게 알립니다.
 - 추천 장소는 네이버·카카오 검색으로 확인된 것만 "검증됨"으로 표시합니다. 다른 장소로 바꿔 놓고 검증됨으로 표시하지 않습니다.

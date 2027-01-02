@@ -211,7 +211,7 @@ describe('POST /api/date-planner', () => {
       lng: 127.05,
     })
     expect(made.items).toHaveLength(2)
-    expect(data).toMatchObject({ id: { day: '2026-12-20', number: 1 }, swapsLeft: 3, lacksMeal: false })
+    expect(data).toMatchObject({ id: { day: '2026-12-20', number: 1 }, swapsLeft: 3 })
     expect(prompts).toHaveLength(1)
     expect(consumeQuota).toHaveBeenCalledTimes(1)
   })
@@ -360,7 +360,7 @@ describe('POST /api/date-planner', () => {
     })
     const data = await read(await request({ answers: { foods: ['KOREAN'] } }))
     expect(data.courses[0].items).toHaveLength(2)
-    expect(data.lacksMeal).toBe(true)
+    expect(data.courses[0]).toMatchObject({ theme: '', title: '추천 데이트 코스' })
     expect(prompts).toHaveLength(2)
     expect(prompts[1]).toContain('식당이 없습니다')
   })
@@ -392,7 +392,7 @@ describe('POST /api/date-planner', () => {
     stubServices({ proposals: [{ courses: [onion, meal] }], places: PLACES })
     const data = await read(await request({ answers: { foods: ['KOREAN'] } }))
     expect(data.courses[0].items[0].place).toBe('대림창고')
-    expect(data).toMatchObject({ lacksMeal: false })
+    expect(data.courses.map(({ title }) => title)).toEqual(['성수 산책', '추천 데이트 코스'])
     expect(prompts).toHaveLength(1)
   })
 
@@ -452,6 +452,14 @@ describe('POST /api/date-planner', () => {
       )
       expect(found).toBeNull()
       expect(message).toContain('찾지 못했어요')
+    })
+
+    it('stays in the area they typed, and near a stop that stands alone', async () => {
+      const busan = { proposals: [{ options: [option('대림창고')] }], places: { 대림창고: '부산 해운대구 우동' } }
+      stubServices(busan)
+      expect((await readSwap(await swap({ answers: { area: '성수동' } }))).item).toBeNull()
+      const target = stop('12:00', '13:00', '부산에서먼곳', { lat: 35.1, lng: 129 })
+      expect((await readSwap(await swap({ target, others: [], area: '홍대' }))).item).toBeNull()
     })
 
     it('calls a place closer only when it is', async () => {

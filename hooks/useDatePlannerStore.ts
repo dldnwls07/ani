@@ -36,7 +36,8 @@ interface DatePlannerState {
   /** Asks the AI for another place. True when it found one. */
   swapPlace: (itemIndex: number, wish: SwapWish) => Promise<boolean>
   clearSwapError: () => void
-  markSaved: () => void
+  /** Ignored when another course has taken its place in the meantime. */
+  markSaved: (saved: Recommendation) => void
   generate: (coupleId: UUID, date: string, answers?: CourseAnswers) => Promise<void>
   setAnswers: (answers: CourseAnswers) => void
   /** Closes the message about a failed course. A course from before the failure stays. */
@@ -88,7 +89,10 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     const { isGenerating, isSaved, targetDate, surveyKey } = get()
     if (isGenerating) return
     // The day may have been changed in the questions since, so they restart for the same day too.
-    set({ ...((date !== targetDate || isSaved) && EMPTY), targetDate: date, surveyKey: surveyKey + 1 })
+    const isNewStart = date !== targetDate || isSaved
+    // A place still being looked up belongs to the course that is dropped here.
+    if (isNewStart) run += 1
+    set({ ...(isNewStart && EMPTY), targetDate: date, surveyKey: surveyKey + 1 })
   },
 
   openModal: (date) => {
@@ -134,7 +138,9 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
 
   clearSwapError: () => set({ swapError: null }),
 
-  markSaved: () => set({ isSaved: true }),
+  markSaved: (saved) => {
+    if (get().result === saved) set({ isSaved: true })
+  },
 
   generate: async (coupleId, date, answers) => {
     // A second tap must not pay for a second course.

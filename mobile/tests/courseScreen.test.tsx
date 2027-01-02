@@ -45,7 +45,6 @@ const stop = (time: string, place: string) => ({
 const makeCourse = (): Recommendation => ({
   id: { day: '2027-01-02', number: 1 },
   swapsLeft: 3,
-  lacksMeal: false,
   courses: [
     {
       theme: '조용한 산책',
@@ -200,12 +199,15 @@ it('shows the other courses and says when there are fewer than three', async () 
 it('puts a place from the list into the course without using the AI', async () => {
   await openResult()
   await fireEvent.press(screen.getAllByRole('button', { name: '다른 곳 보기' })[1])
+  expect(screen.getByText(/먹고 싶다고 한 음식/)).toBeTruthy()
   expect(screen.getByText(/걸러지지 않았어요/)).toBeTruthy()
   expect(nearby).toHaveBeenCalledWith('성수동', 'CAFE', ['KOREAN'])
+  await fireEvent.press(screen.getByText('식당'))
   await press(/^새로운카페/)
   expect(screen.getByText('새로운카페')).toBeTruthy()
   expect(screen.queryByText('어니언 성수')).toBeNull()
   expect(swap).not.toHaveBeenCalled()
+  expect(screen.queryByText(/먹고 싶다고 한 음식/)).toBeNull()
 })
 
 it('asks the AI for one place and counts it even when nothing was found', async () => {
@@ -240,4 +242,20 @@ it('offers the route once the course is in the calendar, and no more changes', a
 
   await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
   expect(screen.getByText('언제 만나요?')).toBeTruthy()
+})
+
+it('drops a swap and a save that finish after the course was left', async () => {
+  const planner = useDatePlannerStore.getState
+  useDatePlannerStore.setState({ result: course, targetDate: TOMORROW })
+  let finish: (result: Awaited<ReturnType<typeof swap>>) => void = () => {}
+  swap.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+  const pending = planner().swapPlace(0, { reasons: ['QUIETER'], text: '' })
+  planner().selectDate(format(addDays(new Date(), 2), 'yyyy-MM-dd'))
+  finish({ data: { item: stop('12', '늦은곳'), message: null, swapsLeft: 2 }, error: null })
+  await act(async () => void (await pending))
+  expect(planner()).toMatchObject({ result: null, isSwapping: false })
+
+  useDatePlannerStore.setState({ result: makeCourse() })
+  planner().markSaved(course)
+  expect(planner().isSaved).toBe(false)
 })

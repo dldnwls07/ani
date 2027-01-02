@@ -15,31 +15,52 @@ export function getPlacesInOrder(schedules: Schedule[]): string[] {
     .slice(0, MAX_PLACES)
 }
 
+export interface DayRouteStop extends RouteStop {
+  /** Where the map found it, so a wrong branch can be noticed. */
+  address?: string
+}
+
+interface DayRoute {
+  day: string
+  isLoading: boolean
+  stops: DayRouteStop[] | null
+  error: string | null
+}
+
+const FAILED = '장소를 불러오지 못했습니다.'
+
 /** Finds a day's places on the map when asked. Only their names are saved with the schedules. */
-export function useDayRoute() {
-  const [stops, setStops] = useState<RouteStop[] | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+export function useDayRoute(day: string) {
+  const [route, setRoute] = useState<DayRoute | null>(null)
+  // What was asked for another day is not shown on this one.
+  const current = route?.day === day ? route : null
 
   const open = async (names: string[]) => {
-    if (isLoading) return
-    setIsLoading(true)
-    setError(null)
-    const { data, error: failure } = await placeSearchUseCase
+    if (current?.isLoading) return
+    setRoute({ day, isLoading: true, stops: null, error: null })
+    const { data, error } = await placeSearchUseCase
       .locate(names)
-      .catch(() => ({ data: null, error: '장소를 불러오지 못했습니다.' }))
-    setIsLoading(false)
-    if (failure || !data) setError(failure ?? '장소를 불러오지 못했습니다.')
+      .catch(() => ({ data: null, error: FAILED }))
     // The name they saved stays. Only the position comes from the map.
-    else setStops(names.map((name, i) => ({ name, lat: data[i]?.lat, lng: data[i]?.lng })))
+    const stops =
+      data?.map((place, i) => ({
+        name: names[i],
+        lat: place?.lat,
+        lng: place?.lng,
+        address: place?.address,
+      })) ?? null
+    setRoute((latest) =>
+      latest?.day === day
+        ? { day, isLoading: false, stops, error: stops ? null : (error ?? FAILED) }
+        : latest
+    )
   }
 
   return {
-    stops,
-    isLoading,
-    error,
+    stops: current?.stops ?? null,
+    isLoading: current?.isLoading ?? false,
+    error: current?.error ?? null,
     open,
-    close: () => setStops(null),
-    clearError: () => setError(null),
+    close: () => setRoute(null),
   }
 }

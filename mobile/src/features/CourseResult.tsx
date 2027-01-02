@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { COURSES_PER_RECOMMENDATION, DateCourseItem } from '@/domain/course/entities/DateCourse'
+import {
+  COURSES_PER_RECOMMENDATION,
+  DateCourseItem,
+  lacksMeal,
+} from '@/domain/course/entities/DateCourse'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import { useDateCourse } from '@/hooks/useDateCourse'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
@@ -29,7 +33,7 @@ export function CourseResult({ remaining }: CourseResultProps) {
   const { result, isLocked } = course
   if (!recommendation || !result) return null
 
-  const { courses, lacksMeal } = recommendation
+  const { courses } = recommendation
   const dayLabel = course.parsedDate
     ? format(course.parsedDate, 'M월 d일 (EEE)', { locale: ko })
     : ''
@@ -89,7 +93,7 @@ export function CourseResult({ remaining }: CourseResultProps) {
             지도에서 확인된 코스가 {courses.length}개뿐이라 그것만 보여드려요.
           </Txt>
         )}
-        {lacksMeal && !isLocked && (
+        {lacksMeal(result, planner.answers?.foods ?? []) && !isLocked && (
           <Txt variant="bodySm" color={colors.inkSoft}>
             먹고 싶다고 한 음식을 파는 곳은 확인하지 못했어요. ‘다른 곳 보기’의 식당 목록에서 골라 보세요.
           </Txt>

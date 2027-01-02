@@ -27,14 +27,14 @@ describe('places from the map services', () => {
       return Response.json(url.hostname.includes('kakao') ? { documents: kakao } : { items: [] })
     })
   }
-  const doc = (name: string, address = SEOUL, category = '음식점 > 한식') => ({
+  const doc = (name: string, address = SEOUL, category = '음식점 > 한식', y = '37.54') => ({
     category_name: category,
     place_name: name,
     address_name: address,
     road_address_name: address,
     place_url: 'https://place.map.kakao.com/1',
     x: '127.05',
-    y: '37.54',
+    y,
   })
 
   beforeEach(() => {
@@ -91,6 +91,20 @@ describe('places from the map services', () => {
       null,
       expect.objectContaining({ name: '서울숲', lat: 37.54 }),
     ])
+  })
+
+  it('takes the branch near the day, across provinces too, and does not blame places for a failure', async () => {
+    stubMaps([
+      doc('공차', '부산 해운대구 우동', '음식점 > 카페', '35.16'),
+      doc('공차', '경기 파주시 탄현면', '음식점 > 카페', '37.75'),
+      doc('서울숲'),
+    ])
+    expect(await read(await call(LOCATE, { names: ['공차', '서울숲'] }))).toEqual([
+      expect.objectContaining({ address: '경기 파주시 탄현면' }),
+      expect.objectContaining({ name: '서울숲' }),
+    ])
+    stubMaps([], 500)
+    expect((await call(LOCATE, { names: ['공차', '서울숲'] })).status).toBe(503)
   })
 
   it.each([

@@ -1,4 +1,4 @@
-import { COURSES_PER_RECOMMENDATION, DateCourse } from '@/domain/course/entities/DateCourse'
+import { COURSES_PER_RECOMMENDATION, DateCourse, lacksMeal } from '@/domain/course/entities/DateCourse'
 import { buildCoursePrompt, CoursePromptInput } from '@/infrastructure/ai/coursePrompt'
 import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { askModel, dropUnverifiableClaims, text } from '@/infrastructure/ai/plannerModel'
@@ -15,7 +15,14 @@ const MAX_ATTEMPTS = 2
 /** With less free time than this, a single place is a fair course. */
 const SHORT_DAY_MINUTES = 180
 
-const hasMeal = ({ items }: DateCourse) => items.some(({ category }) => category === 'RESTAURANT')
+/** Its texts promise a meal that could not be found on the map. */
+const withoutMealTexts = (course: DateCourse): DateCourse => ({
+  ...course,
+  theme: '',
+  title: '추천 데이트 코스',
+  description: '',
+  reason: '지도에서 확인된 장소만 남겼어요.',
+})
 
 /** A course that visits nothing new is not another choice. */
 const isCopy = (course: DateCourse, others: DateCourse[]) =>
@@ -67,11 +74,11 @@ async function checkCourses(
  */
 export async function runDatePlannerHarness(
   input: CoursePromptInput
-): Promise<{ courses: DateCourse[]; lacksMeal: boolean }> {
+): Promise<{ courses: DateCourse[] }> {
   const deadlineMs = Date.now() + TOTAL_BUDGET_MS
   const freeMinutes = input.freeRanges.reduce((sum, { start, end }) => sum + end - start, 0)
   const minItems = freeMinutes < SHORT_DAY_MINUTES ? 1 : 2
-  const wantsMeal = input.answers.foods.some((food) => food !== 'DESSERT')
+  const isMissingMeal = (course: DateCourse) => lacksMeal(course, input.answers.foods)
 
   const lookUp = createPlaceLookup(deadlineMs)
   const courses: DateCourse[] = []
@@ -86,7 +93,7 @@ export async function runDatePlannerHarness(
       if (courses.length > 0) break
       throw err
     }
-    if (courses.length > 0 && (!wantsMeal || courses.some(hasMeal))) break
+    if (courses.length > 0 && !courses.every(isMissingMeal)) break
     if (courses.length > 0) problems.push('먹고 싶은 음식을 파는 식당이 없습니다.')
     console.warn(`[DatePlanner] attempt ${attempt} kept ${courses.length} courses:`, problems)
     feedback = problems.join('\n') || '장소가 너무 적습니다.'
@@ -98,9 +105,10 @@ export async function runDatePlannerHarness(
       422
     )
   }
-  if (wantsMeal) courses.sort((a, b) => Number(hasMeal(b)) - Number(hasMeal(a)))
   return {
-    courses: courses.slice(0, COURSES_PER_RECOMMENDATION),
-    lacksMeal: wantsMeal && !courses.some(hasMeal),
+    courses: courses
+      .sort((a, b) => Number(isMissingMeal(a)) - Number(isMissingMeal(b)))
+      .slice(0, COURSES_PER_RECOMMENDATION)
+      .map((course) => (isMissingMeal(course) ? withoutMealTexts(course) : course)),
   }
 }

@@ -79,7 +79,7 @@ describe('DatePlannerUseCase', () => {
       recurrenceRule: 'FREQ=WEEKLY',
     }
     const fetchMock = stubFetch(200, {
-      data: { id: { day: '2026-12-27', number: 1 }, courses: [], swapsLeft: 3, lacksMeal: false },
+      data: { id: { day: '2026-12-27', number: 1 }, courses: [], swapsLeft: 3 },
     })
     const planner = new DatePlannerUseCase(
       {

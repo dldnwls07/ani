@@ -2,6 +2,8 @@
 // A recommended date course and the places in it (Domain layer)
 // ============================================================
 
+import type { CourseFood } from '@/domain/course/entities/CourseAnswers'
+
 export interface Coordinates {
   lat: number
   lng: number
@@ -57,9 +59,12 @@ export interface Recommendation {
   id: RecommendationId
   courses: DateCourse[]
   swapsLeft: number
-  /** The food they asked for is in none of the courses. */
-  lacksMeal: boolean
 }
+
+/** They named a food, but the course has no place to eat. Dessert needs no meal. */
+export const lacksMeal = ({ items }: Pick<DateCourse, 'items'>, foods: CourseFood[]): boolean =>
+  foods.some((food) => food !== 'DESSERT') &&
+  !items.some(({ category }) => category === 'RESTAURANT')
 
 export const PLACE_KINDS = ['RESTAURANT', 'CAFE', 'SIGHT'] as const
 export type PlaceKind = (typeof PLACE_KINDS)[number]

@@ -46,7 +46,8 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
   }
 
   const addToCalendar = async () => {
-    if (!result || !user || !couple || saving || planner.isSwapping || planner.isSaved) return
+    const recommendation = planner.result
+    if (!recommendation || !result || !user || !couple || saving || planner.isSwapping || planner.isSaved) return
     setSaving(true)
     setSaveError(null)
 
@@ -99,7 +100,7 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
         return
       }
 
-      planner.markSaved()
+      planner.markSaved(recommendation)
       onSaved?.()
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : '일정 저장 중 오류가 발생했습니다.')
