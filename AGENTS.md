@@ -74,6 +74,7 @@ Edge Function: `ZAPIER_WEBHOOK_URL`, `SUPABASE_WEBHOOK_SECRET`.
 
 - 사용자와의 대화와 `PLAN.md`, `TODO.md` 등 문서는 한국어. 코드 주석, 변수명, 커밋 메시지는 영어.
 - 모바일 UI는 `StyleSheet`와 `mobile/src/ui/theme.ts` 토큰, `mobile/src/ui/Icon.tsx`를 씁니다. 누를 수 있는 것은 `Pressable` 대신 `mobile/src/ui/Touchable.tsx`로 만듭니다(ESLint로 강제).
+- 화면에 문구나 입력 항목을 더하기 전에 `docs/ux-principles.md`를 봅니다. 지워도 사용자가 실수하거나 막히지 않는 것은 넣지 않습니다.
 - 컴포넌트는 `PascalCase`, 함수는 `camelCase`. `any` 금지(`eslint.config.mjs`에서 `error`로 강제).
 - 비밀키는 하드코딩하지 않습니다.
 - 인증, 권한(RLS·RPC), 입력 검증, 외부 호출 API를 바꿀 때는 보안 점검을 거칩니다.

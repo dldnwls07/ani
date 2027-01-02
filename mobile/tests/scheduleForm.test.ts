@@ -48,6 +48,30 @@ beforeEach(() => {
   }
 })
 
+describe('what few schedules need', () => {
+  it('stays folded on a new schedule until it is asked for', async () => {
+    const { form, run } = await setup()
+    await run((f) => f.openAdd())
+    expect(form().showsMore).toBe(false)
+    await run((f) => f.showMore())
+    expect(form().showsMore).toBe(true)
+    await run((f) => f.close())
+    await run((f) => f.openAdd())
+    expect(form().showsMore).toBe(false)
+  })
+
+  it.each([
+    ['notes', { description: '예약 7시' }, true],
+    ['privacy', { scheduleType: 'PRIVATE' as const }, true],
+    ['repeating', { recurrenceRule: 'FREQ=WEEKLY' }, true],
+    ['nothing', {}, false],
+  ])('is open from the start when the schedule uses %s', async (_, changes, expected) => {
+    const { form, run } = await setup()
+    await run((f) => f.openEdit(schedule(changes)))
+    expect(form().showsMore).toBe(expected)
+  })
+})
+
 describe('a new schedule', () => {
   it('needs a title, then saves it for both and closes', async () => {
     const { form, run } = await setup()

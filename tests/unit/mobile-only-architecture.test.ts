@@ -70,4 +70,15 @@ describe('Mobile-only architecture guardrails', () => {
     const appJson = readJson<{ expo?: Record<string, unknown> }>('mobile/app.json')
     expect(appJson.expo?.web).toBeUndefined()
   })
+
+  // A placeholder looks like a filled-in value and disappears while typing (docs/ux-principles.md).
+  it('uses placeholders only for examples', () => {
+    const allowed = [/^예: /, /^상대방에게 보일 이름$/]
+    const found = listFiles(path.join(ROOT, 'mobile/src'))
+      .filter((file) => file.endsWith('.tsx'))
+      .flatMap((file) => [...fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(/placeholder="([^"]*)"/g)])
+      .map(([, text]) => text)
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.filter((text) => !allowed.some((pattern) => pattern.test(text)))).toEqual([])
+  })
 })

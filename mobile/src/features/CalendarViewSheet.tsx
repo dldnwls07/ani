@@ -6,10 +6,10 @@ import { Sheet, useSheetBottomPadding } from '../ui/Sheet'
 import { Touchable } from '../ui/Touchable'
 import { colors, formRow, space } from '../ui/theme'
 
-export const CALENDAR_VIEWS: Record<CalendarView, { label: string; description: string }> = {
-  month: { label: '월', description: '한 달 전체' },
-  week: { label: '주', description: '일주일' },
-  agenda: { label: '목록', description: '날짜별 일정' },
+export const CALENDAR_VIEWS: Record<CalendarView, string> = {
+  month: '월',
+  week: '주',
+  agenda: '목록',
 }
 
 interface CalendarViewSheetProps {
@@ -29,13 +29,13 @@ export function CalendarViewSheet({ visible, value, onSelect, onClose }: Calenda
         style={[styles.options, { paddingBottom }]}
       >
         {(Object.keys(CALENDAR_VIEWS) as CalendarView[]).map((view) => {
-          const { label, description } = CALENDAR_VIEWS[view]
+          const label = CALENDAR_VIEWS[view]
           const selected = view === value
           return (
             <Touchable
               key={view}
               accessibilityRole="radio"
-              accessibilityLabel={`${label}, ${description}`}
+              accessibilityLabel={label}
               accessibilityState={{ checked: selected }}
               onPress={() => {
                 onSelect(view)
@@ -43,14 +43,9 @@ export function CalendarViewSheet({ visible, value, onSelect, onClose }: Calenda
               }}
               style={[formRow, styles.row]}
             >
-              <View style={styles.text}>
-                <Txt variant="titleMd" color={selected ? colors.primary : colors.ink}>
-                  {label}
-                </Txt>
-                <Txt variant="bodySm" color={colors.inkSoft}>
-                  {description}
-                </Txt>
-              </View>
+              <Txt variant="titleMd" color={selected ? colors.primary : colors.ink}>
+                {label}
+              </Txt>
               {selected && <Icon name="check" size={20} color={colors.primary} />}
             </Touchable>
           )
@@ -63,5 +58,4 @@ export function CalendarViewSheet({ visible, value, onSelect, onClose }: Calenda
 const styles = StyleSheet.create({
   options: { paddingHorizontal: space.xl },
   row: { paddingHorizontal: 0 },
-  text: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
 })

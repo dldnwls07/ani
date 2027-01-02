@@ -11,7 +11,7 @@ export function EntryScreen({
   children,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
 }) {
   const insets = useSafeAreaInsets()
@@ -35,7 +35,7 @@ export function EntryScreen({
           <Txt variant="headlineLg" accessibilityRole="header">
             {title}
           </Txt>
-          <Txt color={colors.inkSoft}>{subtitle}</Txt>
+          {subtitle && <Txt color={colors.inkSoft}>{subtitle}</Txt>}
         </View>
         {children}
       </ScrollView>

@@ -12,9 +12,9 @@ it('marks the current view, then applies another one and closes', async () => {
 
   const options = screen.getAllByRole('radio')
   expect(options.map((option) => option.props.accessibilityLabel)).toEqual([
-    '월, 한 달 전체',
-    '주, 일주일',
-    '목록, 날짜별 일정',
+    '월',
+    '주',
+    '목록',
   ])
   expect(options.map((option) => option.props.accessibilityState.checked)).toEqual([false, true, false])
 

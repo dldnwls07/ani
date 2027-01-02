@@ -86,7 +86,7 @@ export default function CalendarScreen() {
               </Txt>
               <Touchable
                 accessibilityRole="button"
-                accessibilityLabel={`${titleLabel}, 보기 전환, 현재 ${CALENDAR_VIEWS[view].label} 보기`}
+                accessibilityLabel={`${titleLabel}, 보기 전환, 현재 ${CALENDAR_VIEWS[view]} 보기`}
                 accessibilityState={{ expanded: isViewSheetOpen }}
                 hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.editorialMonth.lineHeight)}
                 onPress={() => setIsViewSheetOpen(true)}
@@ -163,31 +163,18 @@ export default function CalendarScreen() {
           </View>
         ))}
         {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
-        {isLoaded && !error && isEmpty && (
+        {isLoaded && !error && (isEmpty || (view !== 'agenda' && selectedSchedules.length === 0)) && (
           <View style={styles.suggest}>
-            <Txt variant="bodySm" color={colors.inkMuted} style={styles.suggestText}>
-              {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
-            </Txt>
+            {isEmpty && (
+              <Txt variant="bodySm" color={colors.inkMuted} style={styles.suggestText}>
+                {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
+              </Txt>
+            )}
             <Button
               small
               kind="soft"
               icon="explore"
               label="데이트 코스 추천받기"
-              onPress={() => openCourse(selectedDate)}
-              style={styles.pillCta}
-            />
-          </View>
-        )}
-        {isLoaded && !error && view !== 'agenda' && !isEmpty && selectedSchedules.length === 0 && (
-          <View style={styles.suggest}>
-            <Txt variant="bodySm" color={colors.inkSoft} style={styles.suggestText}>
-              특별한 날에 맞춘 코스를 채워 볼까요?
-            </Txt>
-            <Button
-              small
-              kind="soft"
-              icon="explore"
-              label="코스 추천"
               onPress={() => openCourse(selectedDate)}
               style={styles.pillCta}
             />

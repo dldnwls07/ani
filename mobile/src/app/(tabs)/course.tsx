@@ -30,7 +30,7 @@ export default function CourseScreen() {
       {isGenerating ? (
         <View accessibilityLiveRegion="polite" style={styles.generating}>
           <ActivityIndicator color={colors.inkSoft} />
-          <Txt color={colors.inkSoft}>코스를 찾고 있어요. 다른 탭을 봐도 계속 진행돼요.</Txt>
+          <Txt color={colors.inkSoft}>코스를 찾고 있어요</Txt>
         </View>
       ) : error ? (
         <Notice message={error} onRetry={reload} />

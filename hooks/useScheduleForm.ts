@@ -23,6 +23,9 @@ export type EditScope = 'occurrence' | 'series'
 
 const TRY_LATER = '잠시 후 다시 시도해 주세요.'
 
+const usesMore = ({ recurrence, isPrivate, notes }: ScheduleFields) =>
+  recurrence !== null || isPrivate || notes !== ''
+
 /** State and save logic of the add/edit schedule sheet. */
 export function useScheduleForm(selectedDate: Date) {
   const userId = useAuthStore((s) => s.user?.id)
@@ -38,6 +41,8 @@ export function useScheduleForm(selectedDate: Date) {
   const [error, setError] = useState<string | null>(null)
   /** Changes whenever the sheet opens or closes, so an answer for an earlier schedule is dropped. */
   const visit = useRef(0)
+
+  const [showsMore, setShowsMore] = useState(false)
 
   const change = (changes: Partial<ScheduleFields>) =>
     setFields((prev) => ({ ...prev, ...changes }))
@@ -61,7 +66,9 @@ export function useScheduleForm(selectedDate: Date) {
     setOpened(schedule)
     setSeries(null)
     setScope('occurrence')
-    setFields(schedule ? toFields(schedule, userId) : emptyFields(selectedDate))
+    const shown = schedule ? toFields(schedule, userId) : emptyFields(selectedDate)
+    setFields(shown)
+    setShowsMore(usesMore(shown))
     setError(null)
     setIsOpen(true)
   }
@@ -83,7 +90,9 @@ export function useScheduleForm(selectedDate: Date) {
     const target = next === 'series' ? series : opened
     if (!target || next === scope) return
     setScope(next)
-    setFields(toFields(target, userId))
+    const shown = toFields(target, userId)
+    setFields(shown)
+    setShowsMore((open) => open || usesMore(shown))
     setError(null)
   }
 
@@ -178,6 +187,9 @@ export function useScheduleForm(selectedDate: Date) {
     setAttendee: (attendee: AttendeeForViewer) => change({ attendee }),
     isPrivate: fields.isPrivate,
     canChangePrivacy,
+    /** Repeating, hiding and notes stay folded until they are asked for or already in use. */
+    showsMore,
+    showMore: () => setShowsMore(true),
     togglePrivate: () => change({ isPrivate: !fields.isPrivate }),
     /** What `ScheduleRangeFields` needs. */
     times: {

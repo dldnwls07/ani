@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { addDays, format, subDays } from 'date-fns'
 import type { Recommendation } from '@/domain/course/entities/DateCourse'
-import { EMPTY_PREFERENCES } from '@/domain/course/entities/CourseAnswers'
+import { type DatePreferences, EMPTY_PREFERENCES } from '@/domain/course/entities/CourseAnswers'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
 import { useDatePlannerStore } from '@/hooks/useDatePlannerStore'
@@ -68,10 +68,13 @@ let course = makeCourse()
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }))
 
-async function open({ remaining = 2, date = TOMORROW } = {}) {
+const SAVED = { ...EMPTY_PREFERENCES, foods: ['KOREAN' as const] }
+
+/** Opens the tab as somebody who has answered before, unless `preferences` says otherwise. */
+async function open({ remaining = 2, date = TOMORROW, preferences = SAVED as DatePreferences } = {}) {
   jest.mocked(courseSurveyUseCase.prepare).mockResolvedValue({
     data: {
-      preferences: { ...EMPTY_PREFERENCES, foods: ['KOREAN'] },
+      preferences,
       partnerAvoid: '땅콩',
       remaining,
     },
@@ -100,9 +103,15 @@ beforeEach(() => {
   useCoupleStore.setState({ couple: { id: 'couple' } as never })
 })
 
-it('asks with the saved answers filled in and everything else skipped', async () => {
-  await open()
+it('asks everything the first time, and every question can be skipped', async () => {
+  await open({ preferences: EMPTY_PREFERENCES })
+  expect(screen.getByText('질문 1/6')).toBeOnTheScreen()
   await skipToSummary()
+  expect(screen.getByText('이대로 찾아볼까요?')).toBeOnTheScreen()
+})
+
+it('starts at the summary with the saved answers the next time', async () => {
+  await open()
   expect(screen.getByText('한식')).toBeOnTheScreen()
 
   await press('코스 추천받기 · 오늘 2번 남음')
@@ -116,17 +125,15 @@ it('asks with the saved answers filled in and everything else skipped', async ()
 
 it('changes one answer from the summary and comes straight back', async () => {
   await open()
-  await skipToSummary()
   await press('지역 상관없음, 바꾸기')
   await fireEvent.changeText(screen.getByLabelText('지역'), '성수동')
-  await press('다음')
+  await press('완료')
   expect(screen.getByRole('button', { name: '지역 성수동, 바꾸기' })).toBeOnTheScreen()
 })
 
 it('keeps the answers and the reason when a course cannot be made', async () => {
   recommend.mockResolvedValue({ data: null, error: '찾지 못했어요' })
   await open()
-  await skipToSummary()
   await press(/^코스 추천받기/)
   expect(screen.getByText('찾지 못했어요')).toBeOnTheScreen()
   expect(screen.getByText('한식')).toBeOnTheScreen()
@@ -134,7 +141,6 @@ it('keeps the answers and the reason when a course cannot be made', async () => 
 
 it('gives the last course back when another one cannot be made', async () => {
   await open()
-  await skipToSummary()
   await press(/^코스 추천받기/)
   recommend.mockResolvedValue({ data: null, error: '찾지 못했어요' })
   await press(/^다시 추천/)
@@ -146,7 +152,7 @@ it('gives the last course back when another one cannot be made', async () => {
 })
 
 it('starts again from the day tapped on the calendar but keeps the answers', async () => {
-  await open()
+  await open({ preferences: EMPTY_PREFERENCES })
   await press('다음')
   await fireEvent.changeText(screen.getByLabelText('지역'), '성수동')
   await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
@@ -156,7 +162,7 @@ it('starts again from the day tapped on the calendar but keeps the answers', asy
 })
 
 it('does not ask when today is used up', async () => {
-  await open({ remaining: 0 })
+  await open({ remaining: 0, preferences: EMPTY_PREFERENCES })
   expect(screen.getByText(/내일 다시/)).toBeOnTheScreen()
   await skipToSummary()
   await press('오늘은 다 썼어요')
@@ -166,7 +172,8 @@ it('does not ask when today is used up', async () => {
 
 it('does not go on with a day that has passed', async () => {
   await open({ date: format(subDays(new Date(), 1), 'yyyy-MM-dd') })
-  expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+  expect(screen.getByText('언제 만나요?')).toBeOnTheScreen()
+  expect(screen.getByRole('button', { name: '완료' })).toBeDisabled()
 })
 
 it('drops a course that arrives after signing out', async () => {
@@ -184,7 +191,6 @@ it('drops a course that arrives after signing out', async () => {
 
 async function openResult() {
   await open()
-  await skipToSummary()
   await press(/^코스 추천받기/)
 }
 
@@ -200,7 +206,7 @@ it('puts a place from the list into the course without using the AI', async () =
   await openResult()
   await fireEvent.press(screen.getAllByRole('button', { name: '다른 곳 보기' })[1])
   expect(screen.getByText(/먹고 싶다고 한 음식/)).toBeOnTheScreen()
-  expect(screen.getByText(/걸러지지 않았어요/)).toBeOnTheScreen()
+  expect(screen.getByText(/직접 확인해 주세요/)).toBeOnTheScreen()
   expect(nearby).toHaveBeenCalledWith('성수동', 'CAFE', ['KOREAN'])
   await fireEvent.press(screen.getByText('식당'))
   await press(/^새로운카페/)
@@ -241,7 +247,7 @@ it('offers the route once the course is in the calendar, and no more changes', a
   expect(screen.queryByRole('button', { name: '2. 전시' })).toBeNull()
 
   await act(async () => useDatePlannerStore.getState().selectDate(TOMORROW))
-  expect(screen.getByText('언제 만나요?')).toBeOnTheScreen()
+  expect(screen.getByText('이대로 찾아볼까요?')).toBeOnTheScreen()
 })
 
 it('drops a swap and a save that finish after the course was left', async () => {

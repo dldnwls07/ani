@@ -16,7 +16,7 @@ export function RouteSheet({ stops, onClose }: { stops: DayRouteStop[] | null; o
   const paddingBottom = useSheetBottomPadding()
 
   return (
-    <Sheet visible={stops !== null} onClose={onClose} title="이날 경로" subtitle="카카오맵에서 열려요">
+    <Sheet visible={stops !== null} onClose={onClose} title="이날 경로">
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom }]}>
         <View style={styles.stops}>
           {stops?.map(

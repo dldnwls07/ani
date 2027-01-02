@@ -25,7 +25,7 @@ export default function ConnectScreen() {
   })
 
   return (
-    <EntryScreen title="커플 연결" subtitle="초대 코드로 두 사람의 일정을 연결해요">
+    <EntryScreen title="커플 연결">
       <Segmented
         label="연결 방식"
         options={STEPS}
@@ -56,7 +56,6 @@ function CreateCode({ connect }: { connect: Connect }) {
     <View style={styles.form}>
       <DatePickerField
         label="처음 만난 날 (선택)"
-        placeholder="날짜를 선택해 주세요"
         optional
         maximumDate={new Date()}
         value={connectionDate}
@@ -75,14 +74,7 @@ function InviteTicket({ connect }: { connect: Connect }) {
   return (
     <View style={styles.form}>
       <Card>
-        <View style={styles.ticketText}>
-          <Txt variant="labelSm" color={colors.inkSoft}>
-            커플 연결 초대 코드
-          </Txt>
-          <Txt variant="bodySm" color={colors.inkSoft}>
-            상대방에게 아래 코드를 공유하면 일정이 함께 연결돼요
-          </Txt>
-        </View>
+        <Txt color={colors.inkSoft}>상대방에게 보내 주세요</Txt>
         <View style={styles.ticket}>
           <Txt variant="monoLg" selectable>
             {connect.generatedCode}
@@ -111,7 +103,6 @@ function JoinWithCode({ connect }: { connect: Connect }) {
     <View style={styles.form}>
       <Field
         label="받은 초대 코드"
-        placeholder="A7K9P2"
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={6}
@@ -131,7 +122,6 @@ function JoinWithCode({ connect }: { connect: Connect }) {
 
 const styles = StyleSheet.create({
   form: { gap: space.lg },
-  ticketText: { gap: 2 },
   ticket: {
     flexDirection: 'row',
     alignItems: 'center',

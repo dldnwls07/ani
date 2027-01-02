@@ -14,7 +14,6 @@ interface DatePickerFieldProps {
   label: string
   value: string
   onChange: (value: string) => void
-  placeholder?: string
   optional?: boolean
   minimumDate?: Date
   maximumDate?: Date
@@ -28,7 +27,6 @@ export function DatePickerField({
   label,
   value,
   onChange,
-  placeholder = '날짜를 선택해 주세요',
   optional = false,
   minimumDate,
   maximumDate,
@@ -76,7 +74,7 @@ export function DatePickerField({
         <Touchable
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityValue={{ text: displayText || placeholder }}
+          accessibilityValue={{ text: displayText || '선택 안 함' }}
           onPress={handleOpen}
           style={styles.trigger}
         >
@@ -87,7 +85,7 @@ export function DatePickerField({
             tabular
             style={styles.valueText}
           >
-            {displayText || placeholder}
+            {displayText}
           </Txt>
         </Touchable>
         {optional && Boolean(value) && (

@@ -51,6 +51,10 @@ export const EMPTY_PREFERENCES: DatePreferences = {
   transport: null,
 }
 
+/** Whether somebody has told their tastes before. */
+export const hasPreferences = ({ moods, foods, avoid, budget, transport }: DatePreferences) =>
+  moods.length > 0 || foods.length > 0 || avoid !== '' || budget !== null || transport !== null
+
 export const EMPTY_ANSWERS: CourseAnswers = {
   ...EMPTY_PREFERENCES,
   timeSlot: null,

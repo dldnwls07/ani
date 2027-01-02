@@ -91,7 +91,6 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
       <FormGroup>
         <SwitchRow label="종일" value={form.times.isAllDay} onToggle={form.times.toggleAllDay} />
         <ScheduleRangeFields times={form.times} />
-        {form.repeat && <RecurrenceFields repeat={form.repeat} />}
       </FormGroup>
       <FormGroup>
         <FormRow label="누구 일정">
@@ -104,30 +103,9 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
             />
           </View>
         </FormRow>
-        {form.canChangePrivacy && (
-          <SwitchRow
-            label="나만 보기"
-            hint="상대에게 숨겨요"
-            value={form.isPrivate}
-            onToggle={form.togglePrivate}
-          />
-        )}
+        <FormTextRow label="장소" value={form.location} onChangeText={form.setLocation} />
       </FormGroup>
-      <FormGroup>
-        <FormTextRow
-          label="장소"
-          placeholder="이름 또는 주소"
-          value={form.location}
-          onChangeText={form.setLocation}
-        />
-        <FormTextRow
-          label="메모"
-          placeholder="준비물이나 예약 정보"
-          multiline
-          value={form.notes}
-          onChangeText={form.setNotes}
-        />
-      </FormGroup>
+      <MoreFields form={form} />
       {form.canDelete && (
         <DeleteButton
           key={form.scope}
@@ -140,6 +118,38 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
   )
 }
 
+/** What few schedules need. The button names what it opens. */
+function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
+  if (!form.showsMore) {
+    const names = [form.repeat && '반복', form.canChangePrivacy && '나만 보기', '메모']
+    return (
+      <Button
+        small
+        kind="soft"
+        icon="add"
+        label={names.filter(Boolean).join(' · ')}
+        onPress={form.showMore}
+        style={styles.more}
+      />
+    )
+  }
+  return (
+    <FormGroup>
+      {form.repeat && <RecurrenceFields repeat={form.repeat} />}
+      {form.canChangePrivacy && (
+        <SwitchRow
+          label="나만 보기"
+          hint="상대에게 숨겨요"
+          value={form.isPrivate}
+          onToggle={form.togglePrivate}
+        />
+      )}
+      <FormTextRow label="메모" multiline value={form.notes} onChangeText={form.setNotes} />
+    </FormGroup>
+  )
+}
+
 const styles = StyleSheet.create({
   attendee: { flex: 1, paddingVertical: space.sm },
+  more: { alignSelf: 'flex-start' },
 })

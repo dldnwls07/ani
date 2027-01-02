@@ -4,6 +4,7 @@ import type { CourseSetup } from '@/application/course/usecases/CourseSurveyUseC
 import { MAX_AREA_LENGTH, MAX_AVOID_LENGTH } from '@/domain/course/entities/CourseAnswers'
 import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
 import { SURVEY_STEPS, SurveyStep, useCourseSurvey } from '@/hooks/useCourseSurvey'
+import { Icon } from '../ui/Icon'
 import { Button, Card, Chip, Field, Notice, Txt } from '../ui/primitives'
 import { Screen, ScreenFooter } from '../ui/Screen'
 import { colors, formRow, space } from '../ui/theme'
@@ -11,19 +12,15 @@ import { Touchable } from '../ui/Touchable'
 import { MonthGrid, MonthNavigation } from './MonthGrid'
 
 const QUESTIONS: Record<SurveyStep, { name: string; title: string; hint?: string }> = {
-  date: { name: '날짜', title: '언제 만나요?', hint: '이미 있는 일정은 피해서 짜요.' },
+  date: { name: '날짜', title: '언제 만나요?' },
   area: {
     name: '지역',
     title: '어디서 만나요?',
-    hint: '비워 두면 그날 일정이나 저장한 장소와 가까운 곳에서 찾아요.',
+    hint: '비워 두면 가까운 곳에서 찾아요',
   },
-  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', hint: '여러 개 골라도 돼요.' },
-  food: { name: '음식', title: '뭐 먹고 싶어요?', hint: '여러 개 골라도 돼요.' },
-  budget: {
-    name: '예산',
-    title: '둘이 합쳐 얼마쯤 쓸까요?',
-    hint: '가격은 확인할 수 없어서 참고만 해요.',
-  },
+  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', hint: '여러 개 선택' },
+  food: { name: '음식', title: '뭐 먹고 싶어요?', hint: '여러 개 선택' },
+  budget: { name: '예산', title: '둘이 합쳐 얼마쯤 쓸까요?' },
   transport: { name: '이동', title: '어떻게 다녀요?' },
 }
 
@@ -43,7 +40,7 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
       key={step}
       header={
         <Txt variant="labelLg" color={colors.inkSoft} tabular>
-          질문 {survey.stepNumber}/{SURVEY_STEPS.length}
+          {survey.isEditing ? '답 바꾸기' : `질문 ${survey.stepNumber}/${SURVEY_STEPS.length}`}
         </Txt>
       }
       footer={
@@ -51,7 +48,7 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
           {survey.back && <Button kind="outline" label="이전" onPress={survey.back} />}
           <Button
             kind="charcoal"
-            label={survey.summary[step] ? '다음' : '건너뛰기'}
+            label={survey.isEditing ? '완료' : survey.summary[step] ? '다음' : '건너뛰기'}
             disabled={step === 'date' && survey.isPastDate}
             onPress={survey.next}
             style={styles.grow}
@@ -236,9 +233,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
         <Txt variant="headlineMd" accessibilityRole="header">
           이대로 찾아볼까요?
         </Txt>
-        <Txt color={colors.inkSoft}>
-          {isUsedUp ? USED_UP : '바꾸고 싶은 답을 누르세요.'}
-        </Txt>
+        {isUsedUp && <Txt color={colors.inkSoft}>{USED_UP}</Txt>}
       </View>
       <Notice message={survey.error} />
       <Card style={styles.summary}>
@@ -259,6 +254,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
             >
               {survey.summary[step] || '상관없음'}
             </Txt>
+            <Icon name="chevron_right" size={18} color={colors.inkSoft} />
           </Touchable>
         ))}
       </Card>
@@ -274,6 +270,6 @@ const styles = StyleSheet.create({
   monthCard: { padding: space.lg },
   // The rows between chips leave room for the touch area above and below each one.
   choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.md },
-  summary: { padding: 0, overflow: 'hidden' },
+  summary: { padding: 0, gap: 0, overflow: 'hidden' },
   summaryValue: { flex: 1, textAlign: 'right' },
 })

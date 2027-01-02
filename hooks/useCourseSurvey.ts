@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { format, startOfDay } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type { CourseSetup } from '@/application/course/usecases/CourseSurveyUseCase'
-import { CourseAnswers, EMPTY_ANSWERS } from '@/domain/course/entities/CourseAnswers'
+import { CourseAnswers, EMPTY_ANSWERS, hasPreferences } from '@/domain/course/entities/CourseAnswers'
 import { COURSE_LABELS } from '@/domain/course/entities/courseLabels'
 import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { courseSurveyUseCase } from '@/infrastructure/di/usecases'
@@ -48,16 +48,19 @@ export function useCourseSurvey(setup: CourseSetup) {
       setAnswers,
     }))
   )
-  // After a failed course there is nothing new to ask, so it starts at the summary.
-  const [index, setIndex] = useState(planner.error ? SURVEY_STEPS.length : 0)
-  const [isEditing, setIsEditing] = useState(false)
   const answers = planner.answers ?? { ...EMPTY_ANSWERS, ...setup.preferences }
   const calendar = useCalendar(parseLocalDateString(planner.targetDate ?? '') ?? undefined)
   const { selectedDate } = calendar
+  const isPastDate = selectedDate < startOfDay(new Date())
+
+  // Somebody who has answered before, or whose course just failed, starts at the summary. A day that
+  // has passed is the one thing they must change first.
+  const startsAtSummary = planner.error !== null || hasPreferences(setup.preferences)
+  const [index, setIndex] = useState(startsAtSummary && !isPastDate ? SURVEY_STEPS.length : 0)
+  const [isEditing, setIsEditing] = useState(startsAtSummary)
 
   const step: SurveyStep | null = SURVEY_STEPS[index] ?? null
   const summary = summarize(selectedDate, answers)
-  const isPastDate = selectedDate < startOfDay(new Date())
 
   const submit = () => {
     if (!userId || !coupleId || isPastDate || setup.remaining === 0) return
@@ -75,6 +78,8 @@ export function useCourseSurvey(setup: CourseSetup) {
   return {
     step,
     stepNumber: index + 1,
+    /** One answer is being changed from the summary. */
+    isEditing,
     calendar,
     answers,
     summary,
