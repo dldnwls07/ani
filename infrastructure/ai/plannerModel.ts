@@ -4,7 +4,8 @@ import { GeminiClient, GeminiClientError } from '@/infrastructure/ai/geminiClien
 import { PlannerError } from '@/infrastructure/ai/plannerError'
 import { isPlaceSearchConfigured } from '@/infrastructure/places/placeSearch'
 
-const PER_CALL_TIMEOUT_MS = 30000
+/** The primary model takes about 18 seconds for three courses, and the fallback about 5. */
+const PER_CALL_TIMEOUT_MS = 40000
 const MAX_OPTIONS = 3
 const VALID_CATEGORIES = new Set(['RESTAURANT', 'CAFE', 'WALK', 'EXHIBITION', 'ETC'])
 
