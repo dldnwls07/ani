@@ -1,5 +1,6 @@
 import * as Crypto from 'expo-crypto'
 import { configureRuntime } from '@/infrastructure/config/runtime'
+import { deviceReminders } from './deviceReminders'
 import { oauthRedirectUrl } from './oauthRedirectUrl'
 import { secureSessionStorage } from './secureSessionStorage'
 
@@ -19,6 +20,7 @@ configureRuntime({
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
   apiBaseUrl: (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, ''),
   oauthRedirectUrl,
+  reminderScheduler: deviceReminders,
   authOptions: {
     storage: secureSessionStorage,
     autoRefreshToken: true,

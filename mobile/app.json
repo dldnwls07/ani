@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "com.dldnwls07.couplecalendar",
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#C24141",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -38,7 +39,8 @@
           "imageWidth": 120
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      ["expo-notifications", { "enableRemoteNotifications": false }]
     ],
     "experiments": {
       "tsconfigPaths": false

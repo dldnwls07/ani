@@ -3,6 +3,7 @@ import { addHours, format } from 'date-fns'
 import { Schedule, ScheduleColor } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { getSeriesStart, isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
+import { getReminderScheduleId, toOfferedReminder } from '@/domain/schedule/utils/reminders'
 import {
   getDefaultRange,
   withEndDate,
@@ -11,11 +12,12 @@ import {
   withStartTime,
 } from '@/domain/schedule/utils/scheduleDate'
 import { DateRange, Result } from '@/domain/shared/types'
-import { scheduleUseCase } from '@/infrastructure/di/usecases'
+import { reminderUseCase, scheduleUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { emptyFields, getSeriesZone, ScheduleFields, toChanges, toFields } from './scheduleFields'
 import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
+import { useReminderStore } from './useReminderStore'
 import { useScheduleRevision } from './useScheduleRevision'
 import { showToast } from './useToast'
 
@@ -45,6 +47,12 @@ export function useScheduleForm(selectedDate: Date) {
 
   const [showsMore, setShowsMore] = useState(false)
 
+  const savedReminders = useReminderStore((s) => s.minutesById)
+  const reminderError = useReminderStore((s) => s.error)
+  /** Undefined until one is chosen here, so what loads late still shows. */
+  const [chosenReminder, setChosenReminder] = useState<number | null>()
+  const [isReminderBlocked, setIsReminderBlocked] = useState(false)
+
   const change = (changes: Partial<ScheduleFields>) =>
     setFields((prev) => ({ ...prev, ...changes }))
   const changeRange = (update: (range: DateRange) => DateRange) =>
@@ -52,6 +60,9 @@ export function useScheduleForm(selectedDate: Date) {
 
   const canChooseScope = opened !== null && isOccurrence(opened)
   const editsOccurrence = canChooseScope && scope === 'occurrence'
+  const savedReminder = (opened && savedReminders?.get(getReminderScheduleId(opened))) ?? null
+  const wantedReminder = chosenReminder === undefined ? savedReminder : chosenReminder
+  const reminder = wantedReminder && toOfferedReminder(wantedReminder, fields.isAllDay)
   /** The stored schedule the form shows. */
   const editing = canChooseScope && scope === 'series' ? series : opened
   // The partner may have seen a shared schedule already, so it cannot become a secret afterwards.
@@ -68,10 +79,14 @@ export function useScheduleForm(selectedDate: Date) {
     setSeries(null)
     setScope('occurrence')
     const shown = schedule ? toFields(schedule, userId) : emptyFields(range)
+    const hasReminder = schedule && savedReminders?.has(getReminderScheduleId(schedule))
     setFields(shown)
-    setShowsMore(usesMore(shown))
+    setChosenReminder(undefined)
+    setIsReminderBlocked(false)
+    setShowsMore(usesMore(shown) || Boolean(hasReminder))
     setError(null)
     setIsOpen(true)
+    if (hasReminder) void checkReminders()
   }
 
   const openEdit = (schedule: Schedule) => {
@@ -97,6 +112,30 @@ export function useScheduleForm(selectedDate: Date) {
     setError(null)
   }
 
+  const chooseReminder = async (minutesBefore: number | null) => {
+    setChosenReminder(minutesBefore)
+    if (minutesBefore === null) setIsReminderBlocked(false)
+    else await checkReminders()
+  }
+
+  /** Alerts may be off in the system settings, also since the reminder was set. */
+  const checkReminders = async () => {
+    const current = visit.current
+    const { data: isAllowed } = await attempt(() => reminderUseCase.requestPermission(), TRY_LATER)
+    if (current === visit.current) setIsReminderBlocked(!isAllowed)
+  }
+
+  /** Answers whether the reminder is stored as chosen. */
+  const saveReminder = async (scheduleId: string): Promise<boolean> => {
+    if (!userId || editsOccurrence || reminder === savedReminder) return true
+    const { error: saveError } = await attempt(
+      () => reminderUseCase.setReminder(userId, scheduleId, reminder),
+      TRY_LATER
+    )
+    if (saveError === null) useReminderStore.getState().setReminder(scheduleId, reminder)
+    return saveError === null
+  }
+
   const close = () => {
     visit.current += 1
     setIsOpen(false)
@@ -109,22 +148,25 @@ export function useScheduleForm(selectedDate: Date) {
   const submit = async <T>(
     action: 'save' | 'remove',
     failure: string,
-    request: () => Promise<Result<T>>
+    request: () => Promise<Result<T>>,
+    finish: (data: T) => Promise<string>
   ) => {
     const current = visit.current
     setPending(action)
     setError(null)
-    const { error: requestError } = await attempt(request, TRY_LATER)
-    setPending(null)
+    const { data, error: requestError } = await attempt(request, TRY_LATER)
     if (requestError !== null) {
+      setPending(null)
       if (current === visit.current) setError(`${failure}: ${requestError}`)
       else showToast(failure)
       return
     }
+    const message = await finish(data)
+    setPending(null)
     useScheduleRevision.getState().bump()
     // Somebody who closed the sheet meanwhile may be writing another schedule in it.
     if (current === visit.current) close()
-    showToast(action === 'save' ? '일정을 저장했어요' : '일정을 삭제했어요')
+    showToast(message)
   }
 
   const save = async () => {
@@ -139,30 +181,44 @@ export function useScheduleForm(selectedDate: Date) {
       setError(invalid)
       return
     }
+    const finish = async ({ id }: Schedule) =>
+      (await saveReminder(id)) ? '일정을 저장했어요' : '일정만 저장하고 알림은 저장하지 못했어요'
     if (!editing) {
-      await submit('save', '일정 등록에 실패했습니다', () =>
-        scheduleUseCase.createSchedule({
-          scheduleType: 'SHARED',
-          ...changes,
-          coupleId,
-          creatorId: userId,
-        })
+      await submit(
+        'save',
+        '일정 등록에 실패했습니다',
+        () =>
+          scheduleUseCase.createSchedule({
+            scheduleType: 'SHARED',
+            ...changes,
+            coupleId,
+            creatorId: userId,
+          }),
+        finish
       )
       return
     }
-    await submit('save', '일정 수정에 실패했습니다', () =>
-      editsOccurrence
-        ? scheduleUseCase.updateOccurrence(editing, userId, changes)
-        : scheduleUseCase.updateSchedule(editing.id, changes)
+    await submit(
+      'save',
+      '일정 수정에 실패했습니다',
+      () =>
+        editsOccurrence
+          ? scheduleUseCase.updateOccurrence(editing, userId, changes)
+          : scheduleUseCase.updateSchedule(editing.id, changes),
+      finish
     )
   }
 
   const remove = async () => {
     if (!editing || !userId || !canDelete || pending) return
-    await submit<unknown>('remove', '일정 삭제에 실패했습니다', () =>
-      editsOccurrence
-        ? scheduleUseCase.cancelOccurrence(editing, userId)
-        : scheduleUseCase.deleteSchedule(editing.id)
+    await submit<unknown>(
+      'remove',
+      '일정 삭제에 실패했습니다',
+      () =>
+        editsOccurrence
+          ? scheduleUseCase.cancelOccurrence(editing, userId)
+          : scheduleUseCase.deleteSchedule(editing.id),
+      async () => '일정을 삭제했어요'
     )
   }
 
@@ -220,6 +276,23 @@ export function useScheduleForm(selectedDate: Date) {
           setRule: (recurrence: RecurrenceRule | null) => change({ recurrence }),
           startDate: fields.range.start,
         },
+    /**
+     * Null while one occurrence is edited, which rings with its series, and while nobody knows what
+     * is set already.
+     */
+    reminder:
+      editsOccurrence || (editing !== null && savedReminders === null)
+        ? null
+        : {
+            isAllDay: fields.isAllDay,
+            minutesBefore: reminder,
+            choose: chooseReminder,
+            /** Chosen, but the phone does not let this app show alerts. */
+            isBlocked: isReminderBlocked,
+          },
+    /** Shown where the reminder would be. */
+    reminderError: !editsOccurrence && savedReminders === null ? reminderError : null,
+    retryReminders: () => useScheduleRevision.getState().bump(),
     canSave: fields.title.trim().length > 0 && pending === null,
     save,
     canDelete,

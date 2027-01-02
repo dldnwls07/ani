@@ -11,6 +11,7 @@ import { AnniversaryFields } from './AnniversaryFields'
 import { ColorFields } from './ColorFields'
 import { DeleteButton } from './DeleteButton'
 import { RecurrenceFields } from './RecurrenceFields'
+import { ReminderFields } from './ReminderFields'
 import { ScheduleRangeFields } from './ScheduleRangeFields'
 
 type EntryKind = 'schedule' | 'anniversary'
@@ -122,7 +123,7 @@ function ScheduleFields({ form, top }: Pick<ScheduleSheetProps, 'form'> & { top:
 /** What few schedules need. The button names what it opens. */
 function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
   if (!form.showsMore) {
-    const names = [form.repeat && '반복', form.canChangePrivacy && '나만 보기', '색', '메모']
+    const names = [form.repeat && '반복', form.reminder && '알림', form.canChangePrivacy && '나만 보기', '색', '메모']
     return (
       <Button
         small
@@ -137,6 +138,7 @@ function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
   return (
     <FormGroup>
       {form.repeat && <RecurrenceFields repeat={form.repeat} />}
+      <ReminderFields form={form} />
       {form.canChangePrivacy && (
         <SwitchRow
           label="나만 보기"
