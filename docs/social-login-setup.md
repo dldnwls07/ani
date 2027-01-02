@@ -34,12 +34,7 @@
 유료 Apple Developer Program 가입이 필요합니다.
 
 1. [Apple Developer](https://developer.apple.com/account/resources/identifiers/list) > Identifiers > + > App IDs에서 `com.dldnwls07.couplecalendar`를 등록하고 **Sign in with Apple**을 켭니다.
-2. Supabase > Providers > Apple을 켜고 Client IDs에 `com.dldnwls07.couplecalendar`를 넣습니다. iPhone 앱은 여기까지면 됩니다.
-3. Android에서도 쓰려면 Identifiers > + > **Services IDs**에서 `com.dldnwls07.couplecalendar.web`을 만들고, Sign in with Apple > Configure에서 도메인 `<ref>.supabase.co`와 콜백 주소를 넣습니다.
-4. Keys > +에서 Sign in with Apple 키를 만들고 `.p8` 파일을 내려받습니다. 한 번만 받을 수 있으니 안전한 곳에 보관합니다.
-5. [Supabase Apple 안내](https://supabase.com/docs/guides/auth/social-login/auth-apple)의 생성 도구로 `.p8`에서 Secret Key를 만들어 Supabase에 넣습니다.
-6. Client IDs를 `com.dldnwls07.couplecalendar.web,com.dldnwls07.couplecalendar` 순서로 바꿉니다. Android의 인앱 브라우저 Apple 로그인은 **첫 번째 값**을 씁니다.
-7. Secret Key는 6개월마다 만료됩니다. 만료 전에 5번을 다시 하도록 달력에 적어 둡니다.
+2. Supabase > Providers > Apple을 켜고 Client IDs에 `com.dldnwls07.couplecalendar`를 넣습니다. Apple 버튼은 iPhone 앱에만 있으므로 여기까지면 됩니다.
 
 ## 5. 실제 기기 확인
 
@@ -48,7 +43,7 @@ Expo Go에서는 앱 주소(`couplecalendar://`)와 Apple 권한이 달라 개�
 1. CocoaPods를 설치합니다: `brew install cocoapods`
 2. iPhone을 연결하고 `cd mobile && npx expo run:ios --device`를 실행합니다. 서명 팀을 물으면 유료 계정 팀을 고릅니다.
 3. Android는 `cd mobile && npx expo run:android --device`를 실행합니다.
-4. 세 버튼으로 각각 로그인해 닉네임을 정하는 화면이 나오고, 정한 이름이 앱에 보이는지 봅니다. Apple은 **첫 로그인에만** 이름을 줍니다. 다시 시험하려면 iPhone 설정 > Apple 계정 > Apple로 로그인에서 우리사이를 삭제합니다.
+4. 보이는 버튼(Android는 카카오·Google, iPhone은 Apple까지)으로 각각 로그인해 닉네임을 정하는 화면이 나오고, 정한 이름이 앱에 보이는지 봅니다. Apple은 **첫 로그인에만** 이름을 줍니다. 다시 시험하려면 iPhone 설정 > Apple 계정 > Apple로 로그인에서 우리사이를 삭제합니다.
 
 ## 6. 오류가 날 때
 
