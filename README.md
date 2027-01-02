@@ -102,6 +102,33 @@ npm --prefix mobile run ios    # 또는 android
 - `EXPO_PUBLIC_` 값은 앱에 그대로 포함됩니다. Gemini·네이버·카카오 키는 API 서버(`.env.local`)에만 둡니다.
 - 소셜 로그인 확인에는 개발 빌드가 필요합니다. Expo Go는 앱 스킴과 Apple 권한이 다릅니다.
 
+## Cloud Run 배포 (API 서버)
+
+API 서버(`app/api/*`)는 Google Cloud Run(`couplecalender` 프로젝트, 리전 `asia-northeast3`)에 배포합니다. 모바일 앱은 배포 주소를 `EXPO_PUBLIC_API_BASE_URL`로 받습니다.
+
+```bash
+gcloud config set project <PROJECT_ID>
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+
+# 비밀값은 Secret Manager에 둡니다. 값은 .env.local에서 읽고 출력하지 않습니다.
+# 같은 이름으로 다시 실행하면 새 버전이 추가됩니다.
+for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY GEMINI_API_KEY NAVER_CLIENT_ID NAVER_CLIENT_SECRET KAKAO_REST_API_KEY; do
+  v=$(grep "^${name}=" .env.local | head -1 | cut -d= -f2-)
+  gcloud secrets describe "$name" >/dev/null 2>&1 \
+    && printf '%s' "$v" | gcloud secrets versions add "$name" --data-file=- \
+    || printf '%s' "$v" | gcloud secrets create "$name" --replication-policy=automatic --data-file=-
+done
+
+gcloud run deploy couple-calendar-api --source . --region=asia-northeast3 \
+  --allow-unauthenticated --min-instances=0 --max-instances=2 \
+  --set-secrets="NEXT_PUBLIC_SUPABASE_URL=NEXT_PUBLIC_SUPABASE_URL:latest,NEXT_PUBLIC_SUPABASE_ANON_KEY=NEXT_PUBLIC_SUPABASE_ANON_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,NAVER_CLIENT_ID=NAVER_CLIENT_ID:latest,NAVER_CLIENT_SECRET=NAVER_CLIENT_SECRET:latest,KAKAO_REST_API_KEY=KAKAO_REST_API_KEY:latest"
+```
+
+- 처음 배포할 때는 Secret을 읽을 수 있도록 런타임 서비스 계정(`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`)에 `roles/secretmanager.secretAccessor`를 주고, Cloud Build에 `roles/cloudbuild.builds.builder`, `roles/storage.objectViewer`, `roles/logging.logWriter`, `roles/artifactregistry.writer`를 줘야 합니다.
+- 이미지는 루트 `Dockerfile`로 만듭니다(`node:22-slim`, 운영 의존성만 설치). 로컬 확인: `docker build -t couple-calendar-api . && docker run -p 8080:8080 --env-file .env.local couple-calendar-api`.
+- 요청 제한(분당 횟수)은 인스턴스마다 메모리에서 셉니다. 최대 인스턴스 2개에서는 제한이 인스턴스 수만큼 느슨해집니다. 코스 하루 횟수는 DB에서 세므로 영향이 없습니다.
+- 서비스 주소: `https://couple-calendar-api-663326623565.asia-northeast3.run.app`
+
 ## 품질 검사 및 Git 훅
 
 로컬 전체 검사(GitHub Actions 부재 확인, 타입 검사, ESLint, 단위/RLS/API/모바일 테스트, API 서버 프로덕션 빌드):
