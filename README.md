@@ -72,6 +72,7 @@ cp .env.local.example .env.local
 | `NAVER_CLIENT_ID` | 장소 검증 시 필수* | NAVER API HUB (NCP) 검색 API Client ID |
 | `NAVER_CLIENT_SECRET` | 장소 검증 시 필수* | NAVER API HUB (NCP) 검색 API Client Secret |
 | `KAKAO_REST_API_KEY` | 장소 검증 시 필수* | 카카오 로컬 REST API 키 |
+| `KASI_SERVICE_KEY` | 선택 | 공휴일 API 인증키([공공데이터포털 특일 정보](https://www.data.go.kr/data/15012690/openapi.do)). 없으면 앱에 든 공휴일 목록만 씁니다 |
 
 \* 데이트 코스 추천(`/api/date-planner`)은 네이버 또는 카카오 장소 검색 API 키 중 최소 한 가지가 설정되어 있어야 동작합니다.
 
@@ -112,7 +113,7 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 
 # 비밀값은 Secret Manager에 둡니다. 값은 .env.local에서 읽고 출력하지 않습니다.
 # 같은 이름으로 다시 실행하면 새 버전이 추가됩니다.
-for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY GEMINI_API_KEY NAVER_CLIENT_ID NAVER_CLIENT_SECRET KAKAO_REST_API_KEY; do
+for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY GEMINI_API_KEY NAVER_CLIENT_ID NAVER_CLIENT_SECRET KAKAO_REST_API_KEY KASI_SERVICE_KEY; do
   v=$(grep "^${name}=" .env.local | head -1 | cut -d= -f2-)
   gcloud secrets describe "$name" >/dev/null 2>&1 \
     && printf '%s' "$v" | gcloud secrets versions add "$name" --data-file=- \
@@ -121,7 +122,7 @@ done
 
 gcloud run deploy couple-calendar-api --source . --region=asia-northeast3 \
   --allow-unauthenticated --min-instances=0 --max-instances=2 \
-  --set-secrets="NEXT_PUBLIC_SUPABASE_URL=NEXT_PUBLIC_SUPABASE_URL:latest,NEXT_PUBLIC_SUPABASE_ANON_KEY=NEXT_PUBLIC_SUPABASE_ANON_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,NAVER_CLIENT_ID=NAVER_CLIENT_ID:latest,NAVER_CLIENT_SECRET=NAVER_CLIENT_SECRET:latest,KAKAO_REST_API_KEY=KAKAO_REST_API_KEY:latest"
+  --set-secrets="NEXT_PUBLIC_SUPABASE_URL=NEXT_PUBLIC_SUPABASE_URL:latest,NEXT_PUBLIC_SUPABASE_ANON_KEY=NEXT_PUBLIC_SUPABASE_ANON_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,NAVER_CLIENT_ID=NAVER_CLIENT_ID:latest,NAVER_CLIENT_SECRET=NAVER_CLIENT_SECRET:latest,KAKAO_REST_API_KEY=KAKAO_REST_API_KEY:latest,KASI_SERVICE_KEY=KASI_SERVICE_KEY:latest"
 ```
 
 - 처음 배포할 때는 Secret을 읽을 수 있도록 런타임 서비스 계정(`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`)에 `roles/secretmanager.secretAccessor`를 주고, Cloud Build에 `roles/cloudbuild.builds.builder`, `roles/storage.objectViewer`, `roles/logging.logWriter`, `roles/artifactregistry.writer`를 줘야 합니다.

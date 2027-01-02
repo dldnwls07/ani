@@ -5,9 +5,9 @@ import { ko } from 'date-fns/locale'
 import { formatMinutes, getFreeRanges } from '@/domain/course/utils/freeTime'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
 import { getBusyMinutes, getMinuteOfDay, toWholeDays } from '@/domain/schedule/utils/timetable'
-import { getHolidayName } from '@/domain/shared/holidays'
 import { layoutWeek, type MonthItem } from '@/hooks/monthLayout'
 import { ATTENDEE_LABELS, getColorLabel } from '@/hooks/scheduleLabels'
+import { useHolidayName } from '@/hooks/useHolidays'
 import { Txt } from '../ui/primitives'
 import { borders, colors, MIN_TOUCH_TARGET, ownerMeta, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
@@ -140,7 +140,8 @@ function DayHead({
   selected: boolean
   onPress: () => void
 }) {
-  const label = [format(day, 'M월 d일 EEEE', { locale: ko }), getHolidayName(day), today && '오늘', '하루 보기']
+  const holidayName = useHolidayName(day)
+  const label = [format(day, 'M월 d일 EEEE', { locale: ko }), holidayName, today && '오늘', '하루 보기']
   return (
     <Touchable
       accessibilityRole="button"
@@ -149,7 +150,7 @@ function DayHead({
       onPress={onPress}
       style={[styles.dayHead, selected && styles.selected]}
     >
-      <Txt variant="labelSm" color={getDateColor(day, colors.inkMuted)} maxFontSizeMultiplier={1.2}>
+      <Txt variant="labelSm" color={getDateColor(day, colors.inkMuted, Boolean(holidayName))} maxFontSizeMultiplier={1.2}>
         {format(day, 'EEEEE', { locale: ko })}
       </Txt>
       <DayNumber day={day} filled={today} today={today} isSmall />

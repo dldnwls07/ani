@@ -6,6 +6,7 @@ import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBoot
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
 import { DeviceCalendarUseCase } from '@/application/schedule/usecases/DeviceCalendarUseCase'
+import { HolidayUseCase } from '@/application/schedule/usecases/HolidayUseCase'
 import { ReminderUseCase } from '@/application/schedule/usecases/ReminderUseCase'
 import { ScheduleCacheUseCase } from '@/application/schedule/usecases/ScheduleCacheUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
@@ -46,6 +47,7 @@ export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
 export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
 export const scheduleCacheUseCase = new ScheduleCacheUseCase(() => getRuntimeConfig().deviceStorage)
+export const holidayUseCase = new HolidayUseCase(apiClient, () => getRuntimeConfig().deviceStorage)
 export const reminderUseCase = new ReminderUseCase(
   new SupabaseReminderRepository(),
   scheduleRepository,

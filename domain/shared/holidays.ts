@@ -1,10 +1,12 @@
 // ============================================================
-// Public holidays of Korea (Domain layer), from the almanac data of the Korea Astronomy and Space
-// Science Institute (astro.kasi.re.kr). 2026 also has the two days that became holidays that year.
-// The official almanac of 2028 comes out in mid-2027, so 2028 has to be compared with it then.
-// A temporary holiday is added here by hand.
+// Public holidays of Korea (Domain layer). The server publishes them from the data of the Korea
+// Astronomy and Space Science Institute. The list here is the same data as of 2027-01-02, for a
+// phone that has not reached the server yet.
 // ============================================================
-import { formatLocalDate } from './localDate'
+import { formatLocalDate, isLocalDateString } from './localDate'
+
+/** Holiday names by local date, by year. A year that is missing is not known. */
+export type HolidayYears = Readonly<Record<string, Readonly<Record<string, string>>>>
 
 const SUBSTITUTE = '대체공휴일'
 
@@ -78,7 +80,28 @@ const HOLIDAYS: Readonly<Record<string, string>> = {
   '2028-12-25': '성탄절',
 }
 
-/** The public holiday on a local day, if it is one. */
-export function getHolidayName(day: Date): string | undefined {
-  return HOLIDAYS[formatLocalDate(day)]
+/** The public holiday on a local day, if it is one. A published year replaces the one in the app. */
+export function getHolidayName(day: Date, published: HolidayYears = {}): string | undefined {
+  const date = formatLocalDate(day)
+  const days = published[date.slice(0, 4)]
+  if (!days) return HOLIDAYS[date]
+  return days[date] && (HOLIDAYS[date] ?? days[date])
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Takes what came from outside and leaves out every year that is not a list of its own days. */
+export function parseHolidayYears(raw: unknown): HolidayYears {
+  if (!isRecord(raw)) return {}
+  const years: Record<string, Record<string, string>> = {}
+  for (const [year, days] of Object.entries(raw)) {
+    if (!/^\d{4}$/.test(year) || !isRecord(days)) continue
+    const entries = Object.entries(days).filter(
+      (entry): entry is [string, string] =>
+        isLocalDateString(entry[0]) && entry[0].startsWith(year) && typeof entry[1] === 'string' && entry[1] !== ''
+    )
+    if (entries.length > 0) years[year] = Object.fromEntries(entries)
+  }
+  return years
 }
