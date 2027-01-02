@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { NewSchedule } from '@/domain/schedule/entities/Schedule'
+import { MockExternalEventRepository } from '@/infrastructure/mock/repositories/MockExternalEventRepository'
 import { MockScheduleRepository } from '@/infrastructure/mock/repositories/MockScheduleRepository'
 
 const NOW = new Date('2027-01-13T03:00:00.000Z')
@@ -17,7 +18,7 @@ const at = (day: string, title: string, extra: Partial<NewSchedule> = {}): NewSc
 })
 
 async function setup(schedules: NewSchedule[]) {
-  const useCase = new ScheduleUseCase(new MockScheduleRepository())
+  const useCase = new ScheduleUseCase(new MockScheduleRepository(), new MockExternalEventRepository())
   for (const schedule of schedules) await useCase.createSchedule(schedule)
   const search = async (text: string) => {
     const { data } = await useCase.searchSchedules('c', text, NOW)

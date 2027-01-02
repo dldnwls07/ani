@@ -41,6 +41,8 @@ export interface Schedule extends BaseEntity {
   /** The day of the series an occurrence stands for, YYYY-MM-DD (RECURRENCE-ID). */
   readonly originalDate?: string | null
   readonly isCancelled?: boolean
+  /** Copied from the phone calendar of whoever `creatorId` is. Nobody can change it here. */
+  readonly isExternal?: boolean
 }
 
 export type NewSchedule = Omit<Schedule, 'id' | 'createdAt' | 'updatedAt'>

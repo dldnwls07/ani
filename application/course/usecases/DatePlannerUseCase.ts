@@ -11,6 +11,7 @@ import type {
   SwapWish,
 } from '@/domain/course/entities/DateCourse'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { IExternalEventRepository } from '@/domain/schedule/repositories/IExternalEventRepository'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { expandSchedules } from '@/domain/schedule/utils/recurrence'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
@@ -35,9 +36,13 @@ export interface SwapOutcome {
 
 const MAX_WISHLIST_HINTS = 10
 
-/** The course is saved for both partners, so a private schedule only contributes its times. */
-function toBusyTime({ startDatetime, endDatetime, scheduleType, title, locationData }: Schedule) {
-  return scheduleType === 'SHARED'
+/**
+ * The course is saved for both partners, so a private schedule only contributes its times. Titles
+ * from a phone calendar stay out too: nobody agreed to send those to the AI.
+ */
+function toBusyTime(schedule: Schedule) {
+  const { startDatetime, endDatetime, scheduleType, title, locationData, isExternal } = schedule
+  return scheduleType === 'SHARED' && !isExternal
     ? { startDatetime, endDatetime, title, locationData }
     : { startDatetime, endDatetime }
 }
@@ -45,6 +50,7 @@ function toBusyTime({ startDatetime, endDatetime, scheduleType, title, locationD
 export class DatePlannerUseCase {
   constructor(
     private readonly scheduleRepository: IScheduleRepository,
+    private readonly externalEventRepository: IExternalEventRepository,
     private readonly wishlistRepository: IWishlistRepository,
     private readonly apiClient: IApiClient
   ) {}
@@ -61,19 +67,25 @@ export class DatePlannerUseCase {
     }
 
     const dayRange = { start: startOfDay(day), end: addDays(startOfDay(day), 1) }
-    const [schedules, wishlist] = await Promise.all([
+    const [schedules, external, wishlist] = await Promise.all([
       this.scheduleRepository.findByRange(coupleId, dayRange),
+      this.externalEventRepository.findByRange(coupleId, dayRange),
       this.wishlistRepository.findByCoupleId(coupleId),
     ])
     if (schedules.error !== null) {
       return { data: null, error: `일정 조회 실패: ${schedules.error}` }
     }
+    if (external.error !== null) {
+      return { data: null, error: `일정 조회 실패: ${external.error}` }
+    }
     if (wishlist.error !== null) {
       return { data: null, error: `저장한 장소 조회 실패: ${wishlist.error}` }
     }
 
+    // Birthdays and holidays on a phone are all-day, and nobody is busy because of them.
+    const timed = external.data.filter(({ isAllDay }) => !isAllDay)
     const { data, error } = await this.apiClient.post<{ data?: Recommendation }>('/api/date-planner', {
-      schedules: expandSchedules(schedules.data, dayRange).map(toBusyTime),
+      schedules: expandSchedules([...schedules.data, ...timed], dayRange).map(toBusyTime),
       wishlists: wishlist.data.slice(0, MAX_WISHLIST_HINTS),
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),

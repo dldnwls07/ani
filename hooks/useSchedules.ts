@@ -54,12 +54,13 @@ export function useSchedules({ start, end }: DateRange) {
     }
   }, [coupleId, startMs, endMs, rangeKey, revision, loadCount])
 
-  useCoupleTableSync({
-    table: 'schedules',
+  const sync = {
     coupleId,
-    hasRow: (id) => schedules.some((schedule) => schedule.id === id),
+    hasRow: (id: string) => schedules.some((schedule) => schedule.id === id),
     onChange: () => setLoadCount((count) => count + 1),
-  })
+  }
+  useCoupleTableSync({ table: 'schedules', ...sync })
+  useCoupleTableSync({ table: 'external_events', ...sync })
 
   return {
     schedules,

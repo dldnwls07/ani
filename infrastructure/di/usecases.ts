@@ -5,6 +5,7 @@ import { AuthUseCase } from '@/application/user/usecases/AuthUseCase'
 import { SessionBootstrapUseCase } from '@/application/user/usecases/SessionBootstrapUseCase'
 import { CoupleUseCase } from '@/application/couple/usecases/CoupleUseCase'
 import { AnniversaryUseCase } from '@/application/couple/usecases/AnniversaryUseCase'
+import { DeviceCalendarUseCase } from '@/application/schedule/usecases/DeviceCalendarUseCase'
 import { ReminderUseCase } from '@/application/schedule/usecases/ReminderUseCase'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { CourseSurveyUseCase } from '@/application/course/usecases/CourseSurveyUseCase'
@@ -19,6 +20,7 @@ import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/S
 import { SupabaseUserRepository } from '@/infrastructure/supabase/repositories/SupabaseUserRepository'
 import { SupabaseCoupleRepository } from '@/infrastructure/supabase/repositories/SupabaseCoupleRepository'
 import { SupabaseAnniversaryRepository } from '@/infrastructure/supabase/repositories/SupabaseAnniversaryRepository'
+import { SupabaseExternalEventRepository } from '@/infrastructure/supabase/repositories/SupabaseExternalEventRepository'
 import { SupabaseReminderRepository } from '@/infrastructure/supabase/repositories/SupabaseReminderRepository'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 import { SupabaseCourseUsageRepository } from '@/infrastructure/supabase/repositories/SupabaseCourseUsageRepository'
@@ -29,6 +31,7 @@ const authRepository = new SupabaseAuthRepository()
 const userRepository = new SupabaseUserRepository()
 const coupleRepository = new SupabaseCoupleRepository()
 const scheduleRepository = new SupabaseScheduleRepository()
+const externalEventRepository = new SupabaseExternalEventRepository()
 const wishlistRepository = new SupabaseWishlistRepository()
 const apiClient = new ApiClient(authRepository)
 
@@ -40,17 +43,27 @@ export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
 )
 export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
-export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
+export const scheduleUseCase = new ScheduleUseCase(
+  scheduleRepository,
+  externalEventRepository
+)
 export const reminderUseCase = new ReminderUseCase(
   new SupabaseReminderRepository(),
   scheduleRepository,
   () => getRuntimeConfig().reminderScheduler
+)
+export const deviceCalendarUseCase = new DeviceCalendarUseCase(
+  () => getRuntimeConfig().deviceCalendar,
+  () => getRuntimeConfig().deviceStorage,
+  scheduleRepository,
+  externalEventRepository
 )
 export const wishlistUseCase = new WishlistUseCase(wishlistRepository)
 export const placeSearchUseCase = new PlaceSearchUseCase(apiClient)
 
 export const datePlannerUseCase = new DatePlannerUseCase(
   scheduleRepository,
+  externalEventRepository,
   wishlistRepository,
   apiClient
 )

@@ -108,6 +108,16 @@ describe('DatePlannerUseCase', () => {
           error: null,
         }),
       } as unknown as IScheduleRepository,
+      {
+        findByRange: async () => ({
+          data: [
+            { ...schedule('dentist', 27), isExternal: true, isAllDay: false },
+            { ...schedule('birthday', 27), isExternal: true, isAllDay: true },
+          ],
+          error: null,
+        }),
+        replaceMine: async () => ({ data: undefined, error: null }),
+      },
       { findByCoupleId: async () => ({ data: [], error: null }) } as unknown as IWishlistRepository,
       new ApiClient(authWith('token'))
     )
@@ -117,6 +127,7 @@ describe('DatePlannerUseCase', () => {
     const time = { startDatetime: at(27, 14), endDatetime: at(27, 16) }
     expect(body.schedules).toEqual([
       { ...time, title: 'a', locationData: { name: 'place' } },
+      time,
       time,
       time,
     ])

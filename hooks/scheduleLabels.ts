@@ -94,8 +94,3 @@ export function getScheduleRecurrenceLabel(schedule: Schedule): string | null {
   const rule = schedule.recurrenceRule ? parseRecurrenceRule(schedule.recurrenceRule) : null
   return rule && `${getRecurrenceLabel(rule)} 반복`
 }
-
-/** Occurrences of one series share its id. */
-export function getScheduleKey({ id, originalDate }: Schedule): string {
-  return `${id}-${originalDate ?? ''}`
-}

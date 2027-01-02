@@ -2,10 +2,10 @@ import { SectionList, StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type { Schedule } from '@/domain/schedule/entities/Schedule'
+import { getScheduleKey } from '@/domain/schedule/utils/recurrence'
 import {
   ATTENDEE_LABELS,
   getColorLabel,
-  getScheduleKey,
   getScheduleOwner,
   getScheduleRecurrenceLabel,
   getScheduleTimeLabel,
