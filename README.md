@@ -122,10 +122,11 @@ for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY GEMINI_API_KE
 done
 
 gcloud run deploy couple-calendar-api --source . --region=asia-northeast3 \
-  --allow-unauthenticated --min-instances=0 --max-instances=2 \
+  --allow-unauthenticated --min-instances=0 --max-instances=2 --execution-environment=gen2 \
   --set-secrets="NEXT_PUBLIC_SUPABASE_URL=NEXT_PUBLIC_SUPABASE_URL:latest,NEXT_PUBLIC_SUPABASE_ANON_KEY=NEXT_PUBLIC_SUPABASE_ANON_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,NAVER_CLIENT_ID=NAVER_CLIENT_ID:latest,NAVER_CLIENT_SECRET=NAVER_CLIENT_SECRET:latest,KAKAO_REST_API_KEY=KAKAO_REST_API_KEY:latest,KASI_SERVICE_KEY=KASI_SERVICE_KEY:latest"
 ```
 
+- 실행 환경은 2세대(`gen2`)여야 합니다. 1세대에서는 공공데이터포털 조회가 응답 없이 멈춰 `/api/holidays`가 503을 냅니다(2027-01-02 확인).
 - `KASI_SERVICE_KEY`가 없으면 `--set-secrets`에서 그 항목을 빼고 배포합니다. 공휴일은 앱에 든 목록으로 표시됩니다.
 - 처음 배포할 때는 Secret을 읽을 수 있도록 런타임 서비스 계정(`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`)에 `roles/secretmanager.secretAccessor`를 주고, Cloud Build에 `roles/cloudbuild.builds.builder`, `roles/storage.objectViewer`, `roles/logging.logWriter`, `roles/artifactregistry.writer`를 줘야 합니다.
 - 이미지는 루트 `Dockerfile`로 만듭니다(`node:22-slim`, 운영 의존성만 설치). 로컬 확인: `docker build -t couple-calendar-api . && docker run -p 8080:8080 --env-file .env.local couple-calendar-api`.
