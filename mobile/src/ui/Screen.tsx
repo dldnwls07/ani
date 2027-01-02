@@ -1,23 +1,51 @@
-import { ReactNode } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ReactNode, useRef } from 'react'
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ScrollViewInstance,
+  StyleSheet,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors, MAX_CONTENT_WIDTH, space } from './theme'
 
+interface ScreenProps {
+  header: ReactNode
+  children: ReactNode
+  /** Stays below the scrolling content and moves up with the keyboard. */
+  footer?: ReactNode
+  /** Keeps the newest content in view as it grows, for conversations. */
+  stickToEnd?: boolean
+}
+
 /** Scrolling page with a fixed top bar, limited to the phone column on wide windows. */
-export function Screen({ header, children }: { header: ReactNode; children: ReactNode }) {
+export function Screen({ header, children, footer, stickToEnd = false }: ScreenProps) {
   const insets = useSafeAreaInsets()
+  const scrollRef = useRef<ScrollViewInstance>(null)
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={[styles.column, styles.header]}>{header}</View>
+    <KeyboardAvoidingView
+      enabled={footer !== undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.screen}
+    >
+      <View style={[styles.column, styles.header, { paddingTop: insets.top + space.xl }]}>
+        {header}
+      </View>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.column, styles.content]}
+        onContentSizeChange={
+          stickToEnd ? () => scrollRef.current?.scrollToEnd({ animated: false }) : undefined
+        }
       >
         {children}
       </ScrollView>
-    </View>
+      {footer}
+    </KeyboardAvoidingView>
   )
 }
 
@@ -31,7 +59,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.md,
     paddingHorizontal: space.xl,
-    paddingTop: space.xl,
     paddingBottom: space.md,
   },
   content: { gap: space.lg, paddingHorizontal: space.xl, paddingBottom: 32 },

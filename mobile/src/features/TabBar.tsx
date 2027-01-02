@@ -10,20 +10,13 @@ import { borders, colors, MAX_CONTENT_WIDTH, radius, shadows, space, TAB_BAR_HEI
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
 const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
-  index: { label: '홈', icon: 'home', activeIcon: 'home_fill' },
-  calendar: { label: '캘린더', icon: 'calendar_today', activeIcon: 'calendar_today_fill' },
+  index: { label: '캘린더', icon: 'calendar_today', activeIcon: 'calendar_today_fill' },
+  us: { label: '우리', icon: 'favorite', activeIcon: 'favorite_fill' },
   wishlist: { label: '저장', icon: 'bookmark', activeIcon: 'bookmark_fill' },
+  ai: { label: 'AI', icon: 'chat_bubble', activeIcon: 'chat_bubble_fill' },
 }
 
-export function TabBar({
-  state,
-  navigateToTab,
-  chatOpen = false,
-  onOpenChat,
-}: Pick<TabBarProps, 'state' | 'navigateToTab'> & {
-  chatOpen?: boolean
-  onOpenChat: () => void
-}) {
+export function TabBar({ state, navigateToTab }: Pick<TabBarProps, 'state' | 'navigateToTab'>) {
   const insets = useSafeAreaInsets()
 
   return (
@@ -32,25 +25,17 @@ export function TabBar({
         {state.routes.map((route, index) => {
           const tab = TABS[route.name]
           if (!tab) return null
-          const active = state.index === index && !chatOpen
+          const active = state.index === index
           return (
             <TabItem
               key={route.key}
               label={tab.label}
               icon={active ? tab.activeIcon : tab.icon}
               active={active}
-              role="tab"
               onPress={() => navigateToTab(route.key)}
             />
           )
         })}
-        <TabItem
-          label="AI"
-          icon={chatOpen ? 'chat_bubble_fill' : 'chat_bubble'}
-          active={chatOpen}
-          role="button"
-          onPress={onOpenChat}
-        />
       </View>
     </View>
   )
@@ -60,17 +45,16 @@ interface TabItemProps {
   label: string
   icon: IconName
   active: boolean
-  role: 'tab' | 'button'
   onPress: () => void
 }
 
-function TabItem({ label, icon, active, role, onPress }: TabItemProps) {
+function TabItem({ label, icon, active, onPress }: TabItemProps) {
   const color = active ? colors.primary : colors.inkMuted
   return (
     <Touchable
-      accessibilityRole={role}
+      accessibilityRole="tab"
       accessibilityLabel={label}
-      accessibilityState={role === 'tab' ? { selected: active } : { expanded: active }}
+      accessibilityState={{ selected: active }}
       onPress={onPress}
       style={styles.item}
     >

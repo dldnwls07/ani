@@ -1,7 +1,5 @@
-import { useState } from 'react'
 import { Tabs, useRouter } from 'expo-router'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
-import { ChatSheet } from '../../features/ChatSheet'
 import { DateCourseSheet } from '../../features/DateCourseSheet'
 import { PlannerBanner } from '../../features/PlannerBanner'
 import { TabBar } from '../../features/TabBar'
@@ -9,7 +7,6 @@ import { colors } from '../../ui/theme'
 
 export default function TabsLayout() {
   const router = useRouter()
-  const [isChatOpen, setIsChatOpen] = useState(false)
   useRealtimeSync()
 
   return (
@@ -19,21 +16,17 @@ export default function TabsLayout() {
         tabBar={({ state, navigateToTab }) => (
           <>
             <PlannerBanner />
-            <TabBar
-              state={state}
-              navigateToTab={navigateToTab}
-              chatOpen={isChatOpen}
-              onOpenChat={() => setIsChatOpen(true)}
-            />
+            <TabBar state={state} navigateToTab={navigateToTab} />
           </>
         )}
       >
-        <Tabs.Screen name="index" options={{ title: '홈' }} />
-        <Tabs.Screen name="calendar" options={{ title: '캘린더' }} />
+        {/* The first tab opens at launch and is where the Android back button returns. */}
+        <Tabs.Screen name="index" options={{ title: '캘린더' }} />
+        <Tabs.Screen name="us" options={{ title: '우리' }} />
         <Tabs.Screen name="wishlist" options={{ title: '저장' }} />
+        <Tabs.Screen name="ai" options={{ title: 'AI' }} />
       </Tabs>
-      <ChatSheet visible={isChatOpen} onClose={() => setIsChatOpen(false)} />
-      <DateCourseSheet onSaved={() => router.navigate('/calendar')} />
+      <DateCourseSheet onSaved={() => router.navigate('/')} />
     </>
   )
 }
