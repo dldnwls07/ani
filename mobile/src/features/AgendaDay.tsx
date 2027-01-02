@@ -115,7 +115,18 @@ function ScheduleRow({
   return (
     <Touchable
       accessibilityRole="button"
-      accessibilityLabel={[schedule.title, meta.label, timeLabel].join(', ')}
+      // The row is one button, so its label carries everything the row shows.
+      accessibilityLabel={[
+        schedule.title,
+        meta.label,
+        timeLabel,
+        isPrivate && '나만 보기',
+        getScheduleRecurrenceLabel(schedule),
+        schedule.locationData?.name,
+        schedule.description,
+      ]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityHint="일정을 수정해요"
       onPress={onEdit}
     >
@@ -200,7 +211,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.hairline,
   },
   ribbon: { width: borders.ribbon, alignSelf: 'stretch', borderRadius: radius.full },
-  time: { width: 44, paddingTop: 2 },
+  time: { minWidth: 44, paddingTop: 2 },
   text: { flex: 1, gap: space.xs },
   flexShrink: { flexShrink: 1 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },

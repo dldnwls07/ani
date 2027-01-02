@@ -1,6 +1,6 @@
 import { ReactNode } from 'react'
-import { ScrollView, StyleSheet, TextInput, TextInputProps, View } from 'react-native'
-import { Txt } from './primitives'
+import { ScrollView, StyleSheet, TextInputProps, View } from 'react-native'
+import { Input, Txt } from './primitives'
 import { useSheetBottomPadding } from './Sheet'
 import { colors, formRow, radius, space, typography } from './theme'
 
@@ -61,11 +61,8 @@ export function FormTextRow({ label, ...input }: FormInputProps) {
 
 function PlainInput({ label, large, ...input }: FormInputProps & { large?: boolean }) {
   return (
-    <TextInput
-      accessibilityLabel={label}
-      autoComplete="off"
-      placeholderTextColor={colors.inkMuted}
-      selectionColor={colors.primary}
+    <Input
+      label={label}
       {...input}
       style={large ? [styles.input, styles.title] : styles.input}
     />

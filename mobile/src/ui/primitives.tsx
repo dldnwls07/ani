@@ -223,6 +223,24 @@ export function Badge({
   )
 }
 
+/** A text input with the app's defaults. Forms style it; they do not repeat the defaults. */
+export function Input({
+  label,
+  // Only fields that ask for it get a suggestion; iOS guesses for the others.
+  autoComplete = 'off',
+  ...input
+}: TextInputProps & { label: string }) {
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      placeholderTextColor={colors.inkMuted}
+      selectionColor={colors.primary}
+      {...input}
+      autoComplete={autoComplete}
+    />
+  )
+}
+
 interface FieldProps extends TextInputProps {
   label: string
   icon?: IconName
@@ -233,8 +251,6 @@ export function Field({
   label,
   icon,
   inputStyle,
-  // Only fields that ask for it get a suggestion; iOS guesses for the others.
-  autoComplete = 'off',
   ...input
 }: FieldProps) {
   return (
@@ -246,12 +262,9 @@ export function Field({
             <Icon name={icon} size={15} color={colors.inkSoft} />
           </View>
         )}
-        <TextInput
-          accessibilityLabel={label}
-          placeholderTextColor={colors.inkMuted}
-          selectionColor={colors.primary}
+        <Input
+          label={label}
           {...input}
-          autoComplete={autoComplete}
           style={[styles.input, icon && styles.inputWithIcon, inputStyle]}
         />
       </View>

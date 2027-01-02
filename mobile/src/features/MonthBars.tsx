@@ -4,6 +4,7 @@ import { Txt } from '../ui/primitives'
 import { colors, ownerMeta, radius } from '../ui/theme'
 
 const MAX_LANES = 2
+// Rows have a fixed height, so their text does not grow. The day list below follows the setting.
 const LANE_HEIGHT = 18
 const BARS_TOP = 28
 const MORE_HEIGHT = 16
@@ -39,7 +40,7 @@ export function MonthBars({ week, items }: { week: Date[]; items: MonthItem[] })
               color={TONES[item.tone].text}
               numberOfLines={1}
               ellipsizeMode="clip"
-              maxFontSizeMultiplier={1.2}
+              maxFontSizeMultiplier={1}
             >
               {item.title}
             </Txt>
@@ -52,7 +53,7 @@ export function MonthBars({ week, items }: { week: Date[]; items: MonthItem[] })
             key={week[column].toISOString()}
             variant="labelSm"
             color={colors.inkMuted}
-            maxFontSizeMultiplier={1.2}
+            maxFontSizeMultiplier={1}
             style={[styles.more, { left: columns(column), width: columns(1) }]}
           >
             +{count}

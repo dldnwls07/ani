@@ -35,8 +35,9 @@ export function toMonthItems(
   userId: string | undefined
 ): MonthItem[] {
   const anniversaries = days.flatMap((day) =>
-    anniversariesOn(day).map((title): MonthItem => ({
-      key: `${title}-${day.toISOString()}`,
+    // A saved anniversary may share its title with a milestone of the same day.
+    anniversariesOn(day).map((title, index): MonthItem => ({
+      key: `anniversary-${day.toISOString()}-${index}`,
       title,
       tone: 'ANNIVERSARY',
       startDatetime: startOfDay(day).toISOString(),

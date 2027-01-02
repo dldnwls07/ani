@@ -129,7 +129,12 @@ function DayCell({ day, inPeriod, selected, today, items, onPress }: DayCellProp
         !inPeriod && styles.outOfPeriod,
       ]}
     >
-      <Txt variant={filled || today ? 'labelMd' : 'bodySm'} color={color} tabular>
+      <Txt
+        variant={filled || today ? 'labelMd' : 'bodySm'}
+        color={color}
+        tabular
+        maxFontSizeMultiplier={1.2}
+      >
         {format(day, 'd')}
       </Txt>
     </View>

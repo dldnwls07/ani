@@ -69,7 +69,13 @@ export default function CalendarScreen() {
               <Txt variant="overline" color={colors.inkMuted} tabular>
                 {overlineLabel}
               </Txt>
-              <Txt variant="editorialMonth" accessibilityRole="header" tabular>
+              <Txt
+                variant="editorialMonth"
+                accessibilityRole="header"
+                tabular
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {titleLabel}
               </Txt>
             </View>
@@ -158,7 +164,7 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  masthead: { gap: 2 },
+  masthead: { flexShrink: 1, gap: 2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   add: { backgroundColor: colors.primary, borderRadius: radius.full },
   grid: {
