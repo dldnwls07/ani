@@ -29,7 +29,7 @@ export interface SwapRequest {
   readonly preferredMap?: MapProvider
 }
 
-/** The new place, or why there is none. A use is counted either way. */
+/** The new place, or why there is none. A use is only counted when a new place is returned. */
 export interface SwapOutcome {
   readonly item: DateCourseItem | null
   readonly message: string | null

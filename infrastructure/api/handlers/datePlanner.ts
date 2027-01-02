@@ -71,10 +71,13 @@ function readSchedules(raw: unknown, toDayMinute: (time: number) => number) {
   return { busy, scheduleHints }
 }
 
+const DAILY_LIMIT_EXCEEDED = `오늘 추천 ${DAILY_COURSE_LIMIT}번을 모두 썼어요. 내일 다시 받을 수 있어요.`
+
 export const createDatePlannerHandler = ({ quota, model, ...guards }: CourseDeps) =>
   createHandler(guards, {
     name: 'date-planner',
     rateLimit: { limit: 5, windowMs: MINUTE_MS },
+    singleFlight: true,
     async handle(body, token): Promise<Recommendation> {
       const { targetDate } = body
       if (!isLocalDateString(targetDate)) {
@@ -102,25 +105,27 @@ export const createDatePlannerHandler = ({ quota, model, ...guards }: CourseDeps
       }
       assertPlannerConfigured(model)
 
-      // From here on the request costs money, so it is counted even if no course comes out of it.
+      // Check remaining quota before any paid call, and deduct only after valid courses are built.
+      const leftBefore = await quota.getRecommendationLeft(token).catch(throwQuotaUnavailable)
+      if (leftBefore <= 0) {
+        throw new PlannerError(DAILY_LIMIT_EXCEEDED, 429)
+      }
+      const { courses } = await runDatePlannerHarness(model, {
+        targetDate,
+        freeRanges,
+        scheduleHints,
+        savedPlaces,
+        answers,
+        preferredSource,
+      })
       const { day, left } = await quota.takeRecommendation(token).catch(throwQuotaUnavailable)
       if (left < 0) {
-        throw new PlannerError(
-          `오늘 추천 ${DAILY_COURSE_LIMIT}번을 모두 썼어요. 내일 다시 받을 수 있어요.`,
-          429
-        )
+        throw new PlannerError(DAILY_LIMIT_EXCEEDED, 429)
       }
       return {
         id: { day, number: DAILY_COURSE_LIMIT - left },
         swapsLeft: SWAPS_PER_RECOMMENDATION,
-        ...(await runDatePlannerHarness(model, {
-          targetDate,
-          freeRanges,
-          scheduleHints,
-          savedPlaces,
-          answers,
-          preferredSource,
-        })),
+        courses,
       }
     },
   })

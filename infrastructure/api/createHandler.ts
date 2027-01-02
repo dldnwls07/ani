@@ -13,6 +13,8 @@ interface HandlerOptions {
   /** Names the handler in logs, and keeps its limit apart from the others. */
   readonly name: string
   readonly rateLimit: RateLimit
+  /** When true, only one request per account may run at a time on this server instance. */
+  readonly singleFlight?: boolean
   /** What goes into `data`. A `PlannerError` is shown to the couple, anything else is not. */
   readonly handle: (body: Record<string, unknown>, token: string) => Promise<unknown>
 }
@@ -38,19 +40,34 @@ async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
 /** A POST handler for signed-in people: login, limit and body are checked before `handle` runs. */
 export function createHandler(
   { verifyToken, rateLimiter }: GuardDeps,
-  { name, rateLimit, handle }: HandlerOptions
+  { name, rateLimit, singleFlight = false, handle }: HandlerOptions
 ): (req: Request) => Promise<Response> {
+  const inFlight = new Set<string>()
   return async (req) => {
     try {
       const { userId, token } = await authenticate(req, verifyToken)
-      const waitSeconds = rateLimiter.take(`${name}:${userId}`, rateLimit)
+      const key = `${name}:${userId}`
+      const waitSeconds = rateLimiter.take(key, rateLimit)
       if (waitSeconds !== null) {
         return NextResponse.json(
           { error: '요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.' },
           { status: 429, headers: { 'Retry-After': String(waitSeconds) } }
         )
       }
-      return NextResponse.json({ data: await handle(await readJsonObject(req), token) })
+      if (singleFlight) {
+        if (inFlight.has(key)) {
+          return NextResponse.json(
+            { error: '이미 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요.' },
+            { status: 429 }
+          )
+        }
+        inFlight.add(key)
+      }
+      try {
+        return NextResponse.json({ data: await handle(await readJsonObject(req), token) })
+      } finally {
+        if (singleFlight) inFlight.delete(key)
+      }
     } catch (error: unknown) {
       if (error instanceof PlannerError) {
         return NextResponse.json({ error: error.message }, { status: error.statusCode })

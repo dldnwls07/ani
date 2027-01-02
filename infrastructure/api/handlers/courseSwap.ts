@@ -6,6 +6,7 @@ import {
   parseText,
 } from '@/domain/course/entities/CourseAnswers'
 import {
+  DateCourseItem,
   MAX_SWAP_TEXT_LENGTH,
   PLACE_KINDS,
   RecommendationId,
@@ -61,10 +62,13 @@ function parseWish(body: Record<string, unknown>): SwapWish | null {
   return reasons && text !== undefined && (reasons.length > 0 || text) ? { reasons, text } : null
 }
 
+const SWAP_LIMIT_EXCEEDED = '이 추천에서 AI에게 부탁할 수 있는 횟수를 모두 썼어요.'
+
 export const createCourseSwapHandler = ({ quota, model, ...guards }: CourseDeps) =>
   createHandler(guards, {
     name: 'course-swap',
     rateLimit: { limit: 10, windowMs: 60_000 },
+    singleFlight: true,
     async handle(body, token) {
       const id = parseId(body.id)
       const wish = parseWish(body)
@@ -87,18 +91,26 @@ export const createCourseSwapHandler = ({ quota, model, ...guards }: CourseDeps)
       if (others.length !== rawOthers.length) throw badRequest('코스의 정보가 올바르지 않습니다.')
       assertPlannerConfigured(model)
 
-      const swapsLeft = await quota.takeSwap(token, id).catch(throwQuotaUnavailable)
-      if (swapsLeft < 0) {
-        throw new PlannerError('이 추천에서 AI에게 부탁할 수 있는 횟수를 모두 썼어요.', 429)
+      const swapsLeftBefore = await quota.getSwapLeft(token, id).catch(throwQuotaUnavailable)
+      if (swapsLeftBefore <= 0) {
+        throw new PlannerError(SWAP_LIMIT_EXCEEDED, 429)
       }
 
-      // Counted from here on, so a failure also tells how many are left.
+      // Only deduct a swap after the AI and map search actually return a replacement place.
+      let item: DateCourseItem
       try {
-        const item = await swapStop(model, { area, target, others, wish, answers, preferredSource })
-        return { item, message: null, swapsLeft }
+        item = await swapStop(model, { area, target, others, wish, answers, preferredSource })
       } catch (error: unknown) {
-        if (!(error instanceof PlannerError)) throw error
-        return { item: null, message: error.message, swapsLeft }
+        if (error instanceof PlannerError && error.statusCode === 422) {
+          return { item: null, message: error.message, swapsLeft: swapsLeftBefore }
+        }
+        throw error
       }
+
+      const swapsLeft = await quota.takeSwap(token, id).catch(throwQuotaUnavailable)
+      if (swapsLeft < 0) {
+        throw new PlannerError(SWAP_LIMIT_EXCEEDED, 429)
+      }
+      return { item, message: null, swapsLeft }
     },
   })
