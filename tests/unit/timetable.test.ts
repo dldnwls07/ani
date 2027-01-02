@@ -120,5 +120,7 @@ describe('getMovedStart', () => {
     ['puts an odd start on a step', 607, 15, 615],
     ['stops at midnight', 30, -90, 0],
     ['stays on the day', 1400, 300, 1425],
+    ['does not go back when it is moved later', 1430, 15, 1430],
+    ['does not go on when it is moved earlier', 610, -1, 610],
   ])('%s', (_name, start, delta, expected) => expect(getMovedStart(start, delta)).toBe(expected))
 })

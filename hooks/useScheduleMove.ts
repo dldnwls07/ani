@@ -27,11 +27,11 @@ export function useScheduleMove(loaded: readonly Schedule[]) {
     latest.current = loaded
   }, [loaded])
 
-  const isSaving = move !== null && move.savedOver === null
-  const schedules =
-    move && (isSaving || move.savedOver === loaded)
-      ? loaded.map((item) => (getScheduleKey(item) === move.key ? { ...item, ...move.times } : item))
-      : loaded
+  const pending = move && (move.savedOver === null || move.savedOver === loaded) ? move : null
+  const isMoving = (schedule: Schedule) => getScheduleKey(schedule) === pending?.key
+  const schedules = pending
+    ? loaded.map((item) => (isMoving(item) ? { ...item, ...pending.times } : item))
+    : loaded
 
   const save = async (schedule: Schedule, startMinute: number) => {
     if (!userId) return
@@ -64,8 +64,13 @@ export function useScheduleMove(loaded: readonly Schedule[]) {
 
   return {
     schedules,
-    /** Missing while a move is being saved, so that two cannot overtake each other. */
-    move: isSaving
+    /** Whether what is shown is ahead of the list, so that it must not be edited yet. */
+    isMoving,
+    /**
+     * Missing until the list contains the last move: two cannot overtake each other, and a day of a
+     * series has a row of its own by then.
+     */
+    move: pending
       ? undefined
       : (schedule: Schedule, startMinute: number) => void save(schedule, startMinute),
   }

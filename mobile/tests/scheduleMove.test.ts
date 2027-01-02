@@ -53,11 +53,15 @@ it('shows the new time at once and until the list is loaded again', async () => 
 
   await answer(null)
   expect(result.current.schedules[0]).toMatchObject(moved)
-  expect(result.current.move).toBeDefined()
+  // A day of a series would be created a second time from the old list.
+  expect(result.current.move).toBeUndefined()
+  expect(result.current.isMoving(dinner)).toBe(true)
 
   const reloaded = [{ ...dinner, startDatetime: at(8) }]
   await rerender({ schedules: reloaded })
   expect(result.current.schedules).toBe(reloaded)
+  expect(result.current.move).toBeDefined()
+  expect(result.current.isMoving(dinner)).toBe(false)
 })
 
 it('goes back and says why when the move was not saved', async () => {

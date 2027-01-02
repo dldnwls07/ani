@@ -49,6 +49,10 @@ function createDrag() {
     release: () => {
       if (isLifted && !isMoving) end()
     },
+    /** The block is gone, and no gesture will say so. */
+    cancel: () => {
+      if (isLifted) end()
+    },
   }
 }
 
@@ -59,6 +63,7 @@ export function useBlockDrag({ toStart, onDrop, onDragChange }: BlockDragOptions
   useEffect(() => {
     drag.update({ toStart, onDrop, onDragChange, show: setMovedStart })
   }, [drag, toStart, onDrop, onDragChange])
+  useEffect(() => drag.cancel, [drag])
   const { panHandlers, lift, release } = drag
   return { movedStart, panHandlers, lift, release }
 }

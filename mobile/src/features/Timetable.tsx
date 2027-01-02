@@ -75,6 +75,7 @@ export function Timetable(props: TimetableProps) {
       </View>
       <AllDayRow days={days} items={items} onOpen={onOpen} />
       <ScrollView
+        testID="hours"
         style={styles.scroll}
         scrollEnabled={!isDragging}
         contentOffset={{ x: 0, y: Math.max(0, firstHour * HOUR_HEIGHT - LABEL_ROOM) }}

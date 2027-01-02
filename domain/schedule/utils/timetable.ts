@@ -78,9 +78,10 @@ interface Placed {
   lane: number
 }
 
-function toDrawnMinutes({ start, end }: MinuteRange): MinuteRange {
+/** Keeps what is drawn inside the day and long enough to read. */
+export function toDrawnMinutes({ start, end }: MinuteRange): MinuteRange {
   const from = Math.min(start, DAY_MINUTES - MIN_BLOCK_MINUTES)
-  return { start: from, end: Math.max(end, from + MIN_BLOCK_MINUTES) }
+  return { start: from, end: Math.min(DAY_MINUTES, Math.max(end, from + MIN_BLOCK_MINUTES)) }
 }
 
 /** Shares the width among schedules that overlap each other, directly or through another one. */
@@ -143,5 +144,7 @@ export const MOVE_STEP_MINUTES = 15
 /** Where a schedule starts after it is moved by `delta` minutes: on a step, and still on its day. */
 export function getMovedStart(start: number, delta: number): number {
   const snapped = Math.round((start + delta) / MOVE_STEP_MINUTES) * MOVE_STEP_MINUTES
-  return Math.min(DAY_MINUTES - MOVE_STEP_MINUTES, Math.max(0, snapped))
+  const moved = Math.min(DAY_MINUTES - MOVE_STEP_MINUTES, Math.max(0, snapped))
+  // Snapping and the end of the day must not send it the other way.
+  return delta > 0 ? Math.max(start, moved) : Math.min(start, moved)
 }

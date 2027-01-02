@@ -1,10 +1,11 @@
 import { StyleSheet, View, type DimensionValue } from 'react-native'
-import { isSameDay } from 'date-fns'
+import { differenceInMinutes, isSameDay } from 'date-fns'
 import { formatMinutes } from '@/domain/course/utils/freeTime'
 import {
   getMinuteOfDay,
   getMovedStart,
   MOVE_STEP_MINUTES,
+  toDrawnMinutes,
   type TimetableBlock,
 } from '@/domain/schedule/utils/timetable'
 import { ATTENDEE_LABELS, getScheduleOwner, getScheduleTimeLabel } from '@/hooks/scheduleLabels'
@@ -44,7 +45,6 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
   const { schedule, minutes, left, width } = block
   const owner = getScheduleOwner(schedule, userId)
   const { tint, dot, text } = ownerMeta[owner]
-  const length = minutes.end - minutes.start
   const time = getScheduleTimeLabel(schedule, day)
 
   const startsAt = new Date(schedule.startDatetime)
@@ -64,6 +64,13 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
     onDragChange,
   })
   const isLifted = movedStart !== null
+  const drawn = isLifted
+    ? toDrawnMinutes({
+        start: movedStart,
+        end: movedStart + differenceInMinutes(new Date(schedule.endDatetime), startsAt),
+      })
+    : minutes
+  const length = drawn.end - drawn.start
 
   return (
     <View
@@ -71,7 +78,7 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
       style={[
         styles.slot,
         {
-          top: toOffset(minutes.start + (isLifted ? movedStart - start : 0)),
+          top: toOffset(drawn.start),
           height: toOffset(length),
           left: percent(left),
           width: percent(width),
@@ -90,7 +97,10 @@ export function TimetableBlockView(props: TimetableBlockViewProps) {
           if (action) drop(getMovedStart(start, action.delta))
         }}
         onPress={onPress}
-        onLongPress={moveTo && lift}
+        // Always there: without it a long press would open the schedule.
+        onLongPress={() => {
+          if (moveTo) lift()
+        }}
         onPressOut={release}
         style={[styles.block, { backgroundColor: tint, borderLeftColor: dot }]}
       >
