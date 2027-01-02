@@ -305,11 +305,11 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   add: { backgroundColor: colors.primary, borderRadius: radius.full },
   grid: {
-    marginHorizontal: -space.md,
+    // Edge to edge, not a card: cancels the screen's side padding.
+    marginHorizontal: -space.xl,
     paddingHorizontal: space.xs,
     paddingTop: space.sm,
     backgroundColor: colors.card,
-    borderRadius: radius.lg,
   },
   agenda: { gap: space.xs, paddingTop: space.xs },
   dayHead: {
