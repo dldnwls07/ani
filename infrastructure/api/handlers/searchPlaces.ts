@@ -11,7 +11,7 @@ export const createSearchPlacesHandler = (deps: GuardDeps) =>
     rateLimit: { limit: 30, windowMs: 60_000 },
     async handle(body) {
       const query = parseText(MAX_PLACE_QUERY_LENGTH, body.query)
-      if (!query) throw badRequest('검색어가 올바르지 않습니다.')
+      if (!query) throw badRequest('검색어가 올바르지 않아요.')
       const places = await searchPlaces(query)
       if (!places) throw new PlannerError('장소를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
       return places

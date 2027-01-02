@@ -23,8 +23,8 @@ export const COURSE_LABELS: {
     LIVELY: '활기찬',
     ROMANTIC: '로맨틱한',
     UNIQUE: '색다른',
-    ACTIVE: '몸을 움직이는',
-    NATURE: '자연이 있는',
+    ACTIVE: '활동적인',
+    NATURE: '자연 속',
   },
   foods: {
     KOREAN: '한식',
@@ -35,9 +35,9 @@ export const COURSE_LABELS: {
     DESSERT: '디저트',
   },
   budget: {
-    UNDER_50K: '5만 원 아래',
-    UNDER_100K: '10만 원 아래',
-    OVER_100K: '10만 원 넘어도 괜찮아요',
+    UNDER_50K: '5만 원 이하',
+    UNDER_100K: '10만 원 이하',
+    OVER_100K: '10만 원 넘어도 돼요',
   },
   transport: { WALK: '걸어서', TRANSIT: '대중교통', CAR: '자동차' },
   swapReasons: { CLOSER: '더 가까운 곳', OTHER_KIND: '다른 종류로', QUIETER: '더 조용한 곳' },

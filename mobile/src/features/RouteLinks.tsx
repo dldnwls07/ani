@@ -19,11 +19,11 @@ export function RouteLinks({ stops, transport }: RouteLinksProps) {
   return (
     <View style={styles.links}>
       {links.length === 0 && (
-        <Txt color={colors.inkSoft}>지도에서 찾은 장소가 두 곳이 안 돼서 경로를 열 수 없어요.</Txt>
+        <Txt color={colors.inkSoft}>지도에서 찾은 장소가 두 곳보다 적어서 경로를 열 수 없어요.</Txt>
       )}
       {links.length > 1 && (
         <Txt variant="bodySm" color={colors.inkSoft}>
-          카카오맵이 한 번에 보여 줄 수 없어서 구간별로 열어요.
+          카카오맵은 전체 경로를 한 번에 못 보여 줘서 구간별로 열어요.
         </Txt>
       )}
       {links.map(({ from, to, url }, index) => (

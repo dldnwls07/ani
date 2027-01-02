@@ -199,7 +199,7 @@ describe('useDateCourse', () => {
     expect(result.current.localDate).toBe('2027-01-09')
     await act(async () => result.current.addToCalendar())
     expect(result.current).toMatchObject({ saving: false, isLocked: true })
-    expect(result.current.saveError).toContain('1/2건')
+    expect(result.current.saveError).toContain('2개 중 1개')
 
     await act(async () => result.current.addToCalendar())
     expect(create.mock.calls.map(([saved]) => saved.title)).toEqual(['서울숲', '카페', '카페'])

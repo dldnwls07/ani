@@ -78,7 +78,7 @@ export const createCourseSwapHandler = ({ quota, model, ...guards }: CourseDeps)
       const rawOthers =
         Array.isArray(body.others) && body.others.length < MAX_STOPS ? body.others : null
       if (!id || area === undefined || !answers || !target || !rawOthers) {
-        throw badRequest('바꿀 장소의 정보가 올바르지 않습니다.')
+        throw badRequest('바꿀 장소의 정보가 올바르지 않아요.')
       }
       const preferredSource = parsePreferredSource(body.preferredMap)
       if (!wish) throw badRequest('어떻게 바꾸고 싶은지 알려 주세요.')
@@ -88,7 +88,7 @@ export const createCourseSwapHandler = ({ quota, model, ...guards }: CourseDeps)
         )
       }
       const others = rawOthers.map(parseStop).filter((stop) => stop !== null)
-      if (others.length !== rawOthers.length) throw badRequest('코스의 정보가 올바르지 않습니다.')
+      if (others.length !== rawOthers.length) throw badRequest('코스의 정보가 올바르지 않아요.')
       assertPlannerConfigured(model)
 
       const swapsLeftBefore = await quota.getSwapLeft(token, id).catch(throwQuotaUnavailable)

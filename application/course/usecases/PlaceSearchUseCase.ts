@@ -28,7 +28,7 @@ export class PlaceSearchUseCase {
     const trimmed = query.replace(/\s+/g, ' ').trim()
     if (!trimmed) return Promise.resolve({ data: [], error: null })
     if (trimmed.length > MAX_PLACE_QUERY_LENGTH) {
-      return Promise.resolve({ data: null, error: '검색어가 너무 깁니다.' })
+      return Promise.resolve({ data: null, error: '검색어가 너무 길어요.' })
     }
     return this.request('/api/places/search', { query: trimmed })
   }
@@ -41,7 +41,7 @@ export class PlaceSearchUseCase {
   private async request<T>(path: string, body: object): Promise<Result<T>> {
     const { data, error } = await this.apiClient.post<{ data?: T }>(path, body)
     return error || !data?.data
-      ? { data: null, error: error ?? '장소를 불러오지 못했습니다.' }
+      ? { data: null, error: error ?? '장소를 불러오지 못했어요.' }
       : { data: data.data, error: null }
   }
 }

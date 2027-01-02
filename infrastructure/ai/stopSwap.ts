@@ -60,7 +60,7 @@ export async function swapStop(model: PlannerModel, input: SwapInput): Promise<D
   const options = parseOptions(reply?.options, MAX_OPTIONS)
   const checks = await Promise.all(options.map(({ place }) => lookUp(place, area)))
   if (checks.length > 0 && checks.every(({ allProvidersFailed }) => allProvidersFailed)) {
-    throw new PlannerError('장소 검색에 실패했습니다. 잠시 후 다시 시도해 주세요.', 503)
+    throw new PlannerError('장소 검색에 실패했어요. 잠시 후 다시 시도해 주세요.', 503)
   }
 
   const taken = new Set([target, ...others].map(({ place }) => place))

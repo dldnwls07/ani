@@ -23,16 +23,16 @@ export const badRequest = (message: string) => new PlannerError(message, 400)
 
 export function parsePreferredSource(raw: unknown): 'naver' | 'kakao' | undefined {
   if (raw === undefined || raw === null) return undefined
-  if (!isMapProvider(raw)) throw badRequest('지도 설정이 올바르지 않습니다.')
+  if (!isMapProvider(raw)) throw badRequest('지도 설정이 올바르지 않아요.')
   return toPlaceSource(raw)
 }
 
 async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
   const raw: unknown = await req.json().catch(() => {
-    throw badRequest('JSON 본문을 해석할 수 없습니다.')
+    throw badRequest('요청을 읽을 수 없어요.')
   })
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw badRequest('잘못된 요청 본문입니다.')
+    throw badRequest('요청을 읽을 수 없어요.')
   }
   return raw as Record<string, unknown>
 }
@@ -50,7 +50,7 @@ export function createHandler(
       const waitSeconds = rateLimiter.take(key, rateLimit)
       if (waitSeconds !== null) {
         return NextResponse.json(
-          { error: '요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.' },
+          { error: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.' },
           { status: 429, headers: { 'Retry-After': String(waitSeconds) } }
         )
       }
@@ -73,7 +73,7 @@ export function createHandler(
         return NextResponse.json({ error: error.message }, { status: error.statusCode })
       }
       console.error(`[${name}] Unexpected error:`, error)
-      return NextResponse.json({ error: '요청을 처리하는 중 오류가 발생했습니다.' }, { status: 500 })
+      return NextResponse.json({ error: '요청을 처리하는 중 문제가 생겼어요.' }, { status: 500 })
     }
   }
 }

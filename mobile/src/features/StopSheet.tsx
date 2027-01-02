@@ -119,7 +119,7 @@ function AskForAnother({ itemIndex, canBeCloser, onSwapped }: AskForAnotherProps
             ))}
           </View>
           <Field
-            label="직접 쓰기"
+            label="직접 입력"
             placeholder="예: 디저트가 있는 카페"
             value={text}
             maxLength={MAX_SWAP_TEXT_LENGTH}

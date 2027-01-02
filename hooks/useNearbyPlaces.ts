@@ -28,7 +28,7 @@ export function useNearbyPlaces(area: string, kind: PlaceKind, foods: readonly C
         preferredMap
           ? placeSearchUseCase.findNearby(area, kind, foods, preferredMap)
           : placeSearchUseCase.findNearby(area, kind, foods),
-      '장소를 불러오지 못했습니다.'
+      '장소를 불러오지 못했어요.'
     ).then(({ data, error }) => {
       if (isCurrent) setFound((all) => ({ ...all, [key]: { places: data, error } }))
     })

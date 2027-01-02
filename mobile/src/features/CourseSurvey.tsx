@@ -19,8 +19,8 @@ const QUESTIONS: Record<SurveyStep, { name: string; title: string; hint?: string
     title: '어디서 만나요?',
     hint: '비워 두면 가까운 곳에서 찾아요',
   },
-  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', hint: '여러 개 선택' },
-  food: { name: '음식', title: '뭐 먹고 싶어요?', hint: '여러 개 선택' },
+  mood: { name: '분위기', title: '어떤 분위기가 좋아요?', hint: '여러 개 골라도 돼요' },
+  food: { name: '음식', title: '뭐 먹고 싶어요?', hint: '여러 개 골라도 돼요' },
   budget: { name: '예산', title: '둘이 합쳐 얼마쯤 쓸까요?' },
   transport: { name: '이동', title: '어떻게 다녀요?' },
 }
@@ -42,7 +42,7 @@ export function CourseSurvey({ setup }: { setup: CourseSetup }) {
       header={
         <>
           <Txt variant="labelLg" color={colors.inkSoft} tabular>
-            {survey.isEditing ? '답 바꾸기' : `질문 ${survey.stepNumber}/${SURVEY_STEPS.length}`}
+            {survey.isEditing ? '답 수정' : `질문 ${survey.stepNumber}/${SURVEY_STEPS.length}`}
           </Txt>
           <RemainingText remaining={setup.remaining} />
         </>
@@ -173,7 +173,7 @@ function Answer({
               onChangeText={(avoid) => update({ avoid })}
             />
             <Txt variant="bodySm" color={colors.inkSoft}>
-              상대방이 추천받을 때도 함께 피해요.
+              상대방이 추천받을 때도 빼 드려요.
             </Txt>
             {Boolean(partnerAvoid) && (
               <View style={styles.partnerNote}>
@@ -232,7 +232,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
       header={
         <>
           <Txt variant="labelLg" color={colors.inkSoft}>
-            답 확인
+            고른 내용
           </Txt>
           <RemainingText remaining={remaining} />
         </>
@@ -241,7 +241,7 @@ function Summary({ survey, remaining }: { survey: Survey; remaining: number }) {
         <ScreenFooter>
           <Button
             kind="charcoal"
-            label={isUsedUp ? '오늘은 다 썼어요' : '코스 추천받기'}
+            label="코스 추천받기"
             disabled={isUsedUp || survey.isPastDate}
             onPress={survey.submit}
             style={styles.grow}

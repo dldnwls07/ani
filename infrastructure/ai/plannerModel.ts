@@ -75,7 +75,7 @@ export function parseOptions(raw: unknown, maxOptions = MAX_OPTIONS): PlaceOptio
 export function assertPlannerConfigured(model: PlannerModel): void {
   if (!isPlaceSearchConfigured()) {
     throw new PlannerError(
-      '장소 검증 API 키(NAVER 또는 KAKAO)가 설정되지 않아 추천을 진행할 수 없습니다.',
+      '장소 검증 API 키(NAVER 또는 KAKAO)가 설정되지 않아 추천을 진행할 수 없어요.',
       503
     )
   }
@@ -85,7 +85,7 @@ export function assertPlannerConfigured(model: PlannerModel): void {
 export function getRemainingMs(deadlineMs: number): number {
   const remaining = deadlineMs - Date.now()
   if (remaining <= 0) {
-    throw new PlannerError('추천 생성 시간이 초과되었습니다.', 504)
+    throw new PlannerError('추천을 만드는 데 너무 오래 걸려요. 다시 시도해 주세요.', 504)
   }
   return remaining
 }

@@ -6,7 +6,7 @@ import { Input, Txt } from '../ui/primitives'
 import { borders, colors, MIN_TOUCH_TARGET, radius, space, typography } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 
-const OTHER_LABEL = '기타 (직접 쓰기)'
+const OTHER_LABEL = '기타'
 
 interface SurveyProgressProps {
   current: number
@@ -20,7 +20,7 @@ export function SurveyProgress({ current, total }: SurveyProgressProps) {
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`진행도 ${total}개 중 ${current}번째`}
+      accessibilityLabel={`질문 ${total}개 중 ${current}번째`}
       accessibilityValue={{ min: 0, max: total, now: current }}
       style={styles.progressTrack}
     >
@@ -214,7 +214,7 @@ function OtherToggleCard({
       {active && (
         <View style={styles.otherInputWrap}>
           <Input
-            label="직접 쓰기"
+            label="직접 입력"
             placeholder={other.placeholder}
             maxLength={MAX_OTHER_LENGTH}
             returnKeyType="done"

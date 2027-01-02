@@ -16,7 +16,7 @@ export const createLocatePlacesHandler = (deps: GuardDeps) =>
         ? body.names.map((name) => parseText(MAX_NAME_LENGTH, name))
         : []
       if (names.length === 0 || names.length > MAX_NAMES || !names.every((name) => name)) {
-        throw badRequest('장소 이름이 올바르지 않습니다.')
+        throw badRequest('장소 이름이 올바르지 않아요.')
       }
       const places = await locatePlaces(names as string[])
       if (!places) throw new PlannerError('장소를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 503)
