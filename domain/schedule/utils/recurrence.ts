@@ -3,6 +3,7 @@
 // cancelled occurrence is a schedule of its own that replaces one original day of the series.
 // ============================================================
 import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { parseLocalDateString } from '@/domain/shared/localDate'
 import { fromWallClock, getDeviceTimeZone, toWallClock } from '@/domain/shared/timeZone'
 import { DateRange } from '@/domain/shared/types'
 
@@ -23,19 +24,24 @@ export function parseRecurrenceRule(value: string): RecurrenceRule | null {
   const match = RULE_PATTERN.exec(value)
   if (!match) return null
   const [, frequency, interval, year, month, day] = match
+  const until = year ? `${year}-${month}-${day}` : null
+  if (until && !parseLocalDateString(until)) return null
   return {
     frequency: frequency as RecurrenceFrequency,
     interval: interval ? Number(interval) : 1,
-    until: year ? `${year}-${month}-${day}` : null,
+    until,
   }
 }
 
+/** Throws on a rule that could not be read back. */
 export function formatRecurrenceRule({ frequency, interval, until }: RecurrenceRule): string {
-  return [
+  const value = [
     `FREQ=${frequency}`,
     ...(interval > 1 ? [`INTERVAL=${interval}`] : []),
     ...(until ? [`UNTIL=${until.replaceAll('-', '')}`] : []),
   ].join(';')
+  if (!(interval >= 1) || !parseRecurrenceRule(value)) throw new RangeError(`Invalid rule: ${value}`)
+  return value
 }
 
 const toDay = (wallClock: Date) => wallClock.toISOString().slice(0, 10)
@@ -98,6 +104,8 @@ function expandSeries(series: Schedule, rule: RecurrenceRule, range: DateRange):
 
 /** Turns stored schedules into what happens in `range`: series unfolded, exceptions applied. */
 export function expandSchedules(stored: Schedule[], range: DateRange): Schedule[] {
+  // Counting occurrences up to an invalid date would never end.
+  if (Number.isNaN(range.start.getTime()) || Number.isNaN(range.end.getTime())) return []
   const replaced = new Set(
     stored
       .filter((s) => s.recurringScheduleId)
@@ -112,10 +120,11 @@ export function expandSchedules(stored: Schedule[], range: DateRange): Schedule[
         ({ id, originalDate }) => !replaced.has(`${id}|${originalDate}`)
       )
     })
-    .filter(
-      ({ startDatetime, endDatetime }) =>
-        new Date(startDatetime) < range.end && new Date(endDatetime) >= range.start
-    )
+    .filter(({ startDatetime, endDatetime }) => {
+      const start = new Date(startDatetime)
+      // Ends are exclusive, except that a schedule without a length is still somewhere.
+      return start < range.end && (start >= range.start || new Date(endDatetime) > range.start)
+    })
     .sort((a, b) => new Date(a.startDatetime).getTime() - new Date(b.startDatetime).getTime())
 }
 

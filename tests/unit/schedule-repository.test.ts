@@ -1,8 +1,10 @@
+import { ScheduleUpdate } from '@/domain/schedule/entities/Schedule'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 
-const { insert, row } = vi.hoisted(() => ({
+const { insert, update, row } = vi.hoisted(() => ({
   insert: vi.fn(),
+  update: vi.fn(),
   row: {} as Record<string, unknown>,
 }))
 
@@ -15,6 +17,10 @@ vi.mock('@/infrastructure/supabase/client', () => {
           insert(values)
           return { select: () => ({ single }) }
         },
+        update: (values: unknown) => {
+          update(values)
+          return { eq: () => ({ select: () => ({ single }) }) }
+        },
         select: () => ({ eq: () => ({ single }) }),
       }),
     },
@@ -24,6 +30,7 @@ vi.mock('@/infrastructure/supabase/client', () => {
 describe('all-day schedules in another time zone', () => {
   beforeEach(() => {
     insert.mockClear()
+    update.mockClear()
     for (const key of Object.keys(row)) delete row[key]
   })
 
@@ -61,5 +68,30 @@ describe('all-day schedules in another time zone', () => {
     })
     const { data } = await new SupabaseScheduleRepository().findById('old')
     expect(data?.startDatetime).toBe('2026-12-28T15:00:00+00:00')
+  })
+
+  const day = (date: number) => new Date(2027, 0, date).toISOString()
+
+  it('moves the stored days together with the instants', async () => {
+    await new SupabaseScheduleRepository().update('trip', {
+      startDatetime: day(8),
+      endDatetime: day(9),
+      isAllDay: true,
+    })
+    expect(update.mock.calls[0][0]).toMatchObject({
+      start_datetime: day(8),
+      start_date: '2027-01-08',
+      end_date: '2027-01-09',
+    })
+  })
+
+  it.each([
+    ['only the times', { startDatetime: day(8), endDatetime: day(9) }],
+    ['only the flag', { isAllDay: true }],
+    ['a date that is not one', { startDatetime: 'x', endDatetime: day(9), isAllDay: true }],
+  ])('refuses to change %s', async (_, changes) => {
+    const result = await new SupabaseScheduleRepository().update('trip', changes as ScheduleUpdate)
+    expect(result.error).toContain('날짜와 시간')
+    expect(update).not.toHaveBeenCalled()
   })
 })

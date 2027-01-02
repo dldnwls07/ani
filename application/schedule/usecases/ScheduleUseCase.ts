@@ -1,11 +1,40 @@
 // ============================================================
 // ScheduleUseCase - Schedule CRUD use cases (Pure Application layer)
 // ============================================================
-import { Schedule } from '@/domain/schedule/entities/Schedule'
+import {
+  NewSchedule,
+  OccurrenceUpdate,
+  Schedule,
+  ScheduleUpdate,
+} from '@/domain/schedule/entities/Schedule'
 import { reframeAttendee } from '@/domain/schedule/utils/attendee'
-import { expandSchedules } from '@/domain/schedule/utils/recurrence'
+import { expandSchedules, isOccurrence } from '@/domain/schedule/utils/recurrence'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
+
+/** Callers can hold wider objects than the type says, so what the series decides is left out here. */
+function pickOccurrenceChanges({
+  title,
+  description,
+  locationData,
+  attendee,
+  timeZone,
+  isCancelled,
+  ...rest
+}: OccurrenceUpdate): OccurrenceUpdate {
+  const times =
+    rest.startDatetime === undefined
+      ? {}
+      : {
+          startDatetime: rest.startDatetime,
+          endDatetime: rest.endDatetime,
+          isAllDay: rest.isAllDay,
+        }
+  const changes = { title, description, locationData, attendee, timeZone, isCancelled, ...times }
+  return Object.fromEntries(
+    Object.entries(changes).filter(([, value]) => value !== undefined)
+  ) as OccurrenceUpdate
+}
 
 export class ScheduleUseCase {
   constructor(private readonly scheduleRepository: IScheduleRepository) {}
@@ -15,14 +44,12 @@ export class ScheduleUseCase {
     return { data: data && expandSchedules(data, range), error }
   }
 
-  async createSchedule(
-    schedule: Omit<Schedule, 'id' | 'createdAt' | 'updatedAt'>
-  ): Promise<Result<Schedule>> {
+  async createSchedule(schedule: NewSchedule): Promise<Result<Schedule>> {
     return this.scheduleRepository.create(schedule)
   }
 
-  async updateSchedule(id: UUID, data: Partial<Schedule>): Promise<Result<Schedule>> {
-    return this.scheduleRepository.update(id, data)
+  async updateSchedule(id: UUID, changes: ScheduleUpdate): Promise<Result<Schedule>> {
+    return this.scheduleRepository.update(id, changes)
   }
 
   async deleteSchedule(id: UUID): Promise<Result<void>> {
@@ -38,10 +65,14 @@ export class ScheduleUseCase {
   async updateOccurrence(
     occurrence: Schedule,
     userId: UUID,
-    changes: Partial<Schedule>
+    changes: OccurrenceUpdate
   ): Promise<Result<Schedule>> {
+    if (!isOccurrence(occurrence)) {
+      return { data: null, error: '반복 일정의 하루만 따로 바꿀 수 있습니다.' }
+    }
+    const allowed = pickOccurrenceChanges(changes)
     if (occurrence.recurringScheduleId) {
-      return this.scheduleRepository.update(occurrence.id, changes)
+      return this.scheduleRepository.update(occurrence.id, allowed)
     }
     return this.scheduleRepository.create({
       coupleId: occurrence.coupleId,
@@ -53,7 +84,7 @@ export class ScheduleUseCase {
       locationData: occurrence.locationData,
       timeZone: occurrence.timeZone,
       attendee: reframeAttendee(occurrence.attendee, occurrence.creatorId === userId),
-      ...changes,
+      ...allowed,
       // An occurrence is as private as its series. The database enforces it as well.
       scheduleType: occurrence.scheduleType,
       creatorId: userId,

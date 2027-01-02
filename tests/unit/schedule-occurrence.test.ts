@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
-import { Schedule } from '@/domain/schedule/entities/Schedule'
+import { OccurrenceUpdate, Schedule } from '@/domain/schedule/entities/Schedule'
 import { getAttendeeForViewer, toStoredAttendee } from '@/domain/schedule/utils/attendee'
 import { MockScheduleRepository } from '@/infrastructure/mock/repositories/MockScheduleRepository'
 
@@ -43,8 +43,43 @@ describe('changing one occurrence', () => {
   it('stays private with its series', async () => {
     const { useCase, load } = await setup('PRIVATE')
     const [first] = await load()
-    const { data } = await useCase.updateOccurrence(first, 'a', { scheduleType: 'SHARED' })
-    expect(data?.scheduleType).toBe('PRIVATE')
+    const wider = { scheduleType: 'SHARED' } as OccurrenceUpdate
+    expect((await useCase.updateOccurrence(first, 'a', wider)).data?.scheduleType).toBe('PRIVATE')
+  })
+
+  it('ignores changes to what the series decides, on the first edit and on later ones', async () => {
+    const { useCase, load } = await setup('PRIVATE')
+    const tampered = {
+      title: 'moved',
+      coupleId: 'other',
+      creatorId: 'other',
+      scheduleType: 'SHARED',
+      recurrenceRule: 'FREQ=DAILY',
+      recurringScheduleId: 'other',
+      originalDate: '2030-01-01',
+    } as OccurrenceUpdate
+    const expected = {
+      title: 'moved',
+      coupleId: 'c',
+      creatorId: 'a',
+      scheduleType: 'PRIVATE',
+      recurringScheduleId: (await load())[0].id,
+      originalDate: '2027-01-05',
+    }
+    for (let edit = 0; edit < 2; edit++) {
+      const [first] = await load()
+      const { data } = await useCase.updateOccurrence(first, 'a', tampered)
+      expect(data).toMatchObject(expected)
+      expect(data?.recurrenceRule).toBeUndefined()
+    }
+  })
+
+  it('refuses a schedule that does not repeat', async () => {
+    const { useCase, load } = await setup()
+    const single = { ...(await load())[0], recurrenceRule: null, originalDate: null }
+    const { data, error } = await useCase.updateOccurrence(single, 'a', { title: 'moved' })
+    expect(data).toBeNull()
+    expect(error).toContain('반복 일정')
   })
 
   it('keeps the person when the partner edits it', async () => {

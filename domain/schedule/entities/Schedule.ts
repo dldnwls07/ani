@@ -36,3 +36,19 @@ export interface Schedule extends BaseEntity {
   originalDate?: string | null
   isCancelled?: boolean
 }
+
+export type NewSchedule = Omit<Schedule, 'id' | 'createdAt' | 'updatedAt'>
+
+type ScheduleTimes = Pick<Schedule, 'startDatetime' | 'endDatetime' | 'isAllDay'>
+
+/** Times and the all-day flag only change together: the stored days are derived from all three. */
+type NewTimes = ScheduleTimes | { [Key in keyof ScheduleTimes]?: never }
+
+/** What may change on one occurrence. Its couple, privacy and day belong to the series. */
+export type OccurrenceUpdate = NewTimes &
+  Partial<
+    Pick<Schedule, 'title' | 'description' | 'locationData' | 'attendee' | 'timeZone' | 'isCancelled'>
+  >
+
+export type ScheduleUpdate = OccurrenceUpdate &
+  Partial<Pick<Schedule, 'scheduleType' | 'recurrenceRule'>>

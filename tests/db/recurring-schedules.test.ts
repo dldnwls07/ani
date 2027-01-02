@@ -87,6 +87,19 @@ describe('recurring schedules', () => {
     expect(await titlesSeenBy(USER_A)).toEqual([])
   })
 
+  it('adds occurrences only to a schedule that repeats', async () => {
+    await runAs(db, USER_A, insertSeries('SHARED'))
+    await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-05'))
+    await runAs(db, USER_A, `UPDATE schedules SET recurrence_rule = NULL WHERE id = '${SERIES}'`)
+    const added = await runAs(db, USER_A, insertOccurrence(USER_A, '2027-01-12'))
+    expect(added).toMatchObject({ ok: false, error: expect.stringContaining('not found') })
+
+    // The occurrence from before still follows its schedule.
+    const hide = `UPDATE schedules SET schedule_type = 'PRIVATE' WHERE id = '${SERIES}'`
+    expect(await runAs(db, USER_A, hide)).toMatchObject({ ok: true, affected: 1 })
+    expect(await titlesSeenBy(USER_B)).toEqual([])
+  })
+
   it('rejects rules and dates the app cannot read', async () => {
     await runAs(db, USER_A, insertSeries('SHARED'))
     const set = (change: string) =>

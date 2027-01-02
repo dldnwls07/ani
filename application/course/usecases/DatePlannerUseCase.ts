@@ -13,7 +13,6 @@ import type {
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { expandSchedules } from '@/domain/schedule/utils/recurrence'
-import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { IApiClient } from '@/domain/shared/ports/IApiClient'
 import { parseLocalDateString } from '@/domain/shared/localDate'
 import { UUID, Result } from '@/domain/shared/types'
@@ -74,9 +73,7 @@ export class DatePlannerUseCase {
     }
 
     const { data, error } = await this.apiClient.post<{ data?: Recommendation }>('/api/date-planner', {
-      schedules: expandSchedules(schedules.data ?? [], dayRange)
-        .filter((s) => doesScheduleOverlapDay(s, day))
-        .map(toBusyTime),
+      schedules: expandSchedules(schedules.data ?? [], dayRange).map(toBusyTime),
       wishlists: (wishlist.data ?? []).slice(0, MAX_WISHLIST_HINTS),
       targetDate,
       timezoneOffset: day.getTimezoneOffset(),

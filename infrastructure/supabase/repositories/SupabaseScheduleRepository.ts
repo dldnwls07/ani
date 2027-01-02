@@ -2,9 +2,11 @@ import { supabaseBrowser } from '../client'
 import { addDays, format } from 'date-fns'
 import {
   LocationData,
+  NewSchedule,
   Schedule,
   ScheduleAttendee,
   ScheduleType,
+  ScheduleUpdate,
 } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { parseLocalDateString } from '@/domain/shared/localDate'
@@ -37,6 +39,15 @@ interface ScheduleRow {
 function dayOrInstant(day: string | null, instant: string): string {
   const midnight = day ? parseLocalDateString(day) : null
   return midnight ? midnight.toISOString() : instant
+}
+
+const INVALID_TIMES = '일정의 날짜와 시간을 다시 확인해 주세요.'
+
+/** Half a change of the times would leave the stored days and instants telling different stories. */
+function hasUsableTimes({ startDatetime, endDatetime, isAllDay }: Partial<Schedule>): boolean {
+  if (startDatetime === undefined && endDatetime === undefined && isAllDay === undefined) return true
+  if (!startDatetime || !endDatetime || isAllDay === undefined) return false
+  return !Number.isNaN(Date.parse(startDatetime)) && !Number.isNaN(Date.parse(endDatetime))
 }
 
 function toRow(data: Partial<Schedule>): Record<string, unknown> {
@@ -89,20 +100,6 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
     }
   }
 
-  async findByCoupleId(coupleId: UUID): Promise<Result<Schedule[]>> {
-    const { data, error } = await supabaseBrowser
-      .from('schedules')
-      .select('*')
-      .eq('couple_id', coupleId)
-      .order('start_datetime', { ascending: true })
-
-    if (error) return { data: null, error: error.message }
-    return {
-      data: ((data ?? []) as ScheduleRow[]).map((row) => this.mapToEntity(row)),
-      error: null,
-    }
-  }
-
   async findById(id: UUID): Promise<Result<Schedule>> {
     const { data, error } = await supabaseBrowser.from('schedules').select('*').eq('id', id).single()
 
@@ -130,9 +127,8 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
     }
   }
 
-  async create(
-    schedule: Omit<Schedule, 'id' | 'createdAt' | 'updatedAt'>
-  ): Promise<Result<Schedule>> {
+  async create(schedule: NewSchedule): Promise<Result<Schedule>> {
+    if (!hasUsableTimes(schedule)) return { data: null, error: INVALID_TIMES }
     const { data, error } = await supabaseBrowser
       .from('schedules')
       .insert(toRow(schedule))
@@ -143,10 +139,11 @@ export class SupabaseScheduleRepository implements IScheduleRepository {
     return { data: this.mapToEntity(data as ScheduleRow), error: null }
   }
 
-  async update(id: UUID, data: Partial<Schedule>): Promise<Result<Schedule>> {
+  async update(id: UUID, changes: ScheduleUpdate): Promise<Result<Schedule>> {
+    if (!hasUsableTimes(changes)) return { data: null, error: INVALID_TIMES }
     const { data: updated, error } = await supabaseBrowser
       .from('schedules')
-      .update({ ...toRow(data), updated_at: new Date().toISOString() })
+      .update({ ...toRow(changes), updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single()
