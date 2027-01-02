@@ -217,7 +217,7 @@
 - [x] 운영 DB에 `20270103140000_map_pref_and_survey_other.sql` 적용·검증 완료 (2027-01-02, `schema_migrations` 기록 포함)
 - [x] Cloud Run API 서버 재배포 완료 (2027-01-02, `couple-calendar-api-00002-nk7`, `/api/date-planner`·`/api/date-planner/swap`·`/api/places/nearby` 반영)
 - [x] 노션 14개 페이지 전체를 현재 코드(`main 2d4945e`)·운영 DB·Cloud Run 기준으로 비교·최신화 (2027-01-02)
-- [ ] Figma에 반영: Phase 23~25 신규·개편 화면 (Figma MCP 연결 환경에서 반영 필요)
+- [x] Figma에 반영: Phase 23~26 신규·개편 화면, 새 부품, 일정 색 6개 (2027-01-02, 파일 버전 `Phase 23~26 반영`)
 - [ ] 소유자 확인: 실기기에서 회원가입·닉네임·설정 선호 지도, 설문 탭 UI·기타 입력, 선호 지도 링크 확인
 
 ### Phase 26: 이모지 제거, 비밀번호 UX 개선 및 설문·시간 피커 다듬기 (2027-01-02)
