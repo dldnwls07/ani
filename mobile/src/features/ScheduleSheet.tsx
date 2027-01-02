@@ -139,7 +139,7 @@ function MoreFields({ form }: Pick<ScheduleSheetProps, 'form'>) {
       {form.canChangePrivacy && (
         <SwitchRow
           label="나만 보기"
-          hint="상대에게 숨겨요"
+          hint="상대에게는 빈 시간으로 보여요"
           value={form.isPrivate}
           onToggle={form.togglePrivate}
         />

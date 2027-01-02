@@ -11,7 +11,6 @@ import {
   RecurrenceRule,
 } from '@/domain/schedule/utils/recurrence'
 import {
-  getDefaultRange,
   toEditableRange,
   toStoredRange,
 } from '@/domain/schedule/utils/scheduleDate'
@@ -32,13 +31,13 @@ export interface ScheduleFields {
   readonly recurrence: RecurrenceRule | null
 }
 
-export const emptyFields = (day: Date): ScheduleFields => ({
+export const emptyFields = (range: DateRange): ScheduleFields => ({
   title: '',
   location: '',
   notes: '',
   isAllDay: false,
   isPrivate: false,
-  range: getDefaultRange(day),
+  range,
   attendee: 'BOTH',
   recurrence: null,
 })

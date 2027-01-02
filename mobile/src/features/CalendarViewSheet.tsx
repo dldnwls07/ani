@@ -9,6 +9,7 @@ import { colors, formRow, space } from '../ui/theme'
 export const CALENDAR_VIEWS: Record<CalendarView, string> = {
   month: '월',
   week: '주',
+  day: '일',
   agenda: '목록',
 }
 

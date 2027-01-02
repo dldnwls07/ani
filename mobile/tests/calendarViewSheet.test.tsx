@@ -14,11 +14,12 @@ it('marks the current view, then applies another one and closes', async () => {
   expect(options.map((option) => option.props.accessibilityLabel)).toEqual([
     '월',
     '주',
+    '일',
     '목록',
   ])
-  expect(options.map((option) => option.props.accessibilityState.checked)).toEqual([false, true, false])
+  expect(options.map((option) => option.props.accessibilityState.checked)).toEqual([false, true, false, false])
 
-  await fireEvent.press(options[2])
+  await fireEvent.press(options[3])
   expect(onSelect).toHaveBeenCalledWith('agenda')
   expect(onClose).toHaveBeenCalledTimes(1)
 })

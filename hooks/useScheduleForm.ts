@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { format } from 'date-fns'
+import { addHours, format } from 'date-fns'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { AttendeeForViewer } from '@/domain/schedule/utils/attendee'
 import { isOccurrence, RecurrenceRule } from '@/domain/schedule/utils/recurrence'
 import {
+  getDefaultRange,
   withEndDate,
   withEndTime,
   withStartDate,
@@ -36,7 +37,7 @@ export function useScheduleForm(selectedDate: Date) {
   const [opened, setOpened] = useState<Schedule | null>(null)
   const [series, setSeries] = useState<Schedule | null>(null)
   const [scope, setScope] = useState<EditScope>('occurrence')
-  const [fields, setFields] = useState(() => emptyFields(selectedDate))
+  const [fields, setFields] = useState(() => emptyFields(getDefaultRange(selectedDate)))
   const [pending, setPending] = useState<'save' | 'remove' | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** Changes whenever the sheet opens or closes, so an answer for an earlier schedule is dropped. */
@@ -61,12 +62,12 @@ export function useScheduleForm(selectedDate: Date) {
   const owner = canChooseScope ? series : opened
   const canDelete = owner !== null && owner.creatorId === userId
 
-  const show = (schedule: Schedule | null) => {
+  const show = (schedule: Schedule | null, range = getDefaultRange(selectedDate)) => {
     visit.current += 1
     setOpened(schedule)
     setSeries(null)
     setScope('occurrence')
-    const shown = schedule ? toFields(schedule, userId) : emptyFields(selectedDate)
+    const shown = schedule ? toFields(schedule, userId) : emptyFields(range)
     setFields(shown)
     setShowsMore(usesMore(shown))
     setError(null)
@@ -168,6 +169,8 @@ export function useScheduleForm(selectedDate: Date) {
   return {
     isOpen,
     openAdd: () => show(null),
+    /** A new schedule of an hour, for a tap on the timetable. */
+    openAddAt: (start: Date) => show(null, { start, end: addHours(start, 1) }),
     openEdit,
     close,
     editing,
