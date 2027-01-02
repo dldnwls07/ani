@@ -2,7 +2,7 @@
 // PlaceSearchUseCase - Places straight from the map services (Pure Application layer)
 // ============================================================
 import type { CourseFood } from '@/domain/course/entities/CourseAnswers'
-import type { Place, PlaceKind } from '@/domain/course/entities/DateCourse'
+import { MAX_PLACE_QUERY_LENGTH, type Place, type PlaceKind } from '@/domain/course/entities/DateCourse'
 import type { IApiClient } from '@/domain/shared/ports/IApiClient'
 import type { Result } from '@/domain/shared/types'
 
@@ -11,6 +11,15 @@ export class PlaceSearchUseCase {
 
   findNearby(area: string, kind: PlaceKind, foods: readonly CourseFood[]): Promise<Result<readonly Place[]>> {
     return this.request('/api/places/nearby', { area, kind, foods })
+  }
+
+  search(query: string): Promise<Result<readonly Place[]>> {
+    const trimmed = query.replace(/\s+/g, ' ').trim()
+    if (!trimmed) return Promise.resolve({ data: [], error: null })
+    if (trimmed.length > MAX_PLACE_QUERY_LENGTH) {
+      return Promise.resolve({ data: null, error: '검색어가 너무 깁니다.' })
+    }
+    return this.request('/api/places/search', { query: trimmed })
   }
 
   /** In the order of the names, with null for the ones not on the map. */

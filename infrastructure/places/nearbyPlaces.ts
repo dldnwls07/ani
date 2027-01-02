@@ -5,6 +5,7 @@ import { keepOneArea } from '@/infrastructure/places/courseArea'
 import {
   deduplicatePlaceResults,
   PlaceResult,
+  ProviderSearchOutcome,
   searchKakao,
   searchNaver,
   toPlace,
@@ -28,6 +29,18 @@ function getKeywords(kind: PlaceKind, foods: CourseFood[]): string[] {
   return meals.length > 0 ? meals.map((food) => COURSE_LABELS.foods[food]) : ['맛집']
 }
 
+/** Merges outcomes from the map services. Null means none could answer, empty means none matched. */
+function collectPlaces(answers: readonly (ProviderSearchOutcome | null)[]): PlaceResult[] | null {
+  const outcomes = answers.filter((outcome) => outcome !== null)
+  if (outcomes.every(({ results }) => results.length === 0)) {
+    return outcomes.length === 0 || outcomes.some(({ failed }) => failed) ? null : []
+  }
+  return outcomes.reduce<PlaceResult[]>(
+    (all, { results }) => deduplicatePlaceResults(all, results),
+    []
+  )
+}
+
 /** What the map services find in an area, shown as it is. Null when neither could be asked. */
 export async function findNearbyPlaces(
   area: string,
@@ -40,16 +53,20 @@ export async function findNearbyPlaces(
       searchKakao(keyword, area),
     ])
   )
-  const outcomes = answers.filter((outcome) => outcome !== null)
-  if (outcomes.every(({ results }) => results.length === 0)) {
-    return outcomes.length === 0 || outcomes.some(({ failed }) => failed) ? null : []
-  }
-  const found = outcomes.reduce<PlaceResult[]>(
-    (all, { results }) => deduplicatePlaceResults(all, results),
-    []
-  )
+  const found = collectPlaces(answers)
+  if (found === null) return null
   const ofKind = found.filter(({ category }) => CATEGORY_PATTERNS[kind].test(category ?? ''))
   return keepOneArea(ofKind, area).slice(0, MAX_PLACES).map(toPlace)
+}
+
+/**
+ * Free-text search on the map services, shown as it is. Kakao goes first so its direct map links
+ * are kept when both services know the same place. Null when neither could be asked.
+ */
+export async function searchPlaces(query: string): Promise<Place[] | null> {
+  const found = collectPlaces(await Promise.all([searchKakao(query), searchNaver(query)]))
+  if (found === null) return null
+  return found.filter(({ name }) => name !== '').slice(0, MAX_PLACES).map(toPlace)
 }
 
 /**
