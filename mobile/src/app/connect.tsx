@@ -70,14 +70,14 @@ function CreateCode({ connect }: { connect: Connect }) {
   return (
     <View style={styles.form}>
       <DatePickerField
-        label="처음 만난 날 (선택)"
-        optional
+        label="처음 만난 날"
         maximumDate={new Date()}
         value={connectionDate}
         onChange={connect.setConnectionDate}
       />
       <Button
         label="초대 코드 만들기"
+        disabled={!connect.canCreate}
         loading={connect.loading}
         onPress={() => void connect.createCode()}
       />

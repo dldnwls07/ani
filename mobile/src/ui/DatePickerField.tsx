@@ -5,7 +5,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { Icon } from './Icon'
-import { Button, IconButton, Txt } from './primitives'
+import { Button, Txt } from './primitives'
 import { Sheet, useSheetBottomPadding } from './Sheet'
 import { colors, radius, space } from './theme'
 import { Touchable } from './Touchable'
@@ -14,7 +14,6 @@ interface DatePickerFieldProps {
   label: string
   value: string
   onChange: (value: string) => void
-  optional?: boolean
   minimumDate?: Date
   maximumDate?: Date
 }
@@ -27,7 +26,6 @@ export function DatePickerField({
   label,
   value,
   onChange,
-  optional = false,
   minimumDate,
   maximumDate,
 }: DatePickerFieldProps) {
@@ -62,11 +60,6 @@ export function DatePickerField({
     setOpen(false)
   }
 
-  const handleClear = () => {
-    onChange('')
-    setOpen(false)
-  }
-
   return (
     <View style={styles.field}>
       <Txt variant="labelMd">{label}</Txt>
@@ -88,17 +81,6 @@ export function DatePickerField({
             {displayText}
           </Txt>
         </Touchable>
-        {optional && Boolean(value) && (
-          <IconButton
-            icon="close"
-            label={`${label} 지우기`}
-            size={32}
-            iconSize={15}
-            color={colors.inkSoft}
-            onPress={handleClear}
-            style={styles.clearButton}
-          />
-        )}
       </View>
 
       {Platform.OS === 'android' && open && (
@@ -129,9 +111,6 @@ export function DatePickerField({
             />
           </View>
           <View style={[styles.footer, { paddingBottom: bottomPadding }]}>
-            {optional && (
-              <Button kind="outline" label="지우기" onPress={handleClear} />
-            )}
             <Button
               kind="charcoal"
               label="확인"
@@ -167,10 +146,6 @@ const styles = StyleSheet.create({
     paddingRight: space.md,
   },
   valueText: { flex: 1 },
-  clearButton: {
-    marginRight: space.xs,
-    borderRadius: radius.full,
-  },
   pickerWrap: {
     alignItems: 'center',
     justifyContent: 'center',

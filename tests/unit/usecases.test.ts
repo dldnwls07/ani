@@ -121,6 +121,12 @@ describe('CoupleUseCase', () => {
     expect(matched.error).toBeNull()
     expect(matched.data).toBe(created.data!.coupleId)
 
+    for (const date of ['', '2026-02-30']) {
+      const undated = await useCase.createCouple('00000000-0000-0000-0000-000000000002', date)
+      expect(undated.data).toBeNull()
+      expect(undated.error).toBeTruthy()
+    }
+
     const invalid = await useCase.matchCouple('bad')
     expect(invalid.data).toBeNull()
     expect(invalid.error).toBeTruthy()
