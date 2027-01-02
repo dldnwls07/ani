@@ -127,9 +127,6 @@ describe('POST /api/date-planner', () => {
     setCourseQuotaForTesting(null)
     setTokenVerifierForTesting(null)
     vi.useRealTimers()
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
   })
 
   describe('before any paid call', () => {

@@ -18,7 +18,6 @@ describe('searchNaver (NAVER API HUB)', () => {
     else process.env.NAVER_CLIENT_ID = originalClientId
     if (originalClientSecret === undefined) delete process.env.NAVER_CLIENT_SECRET
     else process.env.NAVER_CLIENT_SECRET = originalClientSecret
-    vi.restoreAllMocks()
   })
 
   it('calls NAVER API HUB local search endpoint with NCP headers and links to Naver Map instead of the business website', async () => {

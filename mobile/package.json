@@ -54,8 +54,10 @@
   "jest": {
     "preset": "jest-expo",
     "testMatch": [
-      "<rootDir>/tests/**/*.test.tsx"
+      "<rootDir>/tests/**/*.test.{ts,tsx}"
     ],
+    "clearMocks": true,
+    "restoreMocks": true,
     "moduleNameMapper": {
       "^react$": "<rootDir>/node_modules/react",
       "^react/(.*)$": "<rootDir>/node_modules/react/$1",

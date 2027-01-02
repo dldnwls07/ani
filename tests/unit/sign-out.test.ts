@@ -1,8 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { configureRuntime } from '@/infrastructure/config/runtime'
 import { SupabaseAuthRepository } from '@/infrastructure/supabase/repositories/SupabaseAuthRepository'
-
-afterEach(() => vi.unstubAllGlobals())
 
 // useSignOut keeps the user signed in on this error; the saved session is still there.
 it('reports a failed sign-out while the session is still stored', async () => {

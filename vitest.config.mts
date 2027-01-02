@@ -6,6 +6,10 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     exclude: ['node_modules', '.next', '.worktrees'],
+    // Mocks, globals and env vars never leak into the next test.
+    restoreMocks: true,
+    unstubGlobals: true,
+    unstubEnvs: true,
   },
   resolve: {
     alias: {

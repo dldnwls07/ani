@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SupabaseScheduleRepository } from '@/infrastructure/supabase/repositories/SupabaseScheduleRepository'
 
 const { insert, row } = vi.hoisted(() => ({
@@ -21,16 +21,15 @@ vi.mock('@/infrastructure/supabase/client', () => {
   }
 })
 
-const originalZone = process.env.TZ
-
 describe('all-day schedules in another time zone', () => {
-  afterEach(() => {
-    process.env.TZ = originalZone
+  beforeEach(() => {
+    insert.mockClear()
+    for (const key of Object.keys(row)) delete row[key]
   })
 
   it('saves calendar days and shows the same days elsewhere', async () => {
     const repository = new SupabaseScheduleRepository()
-    process.env.TZ = 'Asia/Seoul'
+    vi.stubEnv('TZ', 'Asia/Seoul')
     const start = new Date(2027, 0, 5).toISOString()
     const end = new Date(2027, 0, 7).toISOString()
     await repository.create({
@@ -45,7 +44,7 @@ describe('all-day schedules in another time zone', () => {
     const saved = insert.mock.calls[0][0]
     expect(saved).toMatchObject({ start_date: '2027-01-05', end_date: '2027-01-07' })
 
-    process.env.TZ = 'America/Los_Angeles'
+    vi.stubEnv('TZ', 'America/Los_Angeles')
     Object.assign(row, saved)
     const { data } = await repository.findById('trip')
     expect(data && new Date(data.startDatetime)).toEqual(new Date(2027, 0, 5))

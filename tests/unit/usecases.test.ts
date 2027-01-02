@@ -7,6 +7,7 @@ import { IWishlistRepository } from '@/domain/wishlist/repositories/IWishlistRep
 import { MockAuthRepository } from '@/infrastructure/mock/repositories/MockAuthRepository'
 import { MockCoupleRepository } from '@/infrastructure/mock/repositories/MockCoupleRepository'
 import { MockWishlistRepository } from '@/infrastructure/mock/repositories/MockWishlistRepository'
+import { configureRuntime } from '@/infrastructure/config/runtime'
 import { supabaseBrowser } from '@/infrastructure/supabase/client'
 
 describe('WishlistUseCase', () => {
@@ -116,19 +117,10 @@ describe('CoupleUseCase', () => {
 })
 
 describe('supabaseBrowser lazy initialization', () => {
-  it('allows module import without env vars and throws only on actual client access', () => {
-    const originalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const originalKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL
-    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-    try {
-      expect(supabaseBrowser).toBeDefined()
-      expect((supabaseBrowser as unknown as { then?: unknown }).then).toBeUndefined()
-      expect(() => supabaseBrowser.auth).toThrow(/Supabase 환경 변수가 없습니다/)
-    } finally {
-      if (originalUrl !== undefined) process.env.NEXT_PUBLIC_SUPABASE_URL = originalUrl
-      if (originalKey !== undefined) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = originalKey
-    }
+  it('allows module import without configuration and throws only on actual client access', () => {
+    configureRuntime({ supabaseUrl: undefined, supabaseAnonKey: undefined })
+    expect(supabaseBrowser).toBeDefined()
+    expect((supabaseBrowser as unknown as { then?: unknown }).then).toBeUndefined()
+    expect(() => supabaseBrowser.auth).toThrow(/Supabase 환경 변수가 없습니다/)
   })
 })

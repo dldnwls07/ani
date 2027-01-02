@@ -294,7 +294,6 @@ describe('refreshSessionStores', () => {
 
     expect(await pending).toEqual({ status: 'stale' })
     expect(useAuthStore.getState().needsNickname).toBe(false)
-    vi.restoreAllMocks()
   })
 })
 

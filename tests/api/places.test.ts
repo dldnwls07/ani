@@ -50,9 +50,6 @@ describe('places from the map services', () => {
   })
   afterEach(() => {
     setTokenVerifierForTesting(null)
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
   })
 
   it('lists places of the area for the food they chose', async () => {

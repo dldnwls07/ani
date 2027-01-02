@@ -26,7 +26,6 @@ function stubFetch(status: number, payload: unknown) {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals()
   configureRuntime({ apiBaseUrl: '' })
 })
 

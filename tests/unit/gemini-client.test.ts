@@ -37,9 +37,6 @@ describe('generateGeminiText model fallback', () => {
   afterEach(() => {
     resetGeminiFallbackForTesting()
     vi.useRealTimers()
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
-    vi.restoreAllMocks()
   })
 
   it('stays on the primary model while it works', async () => {
@@ -103,7 +100,5 @@ describe('stripEmoji', () => {
     })
     await expect(generateGeminiText({ contents: 'hi', timeoutMs: 15_000 })).resolves.toBe('안녕하세요')
     expect(body).toContain('이모지')
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
   })
 })

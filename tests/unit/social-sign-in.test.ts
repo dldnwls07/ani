@@ -29,15 +29,19 @@ describe('SupabaseAuthRepository social sign-in', () => {
     user: { id: 'u-1', email: 'relay@example.com', user_metadata: {} },
   }
 
-  beforeEach(() =>
+  // No test reaches the network: an empty settings reply leaves every provider on.
+  const offline = async () => Response.json({})
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', offline)
     configureRuntime({
       supabaseUrl: 'http://localhost:1',
       supabaseAnonKey: 'test',
       oauthRedirectUrl: 'couplecalendar://auth/callback',
     })
-  )
+  })
   afterEach(async () => {
-    vi.unstubAllGlobals()
+    vi.stubGlobal('fetch', offline)
     await supabaseBrowser.auth.signOut({ scope: 'local' }).catch(() => undefined)
   })
 
