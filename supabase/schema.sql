@@ -1097,3 +1097,6 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.external_events;
   END IF;
 END $$;
+
+CREATE INDEX IF NOT EXISTS schedules_couple_start_idx
+  ON public.schedules (couple_id, start_datetime);

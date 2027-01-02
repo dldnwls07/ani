@@ -36,7 +36,7 @@ export function parseTimeParts(time: string): { hours: number; minutes: number }
   return { hours, minutes }
 }
 
-function formatClock(hours: number, minutes: number): string {
+export function formatClock(hours: number, minutes: number): string {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
@@ -46,9 +46,12 @@ export function getNextHalfHour(now: Date = new Date()): string {
     : formatClock((now.getHours() + 1) % 24, 0)
 }
 
-/** Every half hour of the day, 00:00 to 23:30. */
-export const HALF_HOUR_OPTIONS: readonly string[] = Array.from({ length: 48 }, (_, i) =>
-  formatClock(Math.floor(i / 2), (i % 2) * 30)
+/** Hours 00 to 23 and minutes 00 to 55 in 5-minute steps. */
+export const HOUR_OPTIONS: readonly string[] = Array.from({ length: 24 }, (_, hour) =>
+  String(hour).padStart(2, '0')
+)
+export const FIVE_MINUTE_OPTIONS: readonly string[] = Array.from({ length: 12 }, (_, step) =>
+  String(step * 5).padStart(2, '0')
 )
 
 /** Start and end on `day`. Without a usable end time it lasts an hour; an earlier end is the next day. */

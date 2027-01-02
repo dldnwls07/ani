@@ -23,3 +23,22 @@ it('marks the current view, then applies another one and closes', async () => {
   expect(onSelect).toHaveBeenCalledWith('agenda')
   expect(onClose).toHaveBeenCalledTimes(1)
 })
+
+it('selects an attendee filter when provided', async () => {
+  const onSelectAttendeeFilter = jest.fn()
+  const onClose = jest.fn()
+  await render(
+    <CalendarViewSheet
+      visible
+      value="month"
+      onSelect={jest.fn()}
+      attendeeFilter="ALL"
+      onSelectAttendeeFilter={onSelectAttendeeFilter}
+      onClose={onClose}
+    />
+  )
+
+  await fireEvent.press(screen.getByRole('button', { name: '함께' }))
+  expect(onSelectAttendeeFilter).toHaveBeenCalledWith('BOTH')
+  expect(onClose).toHaveBeenCalledTimes(1)
+})

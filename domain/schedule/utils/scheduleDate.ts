@@ -5,6 +5,7 @@
 import {
   addDays,
   addMilliseconds,
+  addMinutes,
   differenceInCalendarDays,
   endOfDay,
   isSameDay,
@@ -80,6 +81,17 @@ export function withStartTime(range: DateRange, time: string): DateRange {
 
 export function withEndDate(range: DateRange, day: Date): DateRange {
   return { ...range, end: addDays(range.end, differenceInCalendarDays(day, range.end)) }
+}
+
+export const DURATION_PRESET_MINUTES = [60, 120, 180] as const
+
+export function getDurationMinutes(range: DateRange): number {
+  return Math.round((range.end.getTime() - range.start.getTime()) / 60_000)
+}
+
+/** Sets the end to `minutes` after the start, crossing midnight naturally. */
+export function withDurationMinutes(range: DateRange, minutes: number): DateRange {
+  return { ...range, end: addMinutes(range.start, minutes) }
 }
 
 /** A schedule shorter than a day ends at the first such time after its start. */

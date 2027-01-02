@@ -78,3 +78,23 @@ it('searches a place, clears it, and keeps the title when going back', async () 
     jest.useRealTimers()
   }
 })
+
+it('picks 5-minute times, applies duration presets, and hides attendee choices for private schedules', async () => {
+  await render(<Harness />)
+  await fireEvent.press(screen.getByText('열기'))
+
+  await fireEvent.press(screen.getByRole('button', { name: /^시작 시간/ }))
+  await fireEvent.press(screen.getByRole('button', { name: '18시' }))
+  await fireEvent.press(screen.getByRole('button', { name: '15분' }))
+  expect(screen.getByRole('button', { name: '시작 시간 18:15' })).toBeOnTheScreen()
+
+  await fireEvent.press(screen.getByRole('button', { name: '2시간' }))
+  expect(screen.getByRole('button', { name: '종료 시간 20:15' })).toBeOnTheScreen()
+
+  expect(screen.getByText('누구 일정')).toBeOnTheScreen()
+  expect(screen.getByRole('tab', { name: '상대' })).toBeOnTheScreen()
+  await fireEvent.press(screen.getByRole('button', { name: '반복 · 알림 · 나만 보기 · 색 · 메모' }))
+  await fireEvent.press(screen.getByRole('switch', { name: /나만 보기/ }))
+  expect(screen.queryByText('누구 일정')).toBeNull()
+  expect(screen.queryByRole('tab', { name: '상대' })).toBeNull()
+})

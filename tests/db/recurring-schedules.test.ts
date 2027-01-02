@@ -51,6 +51,17 @@ describe('recurring schedules', () => {
     }
   })
 
+  it('indexes schedules by couple and start time', async () => {
+    const result = await db.query<{ indexdef: string }>(
+      `SELECT indexdef FROM pg_indexes WHERE tablename = 'schedules' AND indexname = 'schedules_couple_start_idx'`
+    )
+    expect(result.rows).toEqual([
+      {
+        indexdef: expect.stringContaining('(couple_id, start_datetime)'),
+      },
+    ])
+  })
+
   it('stores only the colors the app can show', async () => {
     await runAs(db, USER_A, insertSeries('SHARED'))
     const paint = (color: string) =>

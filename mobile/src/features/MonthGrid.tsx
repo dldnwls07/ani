@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native'
+import { useMemo } from 'react'
+import { PanResponder, StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { useCalendar, type CalendarView } from '@/hooks/useCalendar'
@@ -49,11 +50,29 @@ export function MonthNavigation({ calendar }: { calendar: Calendar }) {
   )
 }
 
+export const SWIPE_EDGE_GUARD = 24
+const SWIPE_CAPTURE_DX = 16
+const SWIPE_DISTANCE = 56
+const SWIPE_VELOCITY = 0.5
+
+/** Keeps left-edge system back gestures and vertical scrolling free from horizontal month swipes. */
+export function shouldCaptureMonthSwipe(x0: number, dx: number, dy: number): boolean {
+  return x0 > SWIPE_EDGE_GUARD && Math.abs(dx) > SWIPE_CAPTURE_DX && Math.abs(dx) > Math.abs(dy) * 1.5
+}
+
+export function getSwipeDirection(dx: number, vx: number): 'next' | 'previous' | null {
+  if (dx <= -SWIPE_DISTANCE || (dx < -SWIPE_CAPTURE_DX && vx <= -SWIPE_VELOCITY)) return 'next'
+  if (dx >= SWIPE_DISTANCE || (dx > SWIPE_CAPTURE_DX && vx >= SWIPE_VELOCITY)) return 'previous'
+  return null
+}
+
 type MonthGridProps = { calendar: Calendar } & (
   | /** Chooses one date. */ { mode: 'picker' }
   | /** The calendar screen, with what is on each day. */ {
       mode: 'bars'
       items: readonly MonthItem[]
+      onSwipePrevious?: () => void
+      onSwipeNext?: () => void
     }
 )
 
@@ -72,14 +91,35 @@ export function getDateColor(day: Date, other: string): string {
 export function MonthGrid(props: MonthGridProps) {
   const { calendar, mode } = props
   const items = props.mode === 'bars' ? props.items : []
+  const onSwipePrevious = props.mode === 'bars' ? props.onSwipePrevious : undefined
+  const onSwipeNext = props.mode === 'bars' ? props.onSwipeNext : undefined
+  const canSwipe = Boolean(onSwipePrevious || onSwipeNext)
   const isPicker = mode === 'picker'
+
+  const swipe = useMemo(
+    () =>
+      canSwipe
+        ? PanResponder.create({
+            onMoveShouldSetPanResponder: (_event, { x0, dx, dy }) =>
+              shouldCaptureMonthSwipe(x0, dx, dy),
+            onPanResponderTerminationRequest: () => false,
+            onPanResponderRelease: (_event, { dx, vx }) => {
+              const direction = getSwipeDirection(dx, vx)
+              if (direction === 'next') onSwipeNext?.()
+              else if (direction === 'previous') onSwipePrevious?.()
+            },
+          })
+        : null,
+    [canSwipe, onSwipeNext, onSwipePrevious]
+  )
+
   const { calendarDays } = calendar
   const weeks = Array.from({ length: calendarDays.length / 7 }, (_, i) =>
     calendarDays.slice(i * 7, i * 7 + 7)
   )
 
   return (
-    <View style={isPicker && styles.picker}>
+    <View style={isPicker && styles.picker} {...(swipe ? swipe.panHandlers : undefined)}>
       <View style={styles.weekdays}>
         {WEEKDAY_LABELS.map((weekday, index) => (
           <Txt

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { matchesAttendeeFilter } from '@/domain/schedule/utils/attendee'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
-import { getScheduleEndTime, getScheduleShortTime, getScheduleTimeLabel } from '@/hooks/scheduleLabels'
+import {
+  getScheduleEndTime,
+  getScheduleOwner,
+  getScheduleShortTime,
+  getScheduleTimeLabel,
+} from '@/hooks/scheduleLabels'
 
 const day = (date: number, hours = 0) => new Date(2026, 11, date, hours)
 const schedule = (start: Date, end: Date, isAllDay = false) =>
@@ -27,5 +33,25 @@ describe('schedule labels', () => {
   it('gives an end time only when the schedule starts and ends that day', () => {
     expect(getScheduleEndTime(schedule(day(29, 19), day(29, 21)), day(29))).toBe('21:00')
     expect(getScheduleEndTime(schedule(day(29, 9), day(31, 18)), day(30))).toBeNull()
+  })
+
+  it('treats private schedules as belonging to their creator even with legacy BOTH attendee', () => {
+    const secretLegacy = {
+      creatorId: 'me',
+      attendee: 'BOTH' as const,
+      scheduleType: 'PRIVATE' as const,
+    }
+    const sharedBoth = {
+      creatorId: 'me',
+      attendee: 'BOTH' as const,
+      scheduleType: 'SHARED' as const,
+    }
+    expect(getScheduleOwner(secretLegacy, 'me')).toBe('ME')
+    expect(getScheduleOwner(secretLegacy, 'partner')).toBe('PARTNER')
+    expect(matchesAttendeeFilter(secretLegacy, 'ALL', 'me')).toBe(true)
+    expect(matchesAttendeeFilter(secretLegacy, 'ME', 'me')).toBe(true)
+    expect(matchesAttendeeFilter(secretLegacy, 'BOTH', 'me')).toBe(false)
+    expect(matchesAttendeeFilter(secretLegacy, 'PARTNER', 'me')).toBe(false)
+    expect(matchesAttendeeFilter(sharedBoth, 'BOTH', 'me')).toBe(true)
   })
 })

@@ -124,16 +124,18 @@ function ScheduleFields({
         <ScheduleRangeFields times={form.times} />
       </FormGroup>
       <FormGroup>
-        <FormRow label="누구 일정">
-          <View style={styles.attendee}>
-            <Segmented
-              label="누구 일정"
-              options={ATTENDEE_OPTIONS}
-              value={form.attendee}
-              onChange={form.setAttendee}
-            />
-          </View>
-        </FormRow>
+        {!form.isPrivate && (
+          <FormRow label="누구 일정">
+            <View style={styles.attendee}>
+              <Segmented
+                label="누구 일정"
+                options={ATTENDEE_OPTIONS}
+                value={form.attendee}
+                onChange={form.setAttendee}
+              />
+            </View>
+          </FormRow>
+        )}
         <LocationField
           value={form.location}
           onPress={onSearchPlace}

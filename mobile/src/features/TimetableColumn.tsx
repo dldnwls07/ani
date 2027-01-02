@@ -48,11 +48,11 @@ export function TimetableColumn(props: TimetableColumnProps) {
         <View
           key={start}
           accessible
-          accessibilityLabel={`함께 비는 시간, ${formatMinutes(start)}부터 ${formatMinutes(end)}까지`}
+          accessibilityLabel={`공유 일정이 비는 시간, ${formatMinutes(start)}부터 ${formatMinutes(end)}까지`}
           style={[styles.free, { top: toOffset(start), height: toOffset(end - start) }]}
         >
           <Txt variant="labelSm" color={colors.inkMuted}>
-            함께 비는 시간
+            공유 일정이 비는 시간
           </Txt>
         </View>
       ))}

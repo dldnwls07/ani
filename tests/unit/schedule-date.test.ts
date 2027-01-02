@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   doesScheduleOverlapDay,
+  DURATION_PRESET_MINUTES,
   getDefaultRange,
+  getDurationMinutes,
   getScheduleDaySpan,
   toEditableRange,
   toStoredRange,
+  withDurationMinutes,
   withEndDate,
   withEndTime,
   withStartDate,
   withStartTime,
 } from '@/domain/schedule/utils/scheduleDate'
+import { FIVE_MINUTE_OPTIONS, HOUR_OPTIONS } from '@/domain/shared/localDate'
 
 const at = (day: number, hours = 0, minutes = 0) => new Date(2026, 11, day, hours, minutes)
 const times = (start: Date, end: Date) => ({
@@ -78,5 +82,30 @@ describe('editing a schedule range', () => {
     const editable = toEditableRange({ ...times(at(29), at(31)), isAllDay: true })
     expect(editable).toEqual({ start: at(29, 9), end: at(30, 10) })
     expect(toStoredRange(editable, true)).toEqual({ start: at(29), end: at(31) })
+  })
+
+  it('sets durations including crossing midnight and provides 5-minute clock options', () => {
+    const late = { start: at(29, 23), end: at(30) }
+    const extended = withDurationMinutes(late, 120)
+    expect(extended).toEqual({ start: at(29, 23), end: at(30, 1) })
+    expect(getDurationMinutes(extended)).toBe(120)
+    expect(DURATION_PRESET_MINUTES).toEqual([60, 120, 180])
+    expect(HOUR_OPTIONS).toHaveLength(24)
+    expect(HOUR_OPTIONS[0]).toBe('00')
+    expect(HOUR_OPTIONS[23]).toBe('23')
+    expect(FIVE_MINUTE_OPTIONS).toEqual([
+      '00',
+      '05',
+      '10',
+      '15',
+      '20',
+      '25',
+      '30',
+      '35',
+      '40',
+      '45',
+      '50',
+      '55',
+    ])
   })
 })

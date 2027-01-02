@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import { sanitizeExternalUrl } from '@/domain/shared/url'
 import type { WishCategory, WishItem } from '@/domain/wishlist/entities/WishItem'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { useCoupleStore } from '@/hooks/useCoupleStore'
+import { useScheduleDraftStore } from '@/hooks/useScheduleDraftStore'
 import { useWishlist } from '@/hooks/useWishlist'
 import { WISH_CATEGORIES, WISH_CATEGORY_LABELS } from '@/hooks/wishCategories'
 import { useScreenReturn } from '../../features/useScreenReturn'
@@ -93,9 +95,20 @@ function WishCard({
   agreeing: boolean
   onToggle: () => void
 }) {
+  const router = useRouter()
+  const setDraft = useScheduleDraftStore((s) => s.setDraft)
   const user = useAuthStore((s) => s.user)
   const partner = useCoupleStore((s) => s.partner)
   const url = sanitizeExternalUrl(wish.linkUrl)
+
+  const scheduleWish = () => {
+    setDraft({
+      title: wish.title,
+      notes: url ?? '',
+      attendee: 'BOTH',
+    })
+    router.navigate('/')
+  }
 
   const agreedByMe = Boolean(user && wish.agreedBy.includes(user.id))
   const agreedByPartner = Boolean(partner && wish.agreedBy.includes(partner.id))
@@ -141,6 +154,15 @@ function WishCard({
           </Txt>
         )}
       </View>
+      <View style={styles.scheduleRow}>
+        <Button
+          small
+          kind="soft"
+          icon="calendar_today"
+          label="일정 잡기"
+          onPress={scheduleWish}
+        />
+      </View>
     </Card>
   )
 }
@@ -157,4 +179,5 @@ const styles = StyleSheet.create({
   linkSpace: { height: 32 },
   footer: { paddingTop: space.xs },
   agree: { paddingHorizontal: space.md, paddingVertical: space.xs },
+  scheduleRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: space.xs },
 })
