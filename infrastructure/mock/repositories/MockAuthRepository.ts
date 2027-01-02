@@ -42,6 +42,10 @@ export class MockAuthRepository implements IAuthRepository {
     return { data: this.currentUser, error: null }
   }
 
+  async forgetSession(): Promise<Result<void>> {
+    return this.signOut()
+  }
+
   async signOut(): Promise<Result<void>> {
     this.currentUser = null
     return { data: undefined, error: null }

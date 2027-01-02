@@ -1,6 +1,6 @@
 # gstack AI Team — Antigravity 전역 설정
 > 이 파일은 Antigravity의 **GEMINI.md** 로 인식됩니다.
-> 위치: 프로젝트 루트 또는 `~/.gemini/GEMINI.md` (전역)
+> 프로젝트 단일 기준 문서는 루트의 `AGENTS.md`입니다.
 
 ---
 
@@ -80,46 +80,51 @@ AI 보조로 완성도의 한계비용은 0에 가깝다.
 |------|------|--------------|
 | `@biz-strategist` | SWOT, 경쟁사 분석, 수익화 전략 | 비즈니스 타당성 검증 완료 후 |
 | `@prompt-planner` | 기술 아키텍처, 워크플로우 설계 | PLAN.md 완성 후 |
-| `@ux-designer` | UI/UX 기획, 화면 설계 | 디자인 스펙 완성 후 |
-| `@be-dev` | Supabase DB 스키마, RLS, API | DB 준비 완료 후 |
-| `@fe-dev` | Next.js App Router, UI 구현 | 프론트 완성 후 |
+| `@ux-designer` | 모바일 UI/UX 기획, 화면 설계 | 디자인 스펙 완성 후 |
+| `@be-dev` | Supabase DB 스키마, RLS, `app/api/` | DB·API 준비 완료 후 |
+| `@fe-dev` | Expo(React Native / Expo Router) 모바일 UI 구현 | 모바일 화면 완성 후 |
 | `@automation-eng` | Zapier/MCP 외부 연동 | 연동 완성 후 |
 | `@agent-skill-dev` | 커스텀 Skill 개발 | Skill 완성 후 |
 | `@agent-dev` | AI 동작, 시스템 프롬프트 | 에이전트 검증 후 |
 | `@qa-tester` | 버그 탐색, 기능 검증, 코드 리뷰 | 전체 테스트 통과 후 |
-| `@ops-manager` | Vercel 배포, 최종 리포트 | 배포 완료 후 사용자에게 보고 |
+| `@ops-manager` | 빌드·배포 검증, 최종 리포트 | 검증 완료 후 사용자에게 보고 |
 
 ---
 
 ## 🛠️ 기술 스택 표준
 
-### Frontend
-- **Framework**: Next.js (App Router) — Pages Router 사용 금지
-- **Styling**: Tailwind CSS 유틸리티 클래스만 사용. 인라인 스타일 금지.
-- **Icons**: Lucide-react
-- **Design Pattern**: Atomic Design (atoms → molecules → organisms → templates → pages)
+### Mobile (iOS / Android 전용)
+- **Framework**: Expo SDK 58 (React Native, Expo Router) — `mobile/`
+- **Styling**: `StyleSheet`와 `mobile/src/ui/theme.ts` 디자인 토큰 사용
+- **Icons**: `mobile/src/ui/Icon.tsx`
+- **Touchable**: `Pressable` 직접 사용 금지, `mobile/src/ui/Touchable.tsx` 사용(ESLint 강제)
 - **Naming**: 컴포넌트 파일 `PascalCase`, 함수 `camelCase`
+- 웹 페이지(`app/` 페이지, `components/`, Tailwind)는 두지 않는다.
 
-### Backend
-- **DB & Auth**: Supabase
+### API Server & Backend
+- **API Server**: Next.js 16 Route Handlers (`app/api/` 전용)
+- **DB & Auth**: Supabase (PostgreSQL, Auth, Realtime, Edge Functions)
 - **보안**: 모든 테이블에 RLS(Row Level Security) 적용 필수
-- **클라이언트**: Supabase 로직은 `@/lib/supabaseClient.ts` 에 중앙화
-- **자동화**: 외부 서비스 연동은 Zapier 또는 MCP 사용
+- **클라이언트**: Supabase 접근은 `infrastructure/supabase/`에만 두고, 상위 계층은 `application`/`domain` 인터페이스로 주입
+- **자동화**: 외부 서비스 연동은 Zapier Edge Function 또는 MCP 사용
 
 ### 코드 품질
-- **언어**: TypeScript 필수. `any` 타입 금지.
-- **비밀키**: API 키 하드코딩 절대 금지. `.env.local` 변수 사용.
-- **구조**:
+- **언어**: TypeScript(strict) 필수. `any` 타입 금지.
+- **비밀키**: API 키 하드코딩 절대 금지. `.env.local` / `mobile/.env.local` 사용.
+- **구조** (Clean Architecture):
   ```
-  /app          ← Pages & Layouts
-  /components   ← UI Components (Atomic)
-  /lib          ← Utils & Clients
-  /hooks        ← Custom React Hooks
+  domain/          ← 엔티티, 값 객체, 저장소 인터페이스
+  application/     ← 유스케이스
+  infrastructure/  ← Supabase/AI/장소 검색/HTTP 어댑터, DI 루트
+  hooks/           ← 플랫폼 중립 상태·화면 로직 훅
+  mobile/          ← Expo 모바일 앱 (유일한 UI 계층)
+  app/api/         ← 모바일용 Next.js API Route Handlers
+  supabase/        ← DB 스키마, 마이그레이션, Edge Function
+  tests/           ← 단위·RLS·API 자동 테스트
   ```
 
-### Deploy
-- **Platform**: Vercel
-- **Branch 전략**: `main` (prod), `dev` (staging), `feature/*` (개발)
+### Branch 전략
+- `AGENTS.md` 작업 규칙을 따른다: `.worktrees/<이름>` 워크트리와 작업 브랜치를 만들어 작업하고, 전체 `npm run check` 통과 후 `main`으로 PR 머지 뒤 브랜치·워크트리를 정리한다.
 
 ---
 

@@ -39,7 +39,10 @@ export interface OAuthRedirectResult {
 export interface IAuthRepository {
   signIn(email: string, password: string): Promise<Result<User>>
   signUp(email: string, password: string, nickname: string): Promise<Result<User>>
+  /** Fails when the server cannot be reached, and the session stays. */
   signOut(): Promise<Result<void>>
+  /** Removes the session from this device even when the server cannot be told. */
+  forgetSession(): Promise<Result<void>>
   signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>>
   signInWithIdToken(credential: ProviderIdToken): Promise<Result<void>>
   exchangeCodeForSession(code: string): Promise<Result<void>>

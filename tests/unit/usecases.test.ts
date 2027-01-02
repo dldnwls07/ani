@@ -93,27 +93,6 @@ describe('AuthUseCase', () => {
     const afterSignOut = await useCase.getSession()
     expect(afterSignOut.data).toBeNull()
   })
-
-  it('finishes a web redirect once, also when the client has used the code already', async () => {
-    const repository = new MockAuthRepository()
-    const useCase = new AuthUseCase(repository)
-    const exchange = vi.spyOn(repository, 'exchangeCodeForSession')
-    const session = { accessToken: 'tok', user: { id: 'u-1' } }
-    const getSession = vi.spyOn(repository, 'getSession')
-
-    getSession.mockResolvedValueOnce({ data: session, error: null })
-    expect((await useCase.completeRedirect('code')).error).toBeNull()
-    expect(exchange).not.toHaveBeenCalled()
-
-    exchange.mockResolvedValue({ data: null, error: 'code used' })
-    getSession
-      .mockResolvedValueOnce({ data: null, error: null })
-      .mockResolvedValueOnce({ data: session, error: null })
-    expect((await useCase.completeRedirect('code')).error).toBeNull()
-
-    getSession.mockResolvedValue({ data: null, error: null })
-    expect((await useCase.completeRedirect('code')).error).toBe('code used')
-  })
 })
 
 describe('CoupleUseCase', () => {

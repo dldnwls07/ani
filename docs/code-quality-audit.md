@@ -62,21 +62,30 @@
 
 ## 3. 우선순위별 실행 백로그 (Claude Code 작업 체크리스트)
 
+> **처리 결과 (2027-01-02)**: 아래 항목을 모두 검토해 처리했습니다. 제안과 다르게 한 것은 다음과 같습니다. 본문의 파일·줄 번호는 점검 당시 기준입니다.
+>
+> - **이미 해결됨(PR #32)**: P0-1, `mock-` 필터, '서울'·'로맨틱' 기본값, 추천 하네스 분리, 채팅 API. 웹 화면 항목은 PR #33에서 웹 화면이 삭제되어 해당 없음.
+> - **`Result<T>`**: `ok` 필드나 오류 클래스 없이 `{ data, error }` 판별 유니온으로 바꿈.
+> - **실시간 첫 연결 때 다시 읽기**: 유지함. 없애면 첫 조회와 구독 사이의 변경을 놓침.
+> - **반복 일정 예외 행 검사**: 추가할 때만 검사함.
+> - **하지 않음**: `UUID` 브랜딩, 훅 의존성 주입, 장소 검색의 환경 변수·`fetch` 주입.
+> - **운영 미적용**: 마이그레이션 2개와 Edge Function. `TODO.md` Phase 20 참고.
+
 ### P0 — 실제 버그 · 데이터 정합성 · 크래시 · 성능 결함
 
-- [ ] **`P0-1`** (Ch 6.3, 7.5) **데이트 코스 추천 시트 날짜 덮어쓰기 버그**
+- [x] **`P0-1`** (Ch 6.3, 7.5) **데이트 코스 추천 시트 날짜 덮어쓰기 버그**
   - **위치**: `mobile/src/features/DateCourseSheet.tsx:90-102`, `hooks/useDateCourse.ts:22-24`, `mobile/src/app/(tabs)/_layout.tsx:28`
   - **현상/원인**: `DateCourseSheet`가 `(tabs)/_layout.tsx`에 상시 마운트된 상태에서 내부 `DatePick`이 `useCalendar()`를 `initialDate` 없이 호출(오늘로 초기화)하고, `useEffect(() => setLocalDate(selected))`로 `editedDate`를 즉시 덮어씁니다. 캘린더에서 미래 날짜를 선택해 `openPlannerModal(targetDate)`을 호출해도 `editedDate ?? planner.targetDate`가 오늘로 고정되고, 닫았다 다시 열면 화면 달력과 실제 제출 날짜가 어긋납니다.
   - **권장 수정**: `planner.targetDate`를 단일 진실 원천으로 통합(또는 `DatePick`이 시트 오픈 시 `course.parsedDate`를 초기값으로 받거나 `targetDate`를 controlled prop으로 사용).
   - **검증 방법**: 미래 날짜로 `openModal` → 시트 오픈 시 달력/버튼/제출 값이 동일 날짜인지 검증하는 컴포넌트/훅 테스트 추가.
 
-- [ ] **`P0-2`** (Ch 4.2.4, 6.5) **일시적 네트워크/DB 오류 시 강제 로그아웃 및 오류 은폐**
+- [x] **`P0-2`** (Ch 4.2.4, 6.5) **일시적 네트워크/DB 오류 시 강제 로그아웃 및 오류 은폐**
   - **위치**: `hooks/useSessionActions.ts:13-16,34-36`, `hooks/useSessionHydration.ts:23-28,39-55`
   - **현상/원인**: `refreshSessionStores`가 `error !== null`(프로필/커플 DB 일시 장애 등)을 `status: 'unauthenticated'`로 뭉개고, `useSessionHydration`이 이를 받아 `clearSessionStores()`로 세션을 비우며 오류를 화면에 전혀 알리지 않습니다. `onAuthStateChange` 구독 오류도 빈 `catch {}`로 삼킵니다.
   - **권장 수정**: `SessionRefresh`에 `{ status: 'error'; error: string }` 분기를 추가하고, 일시 오류 시 스토어를 초기화하지 않은 채 오류/재시도 상태를 노출하도록 변경.
   - **검증 방법**: `hydrateSession`이 `{ data: null, error: 'network error' }`를 반환할 때 세션 스토어가 유지되고 에러가 전달되는 단위 테스트 추가.
 
-- [ ] **`P0-3`** (Ch 3.4, 7.5) **`updateOccurrence` 불변식 구멍 및 DB 트리거 조건 누락**
+- [x] **`P0-3`** (Ch 3.4, 7.5) **`updateOccurrence` 불변식 구멍 및 DB 트리거 조건 누락**
   - **위치**: `application/schedule/usecases/ScheduleUseCase.ts:38-62`, `supabase/schema.sql:284-289`, `supabase/migrations/20261229100000_recurring_schedules.sql`
   - **현상/원인**:
     1. `updateOccurrence`의 `if (occurrence.recurringScheduleId)` 분기(`L43-45`)가 `changes`를 그대로 `update()`에 넘겨 `scheduleType`/`creatorId`/`recurringScheduleId`/`originalDate`/`coupleId`/`recurrenceRule` 보호가 누락됨.
@@ -85,13 +94,13 @@
   - **권장 수정**: `updateOccurrence`에 `isOccurrence` 사전조건 및 보호 필드 덮어쓰기(또는 전용 patch 타입) 적용. DB 트리거 수정 시 `schema.sql`과 `migrations/` 동시 반영(**운영 DB 적용은 사용자 확인 필수**).
   - **검증 방법**: `tests/unit/schedule-occurrence.test.ts`에 보호 필드 변조 시도·비반복 일정 거부 케이스 추가, `tests/db/recurring-schedules.test.ts`에 비반복 부모 첨부 차단 케이스 추가.
 
-- [ ] **`P0-4`** (Ch 7.4, 7.5) **종일 일정 부분 수정 시 `start_date`/`end_date` 불일치**
+- [x] **`P0-4`** (Ch 7.4, 7.5) **종일 일정 부분 수정 시 `start_date`/`end_date` 불일치**
   - **위치**: `infrastructure/supabase/repositories/SupabaseScheduleRepository.ts:41-64,75-76`
   - **현상/원인**: `toRow()`가 `data.isAllDay !== undefined`일 때만 `start_date`/`end_date`를 기록합니다. 종일 일정의 `startDatetime`/`endDatetime`만 `update()`하면 DB의 `start_date`/`end_date`가 이전 값으로 남아 재조회 시 `dayOrInstant()`가 이전 값을 우선 반환(수정 무효화). 반대로 `isAllDay: true`만 넘기면 `start_date: null, end_date: null`로 기록.
   - **권장 수정**: 부분 수정 시 날짜 변경 계약을 명시(종일 여부+시각 쌍 필수 또는 Repository/DB 트리거에서 일관성 보강)하고 `format(new Date(instant), ...)`의 `Invalid Date` 예외를 `Result.error`로 변환.
   - **검증 방법**: `tests/unit/schedule-repository.test.ts`에 종일 일정 부분 수정(날짜만/플래그만) 케이스 추가.
 
-- [ ] **`P0-5`** (Ch 3.4, 7.6) **반복 일정 전개 무한 루프·잘못된 `UNTIL`·종료 경계 불일치**
+- [x] **`P0-5`** (Ch 3.4, 7.6) **반복 일정 전개 무한 루프·잘못된 `UNTIL`·종료 경계 불일치**
   - **위치**: `domain/schedule/utils/recurrence.ts:19-29,83-86,116`, `domain/schedule/utils/scheduleDate.ts:25`, `application/schedule/usecases/DatePlannerUseCase.ts:71`
   - **현상/원인**:
     1. `expandSeries`의 `for (let n = ...; ; n++)`에 `range.start`/`range.end` 유효성(`!Number.isNaN`) 및 `rule.interval >= 1` 가드가 없어 `Invalid Date` 시 무한 루프.
@@ -100,7 +109,7 @@
   - **권장 수정**: 유효성 가드 추가, `UNTIL`을 `parseLocalDateString`으로 검증, L116을 `>`로 통일(필요 시 `DatePlannerUseCase.ts:71` 중복 필터 정리).
   - **검증 방법**: `tests/unit/recurrence.test.ts`에 `Invalid Date`, `UNTIL=20260231`, 자정 종료 경계 테스트 추가.
 
-- [ ] **`P0-6`** (Ch 4.2.4, 7.4) **파트너 조회 오류 은폐 및 `us.tsx` `parseISO` 크래시 위험**
+- [x] **`P0-6`** (Ch 4.2.4, 7.4) **파트너 조회 오류 은폐 및 `us.tsx` `parseISO` 크래시 위험**
   - **위치**: `application/user/usecases/SessionBootstrapUseCase.ts:127`, `mobile/src/app/(tabs)/us.tsx:94,102,127,160-165`
   - **현상/원인**:
     1. `SessionBootstrapUseCase.ts:127`이 파트너 `findById`의 `error`를 무시해 DB/RLS 실패 시 조용히 `partner: null` 성공 반환.
@@ -108,7 +117,7 @@
   - **권장 수정**: 파트너 조회 `error`를 명시 처리(에러 반환 또는 UI 경고 상태 구분). `parseLocalDateString`/`isValid`로 안전 파싱하고 자정 갱신(`followToday` 패턴) 연결.
   - **검증 방법**: `SessionBootstrapUseCase` 파트너 조회 에러 테스트 및 `us.tsx` 비정상 날짜 렌더링 테스트 추가.
 
-- [ ] **`P0-7`** (Ch 4.2, 4.6) **훅 비동기 예외 · 로딩 영구 잠금 · stale 응답 덮어쓰기**
+- [x] **`P0-7`** (Ch 4.2, 4.6) **훅 비동기 예외 · 로딩 영구 잠금 · stale 응답 덮어쓰기**
   - **위치**:
     - `hooks/useAnniversaries.ts:25-29,46-75` (`add`에 `try/finally` 없어 예외 시 `saving` 영구 `true`, `remove`에 `try/catch` 및 중복 클릭 가드 없음, `load` `.catch()` 없음)
     - `hooks/useAssistantChat.ts:36-44` (`try/finally`만 있고 `catch` 없어 unhandled rejection + 에러 말풍선 누락)
@@ -119,13 +128,13 @@
   - **권장 수정**: 모든 비동기 액션에 `try/catch/finally` + generation/active 가드 통일, `useSchedules`/`useWishlist` 재시도 UX 복원.
   - **검증 방법**: 각 훅에서 Repository가 reject할 때 로딩 상태 해제·에러 메시지 노출·unhandled rejection 부재 검증.
 
-- [ ] **`P0-8`** (Ch 6.3) **초기 마운트 시 2~3중 중복 네트워크 조회**
+- [x] **`P0-8`** (Ch 6.3) **초기 마운트 시 2~3중 중복 네트워크 조회**
   - **위치**: `infrastructure/supabase/SupabaseRealtimeClient.ts:76-78`, `hooks/useCoupleTableSync.ts:29`, `mobile/src/app/(tabs)/wishlist.tsx:31`, `mobile/src/app/(tabs)/index.tsx:37`
   - **현상/원인**: `SupabaseRealtimeClient`가 재연결뿐 아니라 **최초 `SUBSCRIBED`**에서도 `onSubscribed()`를 호출하여, `useSchedules`/`useWishlist`의 마운트 조회 직후 동일 조회가 1회 더 실행됨. 위시리스트는 `wishlist.tsx:31`의 `useFocusEffect`까지 겹쳐 최초 진입 시 **3회 연속 조회**, 기념일은 `index.tsx:37`과 겹쳐 2회 조회.
   - **권장 수정**: `hasSubscribedOnce` 플래그 등으로 최초 구독과 재연결(`CHANNEL_ERROR`/`TIMED_OUT` 이후 재구독)을 구분해 재연결 때만 `onSubscribed()` 호출. `useFocusEffect`는 최초 마운트를 건너뛰고 재진입 시에만 reload하도록 조정.
   - **검증 방법**: `tests/unit/realtime-and-auth-lifecycle.test.ts`에 최초 `SUBSCRIBED` 미호출 / 재구독 시 호출 검증 추가.
 
-- [ ] **`P0-9`** (Ch 4.2, 7.4) **서버 API 시간 훼손 · 타임아웃 누락 · 잘못된 HTTP 상태 코드**
+- [x] **`P0-9`** (Ch 4.2, 7.4) **서버 API 시간 훼손 · 타임아웃 누락 · 잘못된 HTTP 상태 코드**
   - **위치**:
     - `app/api/date-planner/route.ts:102-139` (종일 일정이 `"00:00~00:00"`으로, 자정 넘김 일정이 `"18:00~14:00"`으로 잘려 LLM에 전달; `'mock-'` 접두사 필터 잔존; snake/camel 이중 필드 허용; `rawSchedules` 런타임 검증 없이 무음 폐기)
     - `infrastructure/http/ApiClient.ts:21,30-42` (아웃바운드 `fetch` 타임아웃 부재; `response.json().catch(() => ({}))`가 non-JSON 200을 빈 성공으로 위장; JSON `null` 바디 시 `TypeError`)
@@ -135,7 +144,7 @@
   - **권장 수정**: 종일/야간 일정 시간 슬롯 표현 개선, `ApiClient`에 `AbortController` 타임아웃 및 JSON 파싱/객체 검증 추가, `authGuard` 오류 상태 코드 분리(`401` vs `503`), `remainingMs <= 0` 가드 추가.
   - **검증 방법**: `tests/api/date-planner.test.ts`, `tests/unit/api-client.test.ts`, `tests/unit/gemini-client.test.ts`에 각 경계 케이스 추가.
 
-- [ ] **`P0-10`** (Ch 6.5, 6.6) **상태/열거형 오분류 · Realtime 채널 충돌 · `unsavedFullName` 잔류**
+- [x] **`P0-10`** (Ch 6.5, 6.6) **상태/열거형 오분류 · Realtime 채널 충돌 · `unsavedFullName` 잔류**
   - **위치**:
     - `domain/schedule/utils/attendee.ts:13` (`userId === undefined`일 때 `'PARTNER'` 반환)
     - `hooks/useScheduleForm.ts:62,95,198`, `hooks/scheduleLabels.ts:44`, `mobile/src/features/AgendaDay.tsx:97` (`scheduleType !== 'SHARED'` 분기로 `'HIDDEN'`을 `'PRIVATE'`로 뭉개고 수정 시 덮어씀)
@@ -149,13 +158,13 @@
 
 ### P1 — 아키텍처 · 오류 계약 · 타입 안전성 · DI · 중복 제거 (Ch 1~9)
 
-- [ ] **`P1-1`** (Ch 4.3.5, 8.7, 부록 B) **`Result<T>` 판별 유니온 전환 및 raw DB 에러 번역**
+- [x] **`P1-1`** (Ch 4.3.5, 8.7, 부록 B) **`Result<T>` 판별 유니온 전환 및 raw DB 에러 번역**
   - **위치**: `domain/shared/types.ts:20-23`, 6개 `infrastructure/supabase/repositories/Supabase*.ts` (`error.message` 직접 반환)
   - **현상/원인**: `{ data: T | null; error: string | null }` 구조가 `{ data: null, error: null }`(void 성공/미인증/미발견 혼용)과 `{ data: T, error: string }` 같은 불가능한 상태를 허용합니다. 6개 Supabase 저장소는 영문 PostgREST/RLS/트리거 에러 원문을 그대로 UI 토스트로 노출합니다.
   - **권장 수정**: `Result<T>`를 `{ ok: true; data: T } | { ok: false; error: DomainError }` 형태로 단계적 전환하고, Repository 계층에 에러 코드→사용자 안전 메시지 매퍼를 도입(`client.ts:14` 미설정 예외도 `Result.error`로 포착).
   - **검증 방법**: `npm run check` 통과 및 Repository 오류 매핑 단위 테스트 추가.
 
-- [ ] **`P1-2`** (Ch 7.1~7.4) **불변성(`readonly`) · 브랜디드 타입 · 패치 타입 · 판별 세션**
+- [x] **`P1-2`** (Ch 7.1~7.4) **불변성(`readonly`) · 브랜디드 타입 · 패치 타입 · 판별 세션**
   - **위치**: `domain/` 및 `application/` 31개 파일 전체(`readonly` 0건), `domain/shared/localDate.ts:39` (`HALF_HOUR_OPTIONS: string[]`), `domain/shared/timeZone.ts:36-58`, `domain/schedule/repositories/IScheduleRepository.ts:16`, `application/user/usecases/SessionBootstrapUseCase.ts:12-19`, `domain/shared/types.ts:6`
   - **현상/원인**:
     - 전역 상수 `HALF_HOUR_OPTIONS`와 엔티티·DTO 배열이 모두 가변 상태.
@@ -164,13 +173,13 @@
   - **권장 수정**: `readonly` / `ReadonlyArray` 도입, `WallClockDate` 브랜디드 타입(또는 전용 struct) 도입, `ScheduleUpdate` 패치 타입 분리, `HydratedSession` 판별 유니온화.
   - **검증 방법**: `npm run typecheck` 및 기존 테스트 통과 확인.
 
-- [ ] **`P1-3`** (Ch 8.1, 9.2, 11.2, 11.6) **DI 도입으로 전역 가변 상태 5종 및 `*ForTesting` 백도어 제거**
+- [x] **`P1-3`** (Ch 8.1, 9.2, 11.2, 11.6) **DI 도입으로 전역 가변 상태 5종 및 `*ForTesting` 백도어 제거**
   - **위치**: `infrastructure/supabase/repositories/Supabase*.ts`, `infrastructure/supabase/SupabaseRealtimeClient.ts`, `infrastructure/config/runtime.ts:16-30`, `infrastructure/supabase/client.ts:8`, `infrastructure/api/authGuard.ts:31-35,73-78`, `infrastructure/ai/geminiClient.ts:20-24`, `infrastructure/ai/datePlannerHarness.ts`, `infrastructure/di/usecases.ts`, 14개 훅(`hooks/*.ts`)
   - **현상/원인**: Repository/Realtime이 전역 `supabaseBrowser`를 직접 import하고, 14개 훅이 싱글톤 `usecases`를 직접 import하며, 서버 모듈이 `process.env`/`fetch`/전역 쿨다운에 강결합되어 프로덕션에 `*ForTesting` 3개가 노출됨. `configureRuntime()`은 초기화 후 늦게 호출돼도 경고 없이 무시되며, `getRuntimeConfig()`는 가변 객체를 그대로 반환.
   - **권장 수정**: Repository/Realtime 생성자에 선택적 `SupabaseClient` 주입, `authGuard`/`geminiClient`/`placeValidator`/`datePlannerHarness`를 옵션/팩토리 DI로 전환해 `*ForTesting` 3개 제거. `runtime.ts`는 `Object.freeze` 반환 및 클라이언트 생성 후 `configureRuntime()` 호출 시 경고/리셋 처리. `hooks/`는 점진적으로 Context 또는 기본값 있는 인자 DI 검토.
   - **검증 방법**: `*ForTesting` grep 결과 0건, 전역 몽키패치 테스트 제거 후 `npm run check` 통과.
 
-- [ ] **`P1-4`** (Ch 2.2, 8.4) **저응집 훅 · God 모듈 분할 및 Zustand 구독 최적화**
+- [x] **`P1-4`** (Ch 2.2, 8.4) **저응집 훅 · God 모듈 분할 및 Zustand 구독 최적화**
   - **위치**: `hooks/useWishlist.ts` (144줄), `hooks/useAnniversaries.ts` (97줄), `hooks/useScheduleForm.ts` (267줄, 31개 반환 키), `mobile/src/app/_layout.tsx:43` (selector 없는 `useAuthStore()`), `infrastructure/ai/datePlannerHarness.ts` (528줄), `mobile/src/ui/primitives.tsx` (527줄)
   - **현상/원인**:
     - `useWishlist`/`useAnniversaries`가 목록 조회와 입력 폼 상태를 합쳐, 기념일 제목 타이핑 한 글자마다 `CalendarScreen`/`MonthGrid` 전체 리렌더.
@@ -179,7 +188,7 @@
   - **권장 수정**: 목록 훅/폼 훅 분리, `useScheduleForm` 역할 분리 및 하위 컴포넌트에 필요한 슬라이스만 전달, Zustand selector 적용, `datePlannerHarness.ts`(프롬프트/검증/루프)와 `primitives.tsx`(Typography/Buttons/Chips/Inputs 등) 분할.
   - **검증 방법**: `npm run check` 통과 및 각 분할 파일 300줄 이하 확인.
 
-- [ ] **`P1-5`** (Ch 1.2.4, 2.3, 5.1, 7.6) **중복 제거 · 계층 월권 해소 · 린트 경고 · 잔존 워크트리 정리**
+- [x] **`P1-5`** (Ch 1.2.4, 2.3, 5.1, 7.6) **중복 제거 · 계층 월권 해소 · 린트 경고 · 잔존 워크트리 정리**
   - **위치**:
     - `domain/shared/localDate.ts` ↔ 12곳의 `format(..., 'yyyy-MM-dd')` (`useAnniversaries.ts:53`, `useDateCourse.ts:24`, `useDatePlannerStore.ts:32`, `useScheduleForm.ts:173`, `RecurrenceFields.tsx:11`, `DatePickerField.tsx:27-29`, `DateCourseSheet.tsx:100`, `index.tsx:161,174`, `us.tsx:231`, `ScheduleFormModal.tsx:103`, `calendar/page.tsx:281`, `dashboard/page.tsx:194`)
     - `hooks/scheduleLabels.ts:35` ↔ `mobile/src/ui/theme.ts:56-81` (`ownerColors`와 `ownerMeta.*.dot`/라벨 이중 정의)
@@ -194,7 +203,7 @@
   - **권장 수정**: `formatLocalDate()` 추가, 중복 상수/라벨 단일화, ESLint에서 `mobile/src/app/**`의 `@/infrastructure/di/*`·`@/infrastructure/config/*` 직접 참조 제한 검토.
   - **검증 방법**: `npm run lint` 경고 0건, `npm run check` 통과.
 
-- [ ] **`P1-6`** (Ch 3.3, 5.1~5.7, 9.3) **DB 제약 보강 · 오해 유발 명칭 및 가독성 개선**
+- [x] **`P1-6`** (Ch 3.3, 5.1~5.7, 9.3) **DB 제약 보강 · 오해 유발 명칭 및 가독성 개선**
   - **위치**:
     - `supabase/schema.sql:63,65,76-77,87,97` (`schedule_type`, `wishlists.category`, `messages.message_type`, `end_datetime > start_datetime`, `invite_code` 테이블 `CHECK` 및 `is_all_day`/`is_recurring`/`agreed_by` `NOT NULL` 보강 — **운영 DB 반영은 사용자 확인 필수**)
     - `infrastructure/ai/datePlannerHarness.ts:230-231,519` (`runPlanner` 파싱 실패 시 `'서울'`/`'로맨틱'` 무음 폴백 제거; `engine` 문자열의 `-pgvec-v3` 오명칭 및 폴백 모델 오표기 수정)
@@ -211,7 +220,7 @@
 
 ### P2 — 단위 테스트 신뢰성 · 격리 · 커버리지 보강 (Ch 10~11)
 
-- [ ] **`P2-1`** (Ch 11.4) **테스트 설정 및 격리/허위 통과 버그 즉시 수정**
+- [x] **`P2-1`** (Ch 11.4) **테스트 설정 및 격리/허위 통과 버그 즉시 수정**
   - **위치**:
     - `vitest.config.mts`: `restoreMocks: true`, `unstubGlobals: true`, `unstubEnvs: true` 추가
     - `mobile/package.json:47-60`: Jest 설정에 `clearMocks: true`, `restoreMocks: true` 추가, `testMatch`에 `*.test.ts` 허용
@@ -222,7 +231,7 @@
     - `tests/unit/social-sign-in.test.ts`: `stderr`에 출력되는 `fetch failed / bad port` 원인(stub 누락) 제거
   - **검증 방법**: `TZ` 및 `NEXT_PUBLIC_SUPABASE_URL`이 설정된 셸에서도 `npm test` 통과, 테스트 순서 랜덤화 시에도 통과.
 
-- [ ] **`P2-2`** (Ch 10.3) **테스트 0건 핵심 모듈 테스트 추가 (우선순위 순)**
+- [x] **`P2-2`** (Ch 10.3) **테스트 0건 핵심 모듈 테스트 추가 (우선순위 순)**
   1. `mobile/src/secureSessionStorage.ts` (AES 암복호화, Keychain 병렬 로드 mutex, 실패 후 재시도, 손상 blob 자동 삭제)
   2. `hooks/useScheduleForm.ts` (267줄 — 반복 범위/공개 범위/소유권/유효성/stale 시리즈 응답)
   3. `application/couple/usecases/AnniversaryUseCase.ts` (제목 trim/100자, 날짜 검증)
@@ -234,7 +243,7 @@
   9. `hooks/useAnniversaries.ts` / `hooks/useWishlist.ts`
   10. `mobile/src/app/+native-intent.ts` (Android OAuth 딥링크 필터)
 
-- [ ] **`P2-3`** (Ch 10.2, 10.4, 11.3, 11.5) **초대형 테스트 분할 · 어서션 강화 · Mock/Fake 정합성**
+- [x] **`P2-3`** (Ch 10.2, 10.4, 11.3, 11.5) **초대형 테스트 분할 · 어서션 강화 · Mock/Fake 정합성**
   - **위치**:
     - `tests/db/rls.test.ts:87-220` (134줄), `222-408` (187줄): 단일 동작 단위 `it()`으로 분할하고, `tests/db/rls.test.ts`(48회) + `tests/db/recurring-schedules.test.ts`(12회)의 `expect(res.ok).toBe(true/false)`를 `toMatchObject({ ok: true })` / 구체적 에러 메시지 매칭으로 교체(실패 원인 Postgres 에러 즉시 노출, SQL 문법 오류 오탐 방지).
     - `tests/api/date-planner.test.ts:48-487`: `globalThis.fetch` 11회 덮어쓰기 및 한국어 프롬프트 부분문자열(`'전략 Planner'`, `'데이트 코스 마스터'`, `'검증 전문가'`) 분기를 `P1-3` DI 도입 후 스텁/페이크로 전환. 혼재된 `it()` (`L104-158`, `L429-445`, `L447-467`) 분할.

@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import type { CourseAnswers } from '@/domain/course/entities/CourseAnswers'
 import type { DateCourseItem, Recommendation, SwapWish } from '@/domain/course/entities/DateCourse'
-import { formatLocalDate } from '@/domain/shared/localDate'
 import { datePlannerUseCase } from '@/infrastructure/di/usecases'
 import { UUID } from '@/domain/shared/types'
 import { attempt } from './attempt'
@@ -22,15 +21,11 @@ interface DatePlannerState {
   targetDate: string | null
   /** The answers so far. They outlive the screen, and another try uses them again. */
   answers: CourseAnswers | null
-  isModalOpen: boolean
   /** Changes when the questions should start again. */
   surveyKey: number
 
   /** Asks again from this day. A course being made, or one for the same day, stays. */
   selectDate: (date: string) => void
-  openModal: (date?: string) => void
-  closeModal: () => void
-  openResultModal: () => void
   selectCourse: (index: number) => void
   /** Puts a place of their own choice into the course on screen. */
   replaceItem: (itemIndex: number, item: DateCourseItem) => void
@@ -56,7 +51,6 @@ const EMPTY = {
   error: null,
   targetDate: null,
   answers: null,
-  isModalOpen: false,
 }
 
 /** Times of a course do not change, so the index finds the same stop later. */
@@ -95,16 +89,6 @@ export const useDatePlannerStore = create<DatePlannerState>((set, get) => ({
     if (isNewStart) run += 1
     set({ ...(isNewStart && EMPTY), targetDate: date, surveyKey: surveyKey + 1 })
   },
-
-  openModal: (date) => {
-    get().selectDate(date || get().targetDate || formatLocalDate(new Date()))
-    set({ isModalOpen: true })
-  },
-
-  closeModal: () => set({ isModalOpen: false }),
-
-  // Opens the result modal from the floating overlay notification
-  openResultModal: () => set({ isModalOpen: true }),
 
   selectCourse: (courseIndex) => set({ courseIndex, swapError: null }),
 

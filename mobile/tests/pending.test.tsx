@@ -14,7 +14,7 @@ it('marks only the pressed sign-in button as working', async () => {
   jest
     .mocked(authUseCase.signInWithProvider)
     .mockReturnValue(new Promise((resolve) => (finish = resolve)))
-  const { result } = await renderHook(() => useAuthForm({ onAuthenticated: () => {} }))
+  const { result } = await renderHook(() => useAuthForm({}))
 
   await act(async () => void result.current.signInWithProvider('kakao'))
   expect(result.current).toMatchObject({ pending: 'kakao', loading: true })

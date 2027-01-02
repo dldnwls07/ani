@@ -12,11 +12,11 @@ interface SessionErrorScreenProps {
 
 /** The saved session could not be read, so nobody knows yet whether to show the app or the sign-in. */
 export function SessionErrorScreen({ message, isRetrying, onRetry }: SessionErrorScreenProps) {
-  const { leaving, signInAgain } = useSignInAgain()
+  const { leaving, error, signInAgain } = useSignInAgain()
   return (
     <EntryScreen title="다시 연결하기" subtitle="저장된 내용은 그대로 있어요">
       <View style={styles.actions}>
-        <Notice message={message} />
+        <Notice message={error ?? message} />
         <Button label="다시 시도" loading={isRetrying} disabled={leaving} onPress={onRetry} />
         <Button
           kind="outline"

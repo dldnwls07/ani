@@ -1,22 +1,18 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Crypto from 'expo-crypto'
-import { Platform } from 'react-native'
 import { configureRuntime } from '@/infrastructure/config/runtime'
 import { oauthRedirectUrl } from './oauthRedirectUrl'
 import { secureSessionStorage } from './secureSessionStorage'
 
-if (Platform.OS !== 'web') {
-  // Hermes has no Web Crypto. Invite codes need getRandomValues, and Supabase falls back to
-  // an unhashed PKCE challenge when subtle.digest is missing.
-  Object.defineProperty(globalThis, 'crypto', {
-    configurable: true,
-    value: {
-      getRandomValues: Crypto.getRandomValues,
-      randomUUID: Crypto.randomUUID,
-      subtle: { digest: Crypto.digest },
-    },
-  })
-}
+// Hermes has no Web Crypto. Invite codes need getRandomValues, and Supabase falls back to
+// an unhashed PKCE challenge when subtle.digest is missing.
+Object.defineProperty(globalThis, 'crypto', {
+  configurable: true,
+  value: {
+    getRandomValues: Crypto.getRandomValues,
+    randomUUID: Crypto.randomUUID,
+    subtle: { digest: Crypto.digest },
+  },
+})
 
 configureRuntime({
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
@@ -24,8 +20,7 @@ configureRuntime({
   apiBaseUrl: (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, ''),
   oauthRedirectUrl,
   authOptions: {
-    // The browser preview has no Keychain.
-    storage: Platform.OS === 'web' ? AsyncStorage : secureSessionStorage,
+    storage: secureSessionStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

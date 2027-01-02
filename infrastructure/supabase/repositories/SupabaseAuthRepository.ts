@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { supabaseBrowser } from '../client'
+import { removeStoredSession, supabaseBrowser } from '../client'
 import { getRuntimeConfig } from '@/infrastructure/config/runtime'
 import { withTimeout } from '@/infrastructure/http/withTimeout'
 import { User } from '@/domain/user/entities/User'
@@ -30,6 +30,7 @@ const SIGN_IN_FAILED = '로그인에 실패했습니다.'
 const SIGN_UP_FAILED = '회원가입에 실패했습니다.'
 const ACCOUNT_FAILED = '계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 const SIGN_OUT_FAILED = '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+const FORGET_FAILED = '기기에 남은 로그인 정보를 지우지 못했습니다. 다시 시도해 주세요.'
 const SOCIAL_SIGN_IN_FAILED = '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 const toAuthMessage = (error: { code?: string } | null, fallback: string): string =>
@@ -133,6 +134,16 @@ export class SupabaseAuthRepository implements IAuthRepository {
     })
   }
 
+  async forgetSession(): Promise<Result<void>> {
+    const ended = await this.signOut()
+    if (ended.error === null) return ended
+    return guard(FORGET_FAILED, async () => {
+      await removeStoredSession()
+      this.unsavedFullName = undefined
+      return { data: undefined, error: null }
+    })
+  }
+
   async signInWithProvider(
     provider: SocialProvider
   ): Promise<Result<OAuthRedirectResult>> {
@@ -141,9 +152,7 @@ export class SupabaseAuthRepository implements IAuthRepository {
       if (await isProviderOff(provider)) {
         return { data: null, error: AUTH_MESSAGES.provider_disabled }
       }
-      const redirectTo =
-        getRuntimeConfig().oauthRedirectUrl ??
-        (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined)
+      const redirectTo = getRuntimeConfig().oauthRedirectUrl
       const { data, error } = await this.client.auth.signInWithOAuth({
         provider,
         options: redirectTo ? { redirectTo } : undefined,

@@ -38,14 +38,13 @@ async function saveStop(
 }
 
 /** Date choice, generation and "add to calendar" logic of a date course. */
-export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
+export function useDateCourse() {
   const userId = useAuthStore((s) => s.user?.id)
   const coupleId = useCoupleStore((s) => s.couple?.id)
   const planner = useDatePlannerStore(
     useShallow((s) => ({
       recommendation: s.result,
       courseIndex: s.courseIndex,
-      isModalOpen: s.isModalOpen,
       isGenerating: s.isGenerating,
       isSwapping: s.isSwapping,
       isSaved: s.isSaved,
@@ -54,36 +53,24 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
       answers: s.answers,
       generate: s.generate,
       markSaved: s.markSaved,
-      closeModal: s.closeModal,
       clear: s.clear,
     }))
   )
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [editedDate, setEditedDate] = useState<string | null>(null)
 
   const course = planner.recommendation?.courses[planner.courseIndex] ?? null
-  const localDate = editedDate ?? planner.targetDate ?? formatLocalDate(new Date())
+  const localDate = planner.targetDate ?? formatLocalDate(new Date())
   const parsedDate = parseLocalDateString(localDate)
 
-  const resetLocalState = () => {
-    setSaveError(null)
-    setEditedDate(null)
-  }
-
-  const close = () => {
-    resetLocalState()
-    planner.closeModal()
-  }
-
   const reset = () => {
-    resetLocalState()
+    setSaveError(null)
     planner.clear()
   }
 
   const generate = () => {
     if (!coupleId || !parsedDate) return
-    resetLocalState()
+    setSaveError(null)
     void planner.generate(coupleId, localDate, planner.answers ?? undefined)
   }
 
@@ -116,11 +103,9 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
       return
     }
     planner.markSaved(recommendation)
-    onSaved?.()
   }
 
   return {
-    isOpen: planner.isModalOpen,
     isGenerating: planner.isGenerating,
     result: course,
     /** Some of it is in the calendar already. Changing it now would leave the old place there. */
@@ -128,12 +113,10 @@ export function useDateCourse({ onSaved }: { onSaved?: () => void } = {}) {
     generateError: planner.error,
     localDate,
     parsedDate,
-    setLocalDate: setEditedDate,
     saving,
     saveError,
     generate,
     addToCalendar,
     reset,
-    close,
   }
 }

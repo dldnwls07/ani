@@ -38,10 +38,12 @@ const eslintConfig = [
                 '@/application/*',
                 '@/infrastructure/*',
                 '@/app/*',
-                '@/components/*',
                 '@/hooks/*',
                 '@supabase/*',
+                'next',
                 'next/*',
+                'react-native',
+                'expo*',
                 '../../../*',
               ],
               message: 'Domain layer must not depend on outer layers or frameworks.',
@@ -62,10 +64,12 @@ const eslintConfig = [
               group: [
                 '@/infrastructure/*',
                 '@/app/*',
-                '@/components/*',
                 '@/hooks/*',
                 '@supabase/*',
+                'next',
                 'next/*',
+                'react-native',
+                'expo*',
               ],
               message: 'Application layer must depend only on domain layer.',
             },
@@ -76,16 +80,14 @@ const eslintConfig = [
   },
   {
     files: ['hooks/**/*.ts', 'hooks/**/*.tsx'],
-    // Web only: redirects with the Next.js router. The mobile app guards its routes itself.
-    ignores: ['hooks/useSessionSync.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              group: ['@/app/*', '@/components/*', 'next', 'next/*', 'react-native', 'expo*'],
-              message: 'Hooks are shared by the web and mobile apps and must stay platform-neutral.',
+              group: ['@/app/*', 'next', 'next/*', 'react-native', 'expo*'],
+              message: 'Hooks must stay platform-neutral so mobile screens and unit tests can share them.',
             },
             {
               group: ['@/infrastructure/supabase/*', '@supabase/*'],
@@ -110,12 +112,13 @@ const eslintConfig = [
                 '@/infrastructure/api/*',
                 '@/infrastructure/places/*',
                 '@/app/*',
-                '@/components/*',
                 'next',
                 'next/*',
                 '@google/genai',
+                'react-dom',
+                'react-native-web',
               ],
-              message: 'The mobile app calls server-only code over HTTP and never bundles it.',
+              message: 'The mobile app calls server-only code over HTTP and does not bundle server or web-only modules.',
             },
             {
               group: ['@/infrastructure/supabase/*', '@supabase/*'],
@@ -143,24 +146,7 @@ const eslintConfig = [
     },
   },
   {
-    files: ['app/**/*.ts', 'app/**/*.tsx', 'components/**/*.ts', 'components/**/*.tsx'],
-    ignores: ['app/api/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@/infrastructure/*', '@supabase/*'],
-              message: 'Screens get everything from hooks and never touch the infrastructure layer.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['app/api/**/*.ts', 'hooks/useSessionSync.ts'],
+    files: ['app/**/*.ts', 'app/**/*.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -169,7 +155,11 @@ const eslintConfig = [
             {
               group: ['@/infrastructure/supabase/*', '@supabase/*'],
               message:
-                'Routes and web hooks must not access Supabase directly; use application use cases or domain ports.',
+                'API routes must not access Supabase directly; use infrastructure/api helpers or use cases.',
+            },
+            {
+              group: ['react-dom', 'next/navigation', 'next/link', 'next/image', 'framer-motion', 'lucide-react'],
+              message: 'app/ is reserved for API route handlers only (mobile-only target).',
             },
           ],
         },
@@ -190,8 +180,8 @@ const eslintConfig = [
               message: 'Screens get everything from hooks and never touch the infrastructure layer.',
             },
             {
-              group: ['@/app/*', '@/components/*', 'next', 'next/*'],
-              message: 'The mobile app has its own screens.',
+              group: ['@/app/*', 'next', 'next/*', 'react-dom', 'react-native-web'],
+              message: 'The mobile app calls server-only code over HTTP and does not bundle server or web-only modules.',
             },
           ],
         },

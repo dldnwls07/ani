@@ -61,21 +61,28 @@ export function setSessionAutoRefresh(enabled: boolean): void {
 const SIGN_OUT_FAILED =
   '로그아웃하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.'
 
+const FORGET_FAILED = '기기에 남은 로그인 정보를 지우지 못했습니다. 다시 시도해 주세요.'
+
 /**
- * Ends a session that cannot be read and always opens the sign-in. Even when the old session could
- * not be ended, signing in replaces it, and staying would leave no way out of the error screen.
+ * Leaves a session that cannot be read and opens the sign-in, online or not. Stays when the session
+ * is still on the device, because it would come back on the next start.
  */
 export function useSignInAgain() {
   const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const signInAgain = useCallback(async () => {
     setLeaving(true)
-    await attempt(() => authUseCase.signOut(), SIGN_OUT_FAILED)
+    setError(null)
+    const { error: forgetError } = await attempt(() => authUseCase.forgetSession(), FORGET_FAILED)
+    setError(forgetError)
+    setLeaving(false)
+    if (forgetError !== null) return
     discardPendingRefreshes()
     clearSessionStores()
   }, [])
 
-  return { leaving, signInAgain }
+  return { leaving, error, signInAgain }
 }
 
 /** Stays signed in when signing out fails: the saved session would come back on the next start. */

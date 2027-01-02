@@ -23,12 +23,7 @@ export function readOAuthCode(params: OAuthReturnParams): Result<string | null> 
 }
 
 interface AuthFormOptions {
-  /** Web navigates here. The mobile root layout switches screens by itself. */
-  onAuthenticated?: (hasCouple: boolean) => void
-  /**
-   * Native clients open the provider page themselves and hand back what it returned
-   * (null = closed). Web leaves this out because the browser navigates away.
-   */
+  /** Opens the provider sign-in sheet and returns its callback parameters (null = closed). */
   openOAuthPage?: (url: string) => Promise<OAuthReturnParams | null>
   /** Providers with a system dialog on this device. They skip the web page (null = cancelled). */
   idTokenSources?: Partial<Record<SocialProvider, () => Promise<Result<ProviderIdToken | null>>>>
@@ -37,7 +32,7 @@ interface AuthFormOptions {
 /** Nothing left to do here: the person left the sign-in, or the browser moves on by itself. */
 const STAY: Result<void> = { data: undefined, error: null }
 
-export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: AuthFormOptions) {
+export function useAuthForm({ openOAuthPage, idTokenSources }: AuthFormOptions) {
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -59,7 +54,6 @@ export function useAuthForm({ onAuthenticated, openOAuthPage, idTokenSources }: 
     if (session.status === 'unauthenticated') {
       return { data: null, error: '프로필을 불러오지 못했습니다. 다시 시도해 주세요.' }
     }
-    if (session.status === 'authenticated') onAuthenticated?.(session.hasCouple)
     return STAY
   }
 

@@ -24,7 +24,7 @@ import {
 
 jest.mock('@/infrastructure/di/usecases', () => ({
   anniversaryUseCase: { addAnniversary: jest.fn(), getAnniversaries: jest.fn(), deleteAnniversary: jest.fn() },
-  authUseCase: { signOut: jest.fn() },
+  authUseCase: { forgetSession: jest.fn() },
   realtimeClient: { subscribeToCoupleTable: jest.fn() },
   scheduleUseCase: { createSchedule: jest.fn() },
   wishlistUseCase: { createWish: jest.fn(), getWishlist: jest.fn(), toggleAgree: jest.fn() },
@@ -128,11 +128,19 @@ describe('entry forms', () => {
 })
 
 describe('useSignInAgain', () => {
-  it('opens the sign-in even when the old session cannot be ended', async () => {
-    jest.mocked(authUseCase.signOut).mockResolvedValue({ data: null, error: 'storage' })
+  it('opens the sign-in only once the old session is off the device', async () => {
+    const forget = jest.mocked(authUseCase.forgetSession)
+    forget
+      .mockResolvedValueOnce({ data: null, error: 'storage' })
+      .mockResolvedValueOnce({ data: undefined, error: null })
     useAuthStore.setState({ user: null, isAuthenticated: false, isInitialized: true, sessionError: '읽지 못함' })
     const { result } = await renderHook(() => useSignInAgain())
     await act(async () => result.current.signInAgain())
+    expect(result.current).toMatchObject({ error: 'storage', leaving: false })
+    expect(useAuthStore.getState().sessionError).toBe('읽지 못함')
+
+    await act(async () => result.current.signInAgain())
+    expect(result.current.error).toBeNull()
     expect(useAuthStore.getState()).toMatchObject({ sessionError: null, isInitialized: true, isAuthenticated: false })
   })
 })

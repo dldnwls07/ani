@@ -1,11 +1,24 @@
 // ============================================================
 // Supabase Client - Infrastructure layer
-// Lazy-initialized browser client
+// Lazy-initialized client configured via runtime.ts
 // ============================================================
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { getRuntimeConfig, RuntimeConfig } from '@/infrastructure/config/runtime'
 
 let current: { client: SupabaseClient; config: Readonly<RuntimeConfig> } | null = null
+
+/** The library's own default, spelled out so that removeStoredSession() deletes the same entry. */
+const sessionKey = ({ supabaseUrl, authOptions }: Readonly<RuntimeConfig>): string =>
+  authOptions?.storageKey ?? `sb-${new URL(supabaseUrl ?? '').hostname.split('.')[0]}-auth-token`
+
+/** auth.signOut() keeps the session on the device when the server does not answer. This does not ask it. */
+export async function removeStoredSession(): Promise<void> {
+  const config = getRuntimeConfig()
+  const storage = config.authOptions?.storage
+  if (!storage) throw new Error('No session storage is configured.')
+  const key = sessionKey(config)
+  await Promise.all([key, `${key}-code-verifier`, `${key}-user`].map((name) => storage.removeItem(name)))
+}
 
 function getSupabaseBrowser(): SupabaseClient {
   const config = getRuntimeConfig()
@@ -20,11 +33,9 @@ function getSupabaseBrowser(): SupabaseClient {
     console.warn('[supabase] The runtime configuration changed after the client was in use.')
     void current.client.auth.stopAutoRefresh()
   }
-  const client = createClient(
-    supabaseUrl,
-    supabaseAnonKey,
-    authOptions ? { auth: authOptions } : undefined
-  )
+  const client = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { ...authOptions, storageKey: sessionKey(config) },
+  })
   current = { client, config }
   return client
 }

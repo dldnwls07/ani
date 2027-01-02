@@ -10,7 +10,6 @@
 
 1. Supabase 대시보드 > Authentication > URL Configuration을 엽니다.
 2. Redirect URLs에 `couplecalendar://auth/callback`을 추가합니다.
-3. 웹도 쓰면 `http://localhost:3000/auth/callback`과 배포 주소의 `/auth/callback`을 추가합니다.
 
 ## 2. 카카오
 
@@ -25,7 +24,7 @@
 ## 3. Google
 
 1. [Google Cloud Console](https://console.cloud.google.com) > Google Auth Platform에서 앱 이름, 지원 이메일을 입력하고 대상을 **외부**로 정합니다.
-2. 클라이언트 > 클라이언트 만들기 > **웹 애플리케이션**을 고릅니다. 앱도 웹 로그인 창을 쓰므로 iOS·Android용은 필요 없습니다.
+2. 클라이언트 > 클라이언트 만들기 > **웹 애플리케이션**을 고릅니다. Supabase OAuth가 인앱 브라우저 로그인 창을 쓰므로 Google 콘솔에서는 이 유형을 사용합니다.
 3. 승인된 리디렉션 URI에 콜백 주소를 넣고 만듭니다.
 4. Supabase > Providers > Google을 켜고 클라이언트 ID와 보안 비밀번호를 넣습니다.
 5. 게시 상태가 "테스트"이면 테스트 사용자만 로그인할 수 있습니다. 공개 전에 **앱 게시**를 누릅니다.
@@ -39,7 +38,7 @@
 3. Android에서도 쓰려면 Identifiers > + > **Services IDs**에서 `com.dldnwls07.couplecalendar.web`을 만들고, Sign in with Apple > Configure에서 도메인 `<ref>.supabase.co`와 콜백 주소를 넣습니다.
 4. Keys > +에서 Sign in with Apple 키를 만들고 `.p8` 파일을 내려받습니다. 한 번만 받을 수 있으니 안전한 곳에 보관합니다.
 5. [Supabase Apple 안내](https://supabase.com/docs/guides/auth/social-login/auth-apple)의 생성 도구로 `.p8`에서 Secret Key를 만들어 Supabase에 넣습니다.
-6. Client IDs를 `com.dldnwls07.couplecalendar.web,com.dldnwls07.couplecalendar` 순서로 바꿉니다. 웹 로그인은 **첫 번째 값**을 씁니다.
+6. Client IDs를 `com.dldnwls07.couplecalendar.web,com.dldnwls07.couplecalendar` 순서로 바꿉니다. Android의 인앱 브라우저 Apple 로그인은 **첫 번째 값**을 씁니다.
 7. Secret Key는 6개월마다 만료됩니다. 만료 전에 5번을 다시 하도록 달력에 적어 둡니다.
 
 ## 5. 실제 기기 확인

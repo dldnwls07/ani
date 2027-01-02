@@ -27,6 +27,10 @@ export class AuthUseCase {
     return this.authRepository.signOut()
   }
 
+  async forgetSession(): Promise<Result<void>> {
+    return this.authRepository.forgetSession()
+  }
+
   async signInWithProvider(provider: SocialProvider): Promise<Result<OAuthRedirectResult>> {
     return this.authRepository.signInWithProvider(provider)
   }
@@ -37,19 +41,6 @@ export class AuthUseCase {
 
   async exchangeCodeForSession(code: string): Promise<Result<void>> {
     return this.authRepository.exchangeCodeForSession(code)
-  }
-
-  /** Exchanges the code of a web redirect, unless the client has done that by itself already. */
-  async completeRedirect(code: string): Promise<Result<void>> {
-    if (await this.hasSession()) return { data: undefined, error: null }
-    const exchanged = await this.authRepository.exchangeCodeForSession(code)
-    return exchanged.error !== null && (await this.hasSession())
-      ? { data: undefined, error: null }
-      : exchanged
-  }
-
-  private async hasSession(): Promise<boolean> {
-    return (await this.authRepository.getSession()).data !== null
   }
 
   async getSession(): Promise<Result<AuthSession | null>> {

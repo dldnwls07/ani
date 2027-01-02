@@ -66,15 +66,6 @@ export function getPrivacyLabel(scheduleType: ScheduleType): string | null {
   }
 }
 
-/** Who the schedule is for. Older schedules only know who added them. */
-export function getScheduleOwnerLabel(schedule: Schedule, userId: string | undefined): string {
-  const privacy = getPrivacyLabel(schedule.scheduleType)
-  if (privacy) return privacy
-  const attendee = getAttendeeForViewer(schedule, userId)
-  if (attendee) return ATTENDEE_LABELS[attendee]
-  return schedule.creatorId === userId ? '내가 추가' : '상대가 추가'
-}
-
 /** Whose colour a schedule gets. Older schedules go to whoever added them. */
 export function getScheduleOwner(schedule: Schedule, userId: string | undefined): AttendeeForViewer {
   const attendee = getAttendeeForViewer(schedule, userId)
