@@ -3,6 +3,7 @@ import { matchesAttendeeFilter } from '@/domain/schedule/utils/attendee'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import {
   getScheduleEndTime,
+  getScheduleExtraTime,
   getScheduleOwner,
   getScheduleShortTime,
   getScheduleTimeLabel,
@@ -28,6 +29,15 @@ describe('schedule labels', () => {
     expect(getScheduleTimeLabel(trip, day(29))).toBe('09:00부터 · 1/3일')
     expect(getScheduleTimeLabel(trip, day(30))).toBe('종일 · 2/3일')
     expect(getScheduleTimeLabel(trip, day(31))).toBe('18:00까지 · 3/3일')
+  })
+
+  it('adds under a title only what the time column does not say', () => {
+    const trip = schedule(day(29, 9), day(31, 18))
+    expect(getScheduleExtraTime(trip, day(29))).toBe('09:00부터 · 1/3일')
+    expect(getScheduleExtraTime(trip, day(30))).toBe('종일 · 2/3일')
+    expect(getScheduleExtraTime(schedule(day(29), day(31, 23), true), day(30))).toBe('2/3일')
+    expect(getScheduleExtraTime(schedule(day(29), day(29, 23), true), day(29))).toBeNull()
+    expect(getScheduleExtraTime(schedule(day(29, 19), day(29, 21)), day(29))).toBeNull()
   })
 
   it('gives an end time only when the schedule starts and ends that day', () => {

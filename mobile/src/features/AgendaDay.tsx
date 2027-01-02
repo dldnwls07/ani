@@ -10,6 +10,7 @@ import {
   getScheduleEndTime,
   getScheduleOwner,
   getScheduleRecurrenceLabel,
+  getScheduleExtraTime,
   getScheduleShortTime,
   getScheduleTimeLabel,
 } from '@/hooks/scheduleLabels'
@@ -112,8 +113,7 @@ function ScheduleRow({
   const shortTime = getScheduleShortTime(schedule, day)
   const endTime = getScheduleEndTime(schedule, day)
   const timeLabel = getScheduleTimeLabel(schedule, day)
-  // The time column already says it, unless the schedule spans days.
-  const extraTime = endTime || timeLabel === shortTime ? null : timeLabel
+  const extraTime = getScheduleExtraTime(schedule, day)
   const origin = schedule.isExternal ? '아이폰 달력' : null
   const details = [extraTime, getScheduleRecurrenceLabel(schedule), origin].filter(Boolean).join(' · ')
 
