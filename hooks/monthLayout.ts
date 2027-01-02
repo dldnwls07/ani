@@ -12,6 +12,8 @@ export interface MonthItem {
   startDatetime: string
   endDatetime: string
   isAllDay: boolean
+  /** Missing on an anniversary. */
+  schedule?: Schedule
 }
 
 export interface MonthSegment {
@@ -52,6 +54,7 @@ export function toMonthItems(
     startDatetime: schedule.startDatetime,
     endDatetime: schedule.endDatetime,
     isAllDay: schedule.isAllDay,
+    schedule,
   }))
   return [...anniversaries, ...own]
 }

@@ -9,19 +9,21 @@ import {
   format,
   isSameDay,
   isSameMonth,
+  startOfDay,
   startOfMonth,
   startOfWeek,
 } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { DateRange } from '@/domain/shared/types'
 
-/** `agenda` lists the days of a month that have something on them. */
-export type CalendarView = 'month' | 'week' | 'agenda'
+/** `day` and `week` are timetables. `agenda` lists the days of a month that have something on them. */
+export type CalendarView = 'month' | 'week' | 'day' | 'agenda'
+
+const getWeek = (date: Date) => eachDayOfInterval({ start: startOfWeek(date), end: endOfWeek(date) })
 
 function getVisibleDays(view: CalendarView, selectedDate: Date): Date[] {
-  if (view === 'week') {
-    return eachDayOfInterval({ start: startOfWeek(selectedDate), end: endOfWeek(selectedDate) })
-  }
+  if (view === 'week') return getWeek(selectedDate)
+  if (view === 'day') return [startOfDay(selectedDate)]
   const start = startOfMonth(selectedDate)
   const end = endOfMonth(selectedDate)
   return view === 'agenda'
@@ -35,15 +37,17 @@ export function useCalendar(initialDate?: Date) {
   const [selectedDate, setSelectedDate] = useState(() => initialDate ?? new Date())
   const lastTodayRef = useRef(new Date())
   const calendarDays = useMemo(() => getVisibleDays(view, selectedDate), [view, selectedDate])
+  // Going from day to day within a week should not wait for the network.
+  const loadedDays = view === 'day' ? getWeek(selectedDate) : calendarDays
   const visibleRange: DateRange = {
-    start: calendarDays[0],
-    end: addDays(calendarDays[calendarDays.length - 1], 1),
+    start: loadedDays[0],
+    end: addDays(loadedDays[loadedDays.length - 1], 1),
   }
 
   const showPeriod = (step: 1 | -1) => {
     const today = new Date()
-    if (view === 'week') {
-      setSelectedDate(addWeeks(selectedDate, step))
+    if (view === 'day' || view === 'week') {
+      setSelectedDate((view === 'day' ? addDays : addWeeks)(selectedDate, step))
       return
     }
     const month = addMonths(startOfMonth(selectedDate), step)
@@ -73,7 +77,7 @@ export function useCalendar(initialDate?: Date) {
     formatTitle: () => format(selectedDate, 'yyyy년 M월', { locale: ko }),
     isToday: (date: Date) => isSameDay(date, new Date()),
     /** False for the days of neighbouring months that fill up the month grid. */
-    isInPeriod: (date: Date) => view === 'week' || isSameMonth(date, selectedDate),
+    isInPeriod: (date: Date) => view === 'day' || view === 'week' || isSameMonth(date, selectedDate),
     isSelected: (date: Date) => isSameDay(date, selectedDate),
   }
 }

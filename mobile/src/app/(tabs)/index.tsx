@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { formatLocalDate } from '@/domain/shared/localDate'
+import { getCalendarTitle } from '@/hooks/calendarTitle'
 import { toMonthItems } from '@/hooks/monthLayout'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
@@ -16,6 +17,7 @@ import { CALENDAR_VIEWS, CalendarViewSheet } from '../../features/CalendarViewSh
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { RouteSheet } from '../../features/RouteSheet'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
+import { Timetable } from '../../features/Timetable'
 import { useOpenCourse } from '../../features/useOpenCourse'
 import { useScreenReturn } from '../../features/useScreenReturn'
 import { Button, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
@@ -57,17 +59,24 @@ export default function CalendarScreen() {
       ? agendaDays.length === 0
       : selectedSchedules.length + selectedSavedAnniversaries.length + selectedMilestones.length === 0
 
-  const isWeek = view === 'week' && calendarDays.length >= 7
-  const overlineLabel = isWeek
-    ? format(selectedDate, 'yyyy년 M월', { locale: ko })
-    : format(selectedDate, 'yyyy')
-  const titleLabel = isWeek
-    ? `${format(calendarDays[0], 'M.d')} – ${format(calendarDays[calendarDays.length - 1], 'M.d')}`
-    : format(selectedDate, 'M월', { locale: ko })
+  const isTimetable = view === 'day' || view === 'week'
+  const { overline, title } = getCalendarTitle(view, selectedDate, calendarDays)
+  const items = toMonthItems(schedules, calendarDays, anniversaries.titlesOn, userId)
+  const routeButton = places.length > 1 && (
+    <Button
+      small
+      kind="soft"
+      label="이날 경로 보기"
+      loading={route.isLoading}
+      onPress={() => void route.open(places)}
+      style={styles.pillCta}
+    />
+  )
 
   return (
     <>
       <Screen
+        isFixed={isTimetable}
         header={
           <>
             <View style={styles.masthead}>
@@ -76,17 +85,13 @@ export default function CalendarScreen() {
                 color={colors.inkMuted}
                 tabular
                 accessibilityRole="header"
-                accessibilityLabel={
-                  isWeek
-                    ? `${overlineLabel}, ${titleLabel}`
-                    : format(selectedDate, 'yyyy년 M월', { locale: ko })
-                }
+                accessibilityLabel={`${overline} ${title}`}
               >
-                {overlineLabel}
+                {overline}
               </Txt>
               <Touchable
                 accessibilityRole="button"
-                accessibilityLabel={`${titleLabel}, 보기 전환, 현재 ${CALENDAR_VIEWS[view]} 보기`}
+                accessibilityLabel={`${title}, 보기 전환, 현재 ${CALENDAR_VIEWS[view]} 보기`}
                 accessibilityState={{ expanded: isViewSheetOpen }}
                 hitSlop={hitSlopFor(MIN_TOUCH_TARGET, typography.editorialMonth.lineHeight)}
                 onPress={() => setIsViewSheetOpen(true)}
@@ -99,7 +104,7 @@ export default function CalendarScreen() {
                   adjustsFontSizeToFit
                   style={styles.title}
                 >
-                  {titleLabel}
+                  {title}
                 </Txt>
                 <View style={styles.chevron}>
                   <Icon name="chevron_right" size={20} color={colors.inkSoft} />
@@ -124,61 +129,76 @@ export default function CalendarScreen() {
         <Notice message={error} onRetry={retry} />
         <Notice message={route.error} onDismiss={route.close} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
-        {view !== 'agenda' && (
-          // The grid takes the full width: the seven columns need it for titles.
-          <View style={styles.grid}>
-            <MonthGrid
-              mode="bars"
-              calendar={calendar}
-              items={toMonthItems(schedules, calendarDays, anniversaries.titlesOn, userId)}
-            />
-          </View>
+        {view === 'day' && routeButton}
+        {isTimetable && !isLoaded && schedules.length === 0 && (
+          <LoadingRow label="일정을 불러오고 있어요" />
         )}
-        {agendaDays.map((day) => (
-          <View key={day.toISOString()} style={styles.agenda}>
-            <View style={styles.dayHead}>
-              <Txt variant="titleLg" accessibilityRole="header" tabular>
-                {format(day, 'M월 d일 EEEE', { locale: ko })}
-              </Txt>
-              {view !== 'agenda' && places.length > 1 && (
+        {isTimetable && (
+          <Timetable
+            key={view}
+            days={calendarDays}
+            schedules={schedules}
+            items={items}
+            isComplete={isLoaded && !error}
+            userId={userId}
+            selectedDate={selectedDate}
+            onOpen={form.openEdit}
+            onAdd={(start) => {
+              calendar.setSelectedDate(start)
+              form.openAddAt(start)
+            }}
+            onSelectDay={(day) => {
+              calendar.setSelectedDate(day)
+              calendar.setView('day')
+            }}
+          />
+        )}
+        {!isTimetable && (
+          <>
+            {view === 'month' && (
+              // The grid takes the full width: the seven columns need it for titles.
+              <View style={styles.grid}>
+                <MonthGrid mode="bars" calendar={calendar} items={items} />
+              </View>
+            )}
+            {agendaDays.map((day) => (
+              <View key={day.toISOString()} style={styles.agenda}>
+                <View style={styles.dayHead}>
+                  <Txt variant="titleLg" accessibilityRole="header" tabular>
+                    {format(day, 'M월 d일 EEEE', { locale: ko })}
+                  </Txt>
+                  {view !== 'agenda' && routeButton}
+                </View>
+                <AgendaDay
+                  day={day}
+                  schedules={schedulesOn(day)}
+                  anniversaries={anniversaries.savedOn(day)}
+                  milestones={anniversaries.milestonesOn(day)}
+                  userId={userId}
+                  onEdit={form.openEdit}
+                  onDeleteAnniversary={anniversaries.remove}
+                />
+              </View>
+            ))}
+            {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
+            {isLoaded && !error && (isEmpty || (view !== 'agenda' && selectedSchedules.length === 0)) && (
+              <View style={styles.suggest}>
+                {isEmpty && (
+                  <Txt variant="bodySm" color={colors.inkMuted} style={styles.suggestText}>
+                    {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
+                  </Txt>
+                )}
                 <Button
                   small
                   kind="soft"
-                  label="이날 경로 보기"
-                  loading={route.isLoading}
-                  onPress={() => void route.open(places)}
+                  icon="explore"
+                  label="데이트 코스 추천받기"
+                  onPress={() => openCourse(selectedDate)}
                   style={styles.pillCta}
                 />
-              )}
-            </View>
-            <AgendaDay
-              day={day}
-              schedules={schedulesOn(day)}
-              anniversaries={anniversaries.savedOn(day)}
-              milestones={anniversaries.milestonesOn(day)}
-              userId={userId}
-              onEdit={form.openEdit}
-              onDeleteAnniversary={anniversaries.remove}
-            />
-          </View>
-        ))}
-        {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
-        {isLoaded && !error && (isEmpty || (view !== 'agenda' && selectedSchedules.length === 0)) && (
-          <View style={styles.suggest}>
-            {isEmpty && (
-              <Txt variant="bodySm" color={colors.inkMuted} style={styles.suggestText}>
-                {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
-              </Txt>
+              </View>
             )}
-            <Button
-              small
-              kind="soft"
-              icon="explore"
-              label="데이트 코스 추천받기"
-              onPress={() => openCourse(selectedDate)}
-              style={styles.pillCta}
-            />
-          </View>
+          </>
         )}
       </Screen>
       <ScheduleSheet

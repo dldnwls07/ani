@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import { useCalendar } from '@/hooks/useCalendar'
+import { useCalendar, type CalendarView } from '@/hooks/useCalendar'
 import { type MonthItem } from '@/hooks/monthLayout'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
 import { Button, IconButton, Txt } from '../ui/primitives'
@@ -11,6 +11,14 @@ import { MonthBars, monthCellHeight } from './MonthBars'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 type Calendar = ReturnType<typeof useCalendar>
+
+const MONTH_STEP = { previous: '이전 달', next: '다음 달' }
+const STEP_LABELS: Record<CalendarView, { previous: string; next: string }> = {
+  month: MONTH_STEP,
+  agenda: MONTH_STEP,
+  week: { previous: '이전 주', next: '다음 주' },
+  day: { previous: '전날', next: '다음 날' },
+}
 
 export function MonthNavigation({ calendar }: { calendar: Calendar }) {
   return (
@@ -24,14 +32,14 @@ export function MonthNavigation({ calendar }: { calendar: Calendar }) {
       />
       <IconButton
         icon="chevron_left"
-        label={calendar.view === 'week' ? '이전 주' : '이전 달'}
+        label={STEP_LABELS[calendar.view].previous}
         size={36}
         onPress={calendar.showPrevious}
         style={styles.arrow}
       />
       <IconButton
         icon="chevron_right"
-        label={calendar.view === 'week' ? '다음 주' : '다음 달'}
+        label={STEP_LABELS[calendar.view].next}
         size={36}
         onPress={calendar.showNext}
         style={styles.arrow}
@@ -49,12 +57,12 @@ type MonthGridProps = { calendar: Calendar } & (
 )
 
 /** Red Sundays and blue Saturdays, as on a printed calendar. */
-function getWeekdayColor(weekday: number, other: string): string {
+export function getWeekdayColor(weekday: number, other: string): string {
   if (weekday === 0) return colors.onPrimaryTint
   return weekday === 6 ? colors.saturday : other
 }
 
-/** A grid of the visible days: whole weeks of a month, or one week. */
+/** A grid of the visible days, in whole weeks. */
 export function MonthGrid(props: MonthGridProps) {
   const { calendar, mode } = props
   const items = props.mode === 'bars' ? props.items : []
@@ -110,27 +118,29 @@ interface DayCellProps {
   onPress: () => void
 }
 
-function getDayColor({
-  day,
-  filled,
-  inPeriod,
-  today,
-}: Pick<DayCellProps, 'day' | 'inPeriod' | 'today'> & { filled: boolean }): string {
+interface DayNumberProps {
+  day: Date
+  filled: boolean
+  today: boolean
+  inPeriod?: boolean
+  isSmall: boolean
+}
+
+function getDayColor({ day, filled, inPeriod, today }: DayNumberProps): string {
   if (filled) return colors.onPrimary
   if (!inPeriod) return colors.inkMuted
   if (today) return colors.primary
   return getWeekdayColor(day.getDay(), colors.ink)
 }
 
-function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: DayCellProps) {
-  // On the calendar, today fills the number and selection outlines the whole cell.
-  const filled = isPicker ? selected : today
-  const color = getDayColor({ day, filled, inPeriod, today })
-  const number = (
+/** The day of the month, in the circle that marks today or the picked day. */
+export function DayNumber({ inPeriod = true, ...props }: DayNumberProps) {
+  const { day, filled, today, isSmall } = props
+  return (
     <View
       style={[
         styles.dayCircle,
-        !isPicker && styles.smallCircle,
+        isSmall && styles.smallCircle,
         today && !filled && styles.today,
         filled && styles.filled,
         !inPeriod && styles.outOfPeriod,
@@ -138,13 +148,21 @@ function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: D
     >
       <Txt
         variant={filled || today ? 'labelMd' : 'bodySm'}
-        color={color}
+        color={getDayColor({ ...props, inPeriod })}
         tabular
         maxFontSizeMultiplier={1.2}
       >
         {format(day, 'd')}
       </Txt>
     </View>
+  )
+}
+
+function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: DayCellProps) {
+  // On the calendar, today fills the number and selection outlines the whole cell.
+  const filled = isPicker ? selected : today
+  const number = (
+    <DayNumber day={day} filled={filled} today={today} inPeriod={inPeriod} isSmall={!isPicker} />
   )
   const cellStyle = [styles.cell, !isPicker && { height: monthCellHeight }]
 

@@ -10,12 +10,12 @@ const BARS_TOP = 28
 const MORE_HEIGHT = 16
 export const monthCellHeight = BARS_TOP + MAX_LANES * LANE_HEIGHT + MORE_HEIGHT
 
-const TONES = {
+export const BAR_TONES = {
   ...ownerMeta,
   ANNIVERSARY: { tint: colors.primary, text: colors.onPrimary },
 }
 
-const columns = (count: number): DimensionValue => `${(count / 7) * 100}%`
+export const columnWidth = (count: number, total: number): DimensionValue => `${(count / total) * 100}%`
 
 /** The titles of one week, drawn over its day cells. The cells name them to screen readers. */
 export function MonthBars({ week, items }: {
@@ -34,13 +34,17 @@ export function MonthBars({ week, items }: {
           key={item.key}
           style={[
             styles.slot,
-            { top: lane * LANE_HEIGHT, left: columns(from), width: columns(to - from + 1) },
+            {
+              top: lane * LANE_HEIGHT,
+              left: columnWidth(from, week.length),
+              width: columnWidth(to - from + 1, week.length),
+            },
           ]}
         >
-          <View style={[styles.bar, { backgroundColor: TONES[item.tone].tint }]}>
+          <View style={[styles.bar, { backgroundColor: BAR_TONES[item.tone].tint }]}>
             <Txt
               variant="labelSm"
-              color={TONES[item.tone].text}
+              color={BAR_TONES[item.tone].text}
               numberOfLines={1}
               ellipsizeMode="clip"
               maxFontSizeMultiplier={1}
@@ -57,7 +61,7 @@ export function MonthBars({ week, items }: {
             variant="labelSm"
             color={colors.inkMuted}
             maxFontSizeMultiplier={1}
-            style={[styles.more, { left: columns(column), width: columns(1) }]}
+            style={[styles.more, { left: columnWidth(column, week.length), width: columnWidth(1, week.length) }]}
           >
             +{count}
           </Txt>
