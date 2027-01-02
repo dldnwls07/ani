@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { dayOrInstant, toDay } from '../allDay'
 import { supabaseBrowser } from '../client'
 import { change, query } from '../query'
 import { addDays } from 'date-fns'
@@ -12,7 +13,6 @@ import {
   ScheduleUpdate,
 } from '@/domain/schedule/entities/Schedule'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
-import { formatLocalDate, parseLocalDateString } from '@/domain/shared/localDate'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
 
 interface ScheduleRow {
@@ -39,12 +39,6 @@ interface ScheduleRow {
   updated_at: string
 }
 
-/** Midnight where the viewer is. Rows from before all-day dates existed only have the instant. */
-function dayOrInstant(day: string | null, instant: string): string {
-  const midnight = day ? parseLocalDateString(day) : null
-  return midnight ? midnight.toISOString() : instant
-}
-
 const INVALID_TIMES = '일정의 날짜와 시간을 다시 확인해 주세요.'
 
 /** Half a change of the times would leave the stored days and instants telling different stories. */
@@ -56,7 +50,6 @@ function hasUsableTimes({ startDatetime, endDatetime, isAllDay }: Partial<Schedu
 
 function toRow(data: Partial<Schedule>): Record<string, unknown> {
   const isAllDay = data.isAllDay && data.startDatetime && data.endDatetime
-  const toDay = (instant: string) => formatLocalDate(new Date(instant))
   return {
     couple_id: data.coupleId,
     creator_id: data.creatorId,

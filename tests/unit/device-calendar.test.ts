@@ -3,7 +3,6 @@ import {
   CALENDAR_ACCESS_DENIED,
   DeviceCalendarUseCase,
 } from '@/application/schedule/usecases/DeviceCalendarUseCase'
-import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import type { NewSchedule } from '@/domain/schedule/entities/Schedule'
 import type { DeviceEvent, IDeviceCalendar, StoredExport } from '@/domain/schedule/ports/IDeviceCalendar'
 import { toCopiedEvents, toExclusiveDayEnd } from '@/domain/schedule/utils/deviceCalendar'
@@ -95,7 +94,7 @@ describe('copying between the phone and the couple', () => {
   it('shows the chosen events to the couple and takes them back', async () => {
     await choose(['own'], false)
     const range = { start: new Date(2027, 0, 1), end: new Date(2027, 1, 1) }
-    const seen = await new ScheduleUseCase(schedules, external).getSchedules('couple', range)
+    const seen = await useCase.getEvents('couple', range)
     expect(seen.data).toMatchObject([{ title: '치과', isExternal: true }])
     await choose([], false)
     expect(external.events).toEqual([])
@@ -134,7 +133,7 @@ describe('copying between the phone and the couple', () => {
       isExporting: true,
     })
     phone.exported = null
-    await sync()
+    expect((await sync()).error).toMatch(/지워져/)
     expect((await useCase.getOptions('me')).data?.isExporting).toBe(false)
   })
 
@@ -158,12 +157,21 @@ describe('copying between the phone and the couple', () => {
   it('leaves the phone calendar when somebody signs out, also during a copy', async () => {
     await schedules.create(schedule())
     await choose(['own'], true)
-    await Promise.all([sync(), useCase.clear('me')])
+    await Promise.all([sync(), useCase.clear()])
     expect(phone.exported).toBeNull()
-    expect((await useCase.getOptions('me')).data).toMatchObject({
-      importedIds: ['own'],
-      isExporting: false,
-    })
+    // Coming back brings it back.
+    await sync()
+    expect(titles()).toEqual(['저녁'])
+  })
+
+  it('tries again until what it wrote is gone, whoever signs in next', async () => {
+    await schedules.create(schedule())
+    await choose([], true)
+    phone.granted = false
+    expect((await useCase.clear()).error).toBe(CALENDAR_ACCESS_DENIED)
+    phone.granted = true
+    await useCase.sync('somebody else', 'their couple', NOW)
+    expect(phone.exported).toBeNull()
   })
 
   it('keeps the choice of each person on a shared phone apart', async () => {

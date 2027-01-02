@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addDays } from 'date-fns'
+import { dayOrInstant, toDay } from '../allDay'
 import { supabaseBrowser } from '../client'
 import { query } from '../query'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
@@ -15,6 +16,8 @@ interface ExternalEventRow {
   start_datetime: string
   end_datetime: string
   is_all_day: boolean
+  start_date: string | null
+  end_date: string | null
   created_at: string
 }
 
@@ -23,8 +26,8 @@ const toSchedule = (row: ExternalEventRow): Schedule => ({
   coupleId: row.couple_id,
   creatorId: row.user_id,
   title: row.title,
-  startDatetime: row.start_datetime,
-  endDatetime: row.end_datetime,
+  startDatetime: dayOrInstant(row.start_date, row.start_datetime),
+  endDatetime: dayOrInstant(row.end_date, row.end_datetime),
   isAllDay: row.is_all_day,
   scheduleType: 'SHARED',
   attendee: 'CREATOR',
@@ -60,6 +63,8 @@ export class SupabaseExternalEventRepository implements IExternalEventRepository
             start_datetime: startDatetime,
             end_datetime: endDatetime,
             is_all_day: isAllDay,
+            start_date: isAllDay ? toDay(startDatetime) : null,
+            end_date: isAllDay ? toDay(endDatetime) : null,
           })),
         }),
       () => undefined

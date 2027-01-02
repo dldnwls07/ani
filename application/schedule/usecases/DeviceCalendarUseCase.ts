@@ -1,6 +1,7 @@
 // ============================================================
 // DeviceCalendarUseCase - Copies events between the phone calendar and the couple's calendar
 // ============================================================
+import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { DeviceCalendar, IDeviceCalendar } from '@/domain/schedule/ports/IDeviceCalendar'
 import { IExternalEventRepository } from '@/domain/schedule/repositories/IExternalEventRepository'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
@@ -12,7 +13,7 @@ import {
 } from '@/domain/schedule/utils/deviceCalendar'
 import { expandSchedules } from '@/domain/schedule/utils/recurrence'
 import { IDeviceStorage } from '@/domain/shared/ports/IDeviceStorage'
-import { Result, UUID } from '@/domain/shared/types'
+import { DateRange, Result, UUID } from '@/domain/shared/types'
 
 export interface DeviceCalendarChoice {
   /** Phone calendars whose events the couple sees. */
@@ -25,27 +26,26 @@ export interface DeviceCalendarOptions extends DeviceCalendarChoice {
   readonly calendars: readonly DeviceCalendar[]
 }
 
-interface StoredSettings {
-  readonly importedIds: readonly string[]
-  readonly exportId: string | null
+/** The calendar this app made on the phone. Kept until it is gone, whoever is signed in by then. */
+interface OpenExport {
+  readonly owner: UUID
+  readonly calendarId: string
 }
 
-const NOTHING: StoredSettings = { importedIds: [], exportId: null }
 const DONE = { data: undefined, error: null }
 
 export const CALENDAR_ACCESS_DENIED = '설정에서 달력 접근을 허용해야 연결할 수 있어요'
+const EXPORT_DELETED = '아이폰에서 우리사이 달력이 지워져 일정 넣기를 껐어요'
 
-function parseSettings(stored: string | null): StoredSettings {
+const EXPORT_KEY = 'device-calendar-export'
+/** Two people can sign in on one phone. */
+const choiceKey = (userId: UUID) => `device-calendar:${userId}`
+
+function parse<T>(stored: string | null): Partial<T> {
   try {
-    const { importedIds, exportId } = JSON.parse(stored ?? '') as Partial<StoredSettings>
-    return {
-      importedIds: Array.isArray(importedIds)
-        ? importedIds.filter((id) => typeof id === 'string')
-        : [],
-      exportId: typeof exportId === 'string' ? exportId : null,
-    }
+    return (JSON.parse(stored ?? '') as Partial<T> | null) ?? {}
   } catch {
-    return NOTHING
+    return {}
   }
 }
 
@@ -65,19 +65,25 @@ export class DeviceCalendarUseCase {
     return this.getCalendar() !== null
   }
 
+  /** What both copied from their phones, as schedules that can only be read. */
+  async getEvents(coupleId: UUID, range: DateRange): Promise<Result<readonly Schedule[]>> {
+    const { data, error } = await this.externalEventRepository.findByRange(coupleId, range)
+    return error !== null ? { data: null, error } : { data: expandSchedules(data, range), error }
+  }
+
   /** What can be chosen and what is chosen now. Asks for access first. */
   async getOptions(userId: UUID): Promise<Result<DeviceCalendarOptions>> {
     const calendar = this.getCalendar()
     if (!calendar || !(await calendar.requestAccess())) {
       return { data: null, error: CALENDAR_ACCESS_DENIED }
     }
-    const { importedIds, exportId } = await this.readSettings(userId)
-    const calendars = (await calendar.listCalendars()).filter(({ id }) => id !== exportId)
+    const [choice, open] = [await this.readChoice(userId), await this.readExport()]
+    const calendars = (await calendar.listCalendars()).filter(({ id }) => id !== open?.calendarId)
     return {
       data: {
         calendars,
-        importedIds: importedIds.filter((id) => calendars.some((one) => one.id === id)),
-        isExporting: exportId !== null,
+        importedIds: choice.importedIds.filter((id) => calendars.some((one) => one.id === id)),
+        isExporting: choice.isExporting,
       },
       error: null,
     }
@@ -86,19 +92,13 @@ export class DeviceCalendarUseCase {
   /** Stores the choice and copies right away. Turning something off removes its copies. */
   async choose(userId: UUID, coupleId: UUID, choice: DeviceCalendarChoice): Promise<Result<void>> {
     return this.enqueue(async (calendar) => {
-      const before = await this.readSettings(userId)
       // Also when nothing was chosen on this phone: copies can be left from before a new install.
       if (choice.importedIds.length === 0) {
         const removed = await this.externalEventRepository.replaceMine(userId, [])
         if (removed.error !== null) return removed
       }
-      let { exportId } = before
-      if (choice.isExporting) exportId ??= await calendar.openExport(userId)
-      else if (exportId !== null) {
-        await calendar.closeExport(exportId)
-        exportId = null
-      }
-      await this.writeSettings(userId, { importedIds: choice.importedIds, exportId })
+      await this.writeChoice(userId, choice)
+      if (!choice.isExporting) await this.closeExport(calendar)
       return this.copy(calendar, userId, coupleId, new Date())
     })
   }
@@ -108,13 +108,15 @@ export class DeviceCalendarUseCase {
     return this.enqueue((calendar) => this.copy(calendar, userId, coupleId, now))
   }
 
-  /** Somebody signed out: the couple's schedules leave the phone calendar. */
-  async clear(userId: UUID): Promise<Result<void>> {
+  /**
+   * Nobody is signed in any more: the couple's schedules leave the phone calendar. What cannot be
+   * removed now is tried again next time. The choice stays for when the person comes back.
+   */
+  async clear(): Promise<Result<void>> {
     return this.enqueue(async (calendar) => {
-      const settings = await this.readSettings(userId)
-      if (settings.exportId === null || !(await calendar.hasAccess())) return DONE
-      await calendar.closeExport(settings.exportId)
-      await this.writeSettings(userId, { ...settings, exportId: null })
+      if ((await this.readExport()) === null) return DONE
+      if (!(await calendar.hasAccess())) return { data: null, error: CALENDAR_ACCESS_DENIED }
+      await this.closeExport(calendar)
       return DONE
     })
   }
@@ -125,36 +127,64 @@ export class DeviceCalendarUseCase {
     coupleId: UUID,
     now: Date
   ): Promise<Result<void>> {
-    const settings = await this.readSettings(userId)
-    if (settings.importedIds.length === 0 && settings.exportId === null) return DONE
+    const choice = await this.readChoice(userId)
+    const isImporting = choice.importedIds.length > 0
+    if (!isImporting && !choice.isExporting && (await this.readExport()) === null) return DONE
     if (!(await calendar.hasAccess())) {
       // Taking the access away means no longer showing these events. Giving it back resumes.
-      const removed = await this.externalEventRepository.replaceMine(userId, [])
+      const removed = isImporting ? await this.externalEventRepository.replaceMine(userId, []) : DONE
       return removed.error !== null ? removed : { data: null, error: CALENDAR_ACCESS_DENIED }
     }
-
     const range = getCopiedRange(now)
-    if (settings.importedIds.length > 0) {
-      const events = await calendar.readEvents(settings.importedIds, range)
-      const copied = await this.externalEventRepository.replaceMine(
-        userId,
-        toCopiedEvents(events, now)
-      )
-      if (copied.error !== null) return copied
+    const imported = isImporting
+      ? await this.externalEventRepository.replaceMine(
+          userId,
+          toCopiedEvents(await calendar.readEvents(choice.importedIds, range), now)
+        )
+      : DONE
+    const exported = await this.export(calendar, choice, userId, coupleId, range)
+    return imported.error !== null ? imported : exported
+  }
+
+  private async export(
+    calendar: IDeviceCalendar,
+    choice: DeviceCalendarChoice,
+    userId: UUID,
+    coupleId: UUID,
+    range: DateRange
+  ): Promise<Result<void>> {
+    let open = await this.readExport()
+    // Left by somebody who signed out while it could not be removed.
+    if (open && (open.owner !== userId || !choice.isExporting)) {
+      await this.closeExport(calendar)
+      open = null
     }
-    if (settings.exportId === null) return DONE
+    if (!choice.isExporting) return DONE
 
     const schedules = await this.scheduleRepository.findByRange(coupleId, range)
     if (schedules.error !== null) return schedules
-    const stored = await calendar.readExport(settings.exportId)
+    if (!open) {
+      open = { owner: userId, calendarId: await calendar.openExport(userId) }
+      await this.getStorage().setItem(EXPORT_KEY, JSON.stringify(open))
+    }
+    const stored = await calendar.readExport(open.calendarId)
     if (stored === null) {
       // Somebody who deletes the calendar on the phone does not want it back.
-      await this.writeSettings(userId, { ...settings, exportId: null })
-      return DONE
+      await this.writeChoice(userId, { ...choice, isExporting: false })
+      await this.closeExport(calendar)
+      return { data: null, error: EXPORT_DELETED }
     }
     const wanted = toExportedEvents(expandSchedules(schedules.data, range), userId)
-    await calendar.changeExport(settings.exportId, planExport(stored, wanted))
+    await calendar.changeExport(open.calendarId, planExport(stored, wanted))
     return DONE
+  }
+
+  /** Forgets the calendar only once it is gone. */
+  private async closeExport(calendar: IDeviceCalendar): Promise<void> {
+    const open = await this.readExport()
+    if (!open) return
+    await calendar.closeExport(open.calendarId)
+    await this.getStorage().setItem(EXPORT_KEY, '')
   }
 
   private enqueue(
@@ -169,14 +199,25 @@ export class DeviceCalendarUseCase {
     return result
   }
 
-  private async readSettings(userId: UUID): Promise<StoredSettings> {
-    return parseSettings(await this.getStorage().getItem(settingsKey(userId)))
+  private async readExport(): Promise<OpenExport | null> {
+    const { owner, calendarId } = parse<OpenExport>(await this.getStorage().getItem(EXPORT_KEY))
+    return owner && calendarId ? { owner, calendarId } : null
   }
 
-  private async writeSettings(userId: UUID, settings: StoredSettings): Promise<void> {
-    await this.getStorage().setItem(settingsKey(userId), JSON.stringify(settings))
+  private async readChoice(userId: UUID): Promise<DeviceCalendarChoice> {
+    const choice = parse<DeviceCalendarChoice>(
+      await this.getStorage().getItem(choiceKey(userId))
+    )
+    return { importedIds: choice.importedIds ?? [], isExporting: choice.isExporting ?? false }
+  }
+
+  private async writeChoice(
+    userId: UUID,
+    { importedIds, isExporting }: DeviceCalendarChoice
+  ): Promise<void> {
+    await this.getStorage().setItem(
+      choiceKey(userId),
+      JSON.stringify({ importedIds, isExporting })
+    )
   }
 }
-
-/** Two people can sign in on one phone. */
-const settingsKey = (userId: UUID) => `device-calendar:${userId}`

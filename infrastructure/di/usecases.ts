@@ -43,10 +43,7 @@ export const sessionBootstrapUseCase = new SessionBootstrapUseCase(
 )
 export const coupleUseCase = new CoupleUseCase(coupleRepository)
 export const anniversaryUseCase = new AnniversaryUseCase(new SupabaseAnniversaryRepository())
-export const scheduleUseCase = new ScheduleUseCase(
-  scheduleRepository,
-  externalEventRepository
-)
+export const scheduleUseCase = new ScheduleUseCase(scheduleRepository)
 export const reminderUseCase = new ReminderUseCase(
   new SupabaseReminderRepository(),
   scheduleRepository,

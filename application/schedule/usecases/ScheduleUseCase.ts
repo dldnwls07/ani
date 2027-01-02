@@ -10,7 +10,6 @@ import {
 import { reframeAttendee } from '@/domain/schedule/utils/attendee'
 import { expandSchedules, isOccurrence } from '@/domain/schedule/utils/recurrence'
 import { ScheduleSearchResult, toSearchResult } from '@/domain/schedule/utils/search'
-import { IExternalEventRepository } from '@/domain/schedule/repositories/IExternalEventRepository'
 import { IScheduleRepository } from '@/domain/schedule/repositories/IScheduleRepository'
 import { DateRange, UUID, Result } from '@/domain/shared/types'
 
@@ -49,20 +48,11 @@ function pickOccurrenceChanges({
 }
 
 export class ScheduleUseCase {
-  constructor(
-    private readonly scheduleRepository: IScheduleRepository,
-    private readonly externalEventRepository: IExternalEventRepository
-  ) {}
+  constructor(private readonly scheduleRepository: IScheduleRepository) {}
 
-  /** Everything the couple sees, with what either copied from a phone calendar. */
   async getSchedules(coupleId: UUID, range: DateRange): Promise<Result<readonly Schedule[]>> {
-    const [schedules, external] = await Promise.all([
-      this.scheduleRepository.findByRange(coupleId, range),
-      this.externalEventRepository.findByRange(coupleId, range),
-    ])
-    if (schedules.error !== null) return schedules
-    if (external.error !== null) return external
-    return { data: expandSchedules([...schedules.data, ...external.data], range), error: null }
+    const { data, error } = await this.scheduleRepository.findByRange(coupleId, range)
+    return error !== null ? { data: null, error } : { data: expandSchedules(data, range), error }
   }
 
   /** Finds schedules of any time by what is written on them. */

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Schedule } from '@/domain/schedule/entities/Schedule'
 import { DateRange } from '@/domain/shared/types'
-import { scheduleUseCase } from '@/infrastructure/di/usecases'
+import { deviceCalendarUseCase, scheduleUseCase } from '@/infrastructure/di/usecases'
 import { attempt } from './attempt'
 import { useCoupleStore } from './useCoupleStore'
 import { useCoupleTableSync } from './useCoupleTableSync'
@@ -11,6 +11,14 @@ const NONE: { rangeKey: string | null; schedules: readonly Schedule[] } = {
   rangeKey: null,
   schedules: [],
 }
+
+const TRY_LATER = '잠시 후 다시 시도해 주세요.'
+
+/** Copying a phone calendar reports every event on its own, hundreds at a time. */
+const COPY_SETTLE_MS = 500
+
+const mergeByStart = (a: readonly Schedule[], b: readonly Schedule[]) =>
+  [...a, ...b].sort((x, y) => Date.parse(x.startDatetime) - Date.parse(y.startDatetime))
 
 /** Loads the couple's schedules that overlap `range` and keeps them in sync through Realtime. */
 export function useSchedules({ start, end }: DateRange) {
@@ -32,10 +40,10 @@ export function useSchedules({ start, end }: DateRange) {
     let active = true
     const load = async () => {
       const range = { start: new Date(startMs), end: new Date(endMs) }
-      const { data, error: loadError } = await attempt(
-        () => scheduleUseCase.getSchedules(coupleId, range),
-        '잠시 후 다시 시도해 주세요.'
-      )
+      const [{ data, error: loadError }, copied] = await Promise.all([
+        attempt(() => scheduleUseCase.getSchedules(coupleId, range), TRY_LATER),
+        attempt(() => deviceCalendarUseCase.getEvents(coupleId, range), TRY_LATER),
+      ])
       if (!active) return
       setLoadedRange(rangeKey)
       if (loadError !== null) {
@@ -44,8 +52,9 @@ export function useSchedules({ start, end }: DateRange) {
         setShown((shown) => (shown.rangeKey === rangeKey ? shown : NONE))
         return
       }
-      setError(null)
-      setShown({ rangeKey, schedules: data })
+      // The couple's own schedules are there even when the copies from the phones are not.
+      setError(copied.error && `아이폰 달력 일정을 불러오지 못했습니다: ${copied.error}`)
+      setShown({ rangeKey, schedules: copied.data ? mergeByStart(data, copied.data) : data })
     }
 
     void load()
@@ -54,13 +63,20 @@ export function useSchedules({ start, end }: DateRange) {
     }
   }, [coupleId, startMs, endMs, rangeKey, revision, loadCount])
 
-  const sync = {
+  const reload = () => setLoadCount((count) => count + 1)
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(settling.current), [])
+  const hasRow = (id: string) => schedules.some((schedule) => schedule.id === id)
+  useCoupleTableSync({ table: 'schedules', coupleId, hasRow, onChange: reload })
+  useCoupleTableSync({
+    table: 'external_events',
     coupleId,
-    hasRow: (id: string) => schedules.some((schedule) => schedule.id === id),
-    onChange: () => setLoadCount((count) => count + 1),
-  }
-  useCoupleTableSync({ table: 'schedules', ...sync })
-  useCoupleTableSync({ table: 'external_events', ...sync })
+    hasRow,
+    onChange: () => {
+      clearTimeout(settling.current)
+      settling.current = setTimeout(reload, COPY_SETTLE_MS)
+    },
+  })
 
   return {
     schedules,
@@ -69,7 +85,7 @@ export function useSchedules({ start, end }: DateRange) {
     retry: () => {
       setError(null)
       setLoadedRange(null)
-      setLoadCount((count) => count + 1)
+      reload()
     },
   }
 }

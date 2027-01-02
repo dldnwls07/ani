@@ -8,8 +8,17 @@ CREATE TABLE IF NOT EXISTS public.external_events (
   start_datetime TIMESTAMPTZ NOT NULL,
   end_datetime TIMESTAMPTZ NOT NULL,
   is_all_day BOOLEAN NOT NULL,
+  -- The days of an all-day event, which are the same in every time zone. The end is exclusive.
+  start_date DATE,
+  end_date DATE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CHECK (end_datetime >= start_datetime)
+  CHECK (end_datetime >= start_datetime),
+  CHECK (
+    CASE WHEN is_all_day
+      THEN start_date IS NOT NULL AND end_date IS NOT NULL AND end_date > start_date
+      ELSE start_date IS NULL AND end_date IS NULL
+    END
+  )
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS external_events_once_key
@@ -83,10 +92,12 @@ BEGIN
     );
 
   INSERT INTO public.external_events
-    (user_id, couple_id, title, start_datetime, end_datetime, is_all_day)
-  SELECT p_user_id, v_couple_id, n.title, n.start_datetime, n.end_datetime, n.is_all_day
+    (user_id, couple_id, title, start_datetime, end_datetime, is_all_day, start_date, end_date)
+  SELECT p_user_id, v_couple_id, n.title, n.start_datetime, n.end_datetime, n.is_all_day,
+    n.start_date, n.end_date
   FROM jsonb_to_recordset(p_events) AS n(
-    title TEXT, start_datetime TIMESTAMPTZ, end_datetime TIMESTAMPTZ, is_all_day BOOLEAN
+    title TEXT, start_datetime TIMESTAMPTZ, end_datetime TIMESTAMPTZ, is_all_day BOOLEAN,
+    start_date DATE, end_date DATE
   )
   ON CONFLICT DO NOTHING;
 END;

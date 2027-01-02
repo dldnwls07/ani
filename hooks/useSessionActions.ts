@@ -5,15 +5,20 @@ import { useAuthStore } from './useAuthStore'
 import { useCoupleStore } from './useCoupleStore'
 import { useDatePlannerStore } from './useDatePlannerStore'
 import { useReminderStore } from './useReminderStore'
+import { showToast } from './useToast'
+
+async function clearPhoneCalendar(): Promise<void> {
+  const { error } = await attempt(() => deviceCalendarUseCase.clear(), '')
+  if (error !== null) showToast('아이폰 달력에 남은 일정을 지우지 못했어요')
+}
 
 export function clearSessionStores(): void {
-  const userId = useAuthStore.getState().user?.id
   useAuthStore.getState().reset()
   useCoupleStore.getState().reset()
   useDatePlannerStore.getState().clear()
   useReminderStore.getState().reset()
   void attempt(() => reminderUseCase.clear(), '')
-  if (userId) void attempt(() => deviceCalendarUseCase.clear(userId), '')
+  void clearPhoneCalendar()
 }
 
 export type SessionRefresh =

@@ -9,6 +9,11 @@ const event = (title: string, day = 5) => ({
   end_datetime: `2027-01-0${day}T10:00:00Z`,
   is_all_day: false,
 })
+const holiday = (dates: object = { start_date: '2027-01-05', end_date: '2027-01-06' }) => ({
+  ...event('holiday'),
+  is_all_day: true,
+  ...dates,
+})
 const replace = (user: string, events: unknown) =>
   `SELECT replace_external_events('${user}', '${JSON.stringify(events)}'::jsonb)`
 
@@ -63,6 +68,12 @@ describe('events copied from a phone', () => {
     expect(await seenBy(USER_A)).toMatchObject([{ title: 'of B' }])
   })
 
+  it('remember the days of an all-day event', async () => {
+    await runAs(db, USER_A, replace(USER_A, [holiday()]))
+    const { rows } = await db.query('SELECT start_date::TEXT, end_date::TEXT FROM external_events')
+    expect(rows).toEqual([{ start_date: '2027-01-05', end_date: '2027-01-06' }])
+  })
+
   it('can only be written by their owner, in their own couple', async () => {
     await runAs(db, USER_A, replace(USER_A, [event('a')]))
     for (const attempt of [
@@ -89,6 +100,8 @@ describe('events copied from a phone', () => {
       [event('x'.repeat(201))],
       [{ ...event('b'), end_datetime: '2026-01-01T00:00:00Z' }],
       { title: 'not a list' },
+      [holiday({})],
+      [holiday({ start_date: '2027-01-05', end_date: '2027-01-05' })],
       Array.from({ length: 2001 }, (_, index) => event(`e${index}`)),
     ]) {
       expect(await runAs(db, USER_A, replace(USER_A, bad))).toMatchObject({ ok: false })

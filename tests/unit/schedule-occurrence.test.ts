@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { ScheduleUseCase } from '@/application/schedule/usecases/ScheduleUseCase'
 import { OccurrenceUpdate, Schedule } from '@/domain/schedule/entities/Schedule'
 import { getAttendeeForViewer, toStoredAttendee } from '@/domain/schedule/utils/attendee'
-import { MockExternalEventRepository } from '@/infrastructure/mock/repositories/MockExternalEventRepository'
 import { MockScheduleRepository } from '@/infrastructure/mock/repositories/MockScheduleRepository'
 
 const january = { start: new Date('2027-01-01T00:00Z'), end: new Date('2027-01-16T00:00Z') }
 
 async function setup(scheduleType: Schedule['scheduleType'] = 'SHARED') {
-  const useCase = new ScheduleUseCase(new MockScheduleRepository(), new MockExternalEventRepository())
+  const useCase = new ScheduleUseCase(new MockScheduleRepository())
   await useCase.createSchedule({
     coupleId: 'c',
     creatorId: 'a',

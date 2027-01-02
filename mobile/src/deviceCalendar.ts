@@ -1,4 +1,4 @@
-import { addMilliseconds, addMonths } from 'date-fns'
+import { addMilliseconds, addMonths, addYears } from 'date-fns'
 import {
   createCalendar,
   EntityTypes,
@@ -7,8 +7,10 @@ import {
   type ExpoCalendarEvent,
   getCalendarPermissions,
   getCalendars,
+  getSourcesSync,
   listEvents,
   requestCalendarPermissions,
+  SourceType,
 } from 'expo-calendar'
 import { Platform } from 'react-native'
 import type { DeviceEvent, ExportedEvent, IDeviceCalendar } from '@/domain/schedule/ports/IDeviceCalendar'
@@ -22,7 +24,42 @@ const MARK = 'couplecalendar:///?schedule='
 const isMarked = ({ url }: ExpoCalendarEvent) => url?.startsWith(MARK) ?? false
 const toKey = ({ url }: ExpoCalendarEvent) => decodeURIComponent((url ?? '').slice(MARK.length))
 
-/** iOS answers for four years at most. */
+/** Every event for 20 years either way, in the spans of four years iOS answers for. */
+async function listEveryEvent(calendar: ExpoCalendar): Promise<ExpoCalendarEvent[]> {
+  const spans = Array.from({ length: 10 }, (_, index) => (index - 5) * 4)
+  const found = await Promise.all(
+    spans.map((years) =>
+      calendar.listEvents(addYears(new Date(), years), addYears(new Date(), years + 4))
+    )
+  )
+  return found.flat()
+}
+
+/**
+ * Where a new calendar may go. Some accounts refuse one, and the account of the default calendar can
+ * belong to a workplace, so the person's iCloud and the phone itself come first.
+ */
+function getAccountIds(): (string | undefined)[] {
+  const sources = getSourcesSync()
+  const iCloud = sources.filter(({ name, type }) => type === SourceType.CALDAV && name === 'iCloud')
+  const local = sources.filter(({ type }) => type === SourceType.LOCAL)
+  return [...[...iCloud, ...local].map(({ id }) => id), undefined]
+}
+
+async function createExport(): Promise<string> {
+  let refusal: unknown
+  for (const sourceId of getAccountIds()) {
+    try {
+      const details = { title: EXPORT_TITLE, color: colors.primary, entityType: EntityTypes.EVENT }
+      return (await createCalendar({ ...details, sourceId })).id
+    } catch (error) {
+      refusal = error
+    }
+  }
+  throw refusal
+}
+
+/** What this app writes is always within this. iOS answers for four years at most. */
 const listOwnEvents = (calendar: ExpoCalendar) =>
   calendar.listEvents(addMonths(new Date(), -23), addMonths(new Date(), 24))
 
@@ -75,12 +112,7 @@ const iosCalendar: IDeviceCalendar = {
       const isOwn = (event: ExpoCalendarEvent) => isMarked(event) && toKey(event).startsWith(owner)
       if ((await listOwnEvents(calendar)).some(isOwn)) return calendar.id
     }
-    const created = await createCalendar({
-      title: EXPORT_TITLE,
-      color: colors.primary,
-      entityType: EntityTypes.EVENT,
-    })
-    return created.id
+    return createExport()
   },
 
   async readExport(calendarId) {
@@ -107,7 +139,7 @@ const iosCalendar: IDeviceCalendar = {
   async closeExport(calendarId) {
     const calendar = await findCalendar(calendarId)
     if (!calendar) return
-    const events = await listOwnEvents(calendar)
+    const events = await listEveryEvent(calendar)
     if (events.every(isMarked)) {
       await calendar.delete()
       return
