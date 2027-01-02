@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router'
 import { format } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import { doesScheduleOverlapDay } from '@/domain/schedule/utils/scheduleDate'
-import { getScheduleOwner } from '@/hooks/scheduleLabels'
+import { toMonthItems } from '@/hooks/monthLayout'
 import { useAnniversaries } from '@/hooks/useAnniversaries'
 import { useAuthStore } from '@/hooks/useAuthStore'
 import { type CalendarView, useCalendar } from '@/hooks/useCalendar'
@@ -14,18 +14,15 @@ import { useSchedules } from '@/hooks/useSchedules'
 import { AgendaDay } from '../../features/AgendaDay'
 import { MonthGrid, MonthNavigation } from '../../features/MonthGrid'
 import { ScheduleSheet } from '../../features/ScheduleSheet'
-import { Icon } from '../../ui/Icon'
-import { Button, Card, IconButton, LoadingRow, Notice, Segmented, Txt } from '../../ui/primitives'
+import { Button, IconButton, LoadingRow, Notice, Segmented, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
-import { colors, MIN_TOUCH_TARGET, ownerColors, radius, space } from '../../ui/theme'
+import { colors, radius, space } from '../../ui/theme'
 
 const VIEWS: { value: CalendarView; label: string }[] = [
   { value: 'month', label: '월' },
   { value: 'week', label: '주' },
   { value: 'agenda', label: '목록' },
 ]
-
-const OWNERS = ['BOTH', 'ME', 'PARTNER'] as const
 
 export default function CalendarScreen() {
   const userId = useAuthStore((s) => s.user?.id)
@@ -41,11 +38,6 @@ export default function CalendarScreen() {
   useFocusEffect(useCallback(() => reload(), [reload]))
 
   const schedulesOn = (day: Date) => schedules.filter((s) => doesScheduleOverlapDay(s, day))
-  const scheduleColorsOn = (day: Date) => {
-    const owners = new Set(schedulesOn(day).map((s) => getScheduleOwner(s, userId)))
-    return OWNERS.filter((owner) => owners.has(owner)).map((owner) => ownerColors[owner])
-  }
-
   const agendaDays =
     view === 'agenda'
       ? calendarDays.filter(
@@ -81,40 +73,32 @@ export default function CalendarScreen() {
                 {titleLabel}
               </Txt>
             </View>
-            <MonthNavigation calendar={calendar} />
+            <View style={styles.actions}>
+              <MonthNavigation calendar={calendar} />
+              <IconButton
+                icon="add"
+                label="일정 추가"
+                size={36}
+                iconSize={20}
+                color={colors.onPrimary}
+                onPress={form.openAdd}
+                style={styles.add}
+              />
+            </View>
           </>
         }
       >
         <Notice message={error} onRetry={retry} />
         <Notice message={anniversaries.error} onDismiss={anniversaries.clearError} />
-        <View style={styles.toolbar}>
-          <View style={styles.views}>
-            <Segmented
-              label="캘린더 보기"
-              options={VIEWS}
-              value={view}
-              onChange={calendar.setView}
-            />
-          </View>
-          <IconButton
-            icon="add"
-            label="일정 추가"
-            size={MIN_TOUCH_TARGET}
-            iconSize={20}
-            color={colors.onPrimary}
-            onPress={form.openAdd}
-            style={styles.add}
-          />
-        </View>
+        <Segmented label="캘린더 보기" options={VIEWS} value={view} onChange={calendar.setView} />
         {view !== 'agenda' && (
-          <Card style={styles.grid}>
+          // The grid takes the full width: the seven columns need it for titles.
+          <View style={styles.grid}>
             <MonthGrid
               calendar={calendar}
-              anniversariesOn={anniversaries.titlesOn}
-              scheduleColorsOn={scheduleColorsOn}
-              showLegend
+              items={toMonthItems(schedules, calendarDays, anniversaries.titlesOn, userId)}
             />
-          </Card>
+          </View>
         )}
         {agendaDays.map((day) => (
           <View key={day.toISOString()} style={styles.agenda}>
@@ -134,21 +118,13 @@ export default function CalendarScreen() {
         ))}
         {!isLoaded && isEmpty && <LoadingRow label="일정을 불러오고 있어요" />}
         {isLoaded && !error && isEmpty && (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <Icon name="calendar_today" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.emptyCopy}>
-              <Txt variant="titleMd" style={styles.centerText}>
-                {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
-              </Txt>
-              <Txt variant="bodySm" color={colors.inkSoft} style={styles.centerText}>
-                기념일이나 데이트 일정을 가볍게 남겨 보세요
-              </Txt>
-            </View>
+          <View style={styles.suggest}>
+            <Txt variant="bodySm" color={colors.inkMuted} style={styles.suggestText}>
+              {view === 'agenda' ? '이 기간에는 아직 일정이 없어요' : '이날은 아직 비어 있어요'}
+            </Txt>
             <Button
               small
-              kind="charcoal"
+              kind="soft"
               icon="explore"
               label="데이트 코스 추천받기"
               onPress={() => openPlannerModal(format(selectedDate, 'yyyy-MM-dd'))}
@@ -157,7 +133,7 @@ export default function CalendarScreen() {
           </View>
         )}
         {isLoaded && !error && view !== 'agenda' && !isEmpty && selectedSchedules.length === 0 && (
-          <View style={styles.suggestCard}>
+          <View style={styles.suggest}>
             <Txt variant="bodySm" color={colors.inkSoft} style={styles.suggestText}>
               특별한 날에 맞춘 코스를 채워 볼까요?
             </Txt>
@@ -183,41 +159,23 @@ export default function CalendarScreen() {
 
 const styles = StyleSheet.create({
   masthead: { gap: 2 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  views: { flex: 1 },
-  add: { backgroundColor: colors.primary },
-  grid: { paddingHorizontal: space.md, paddingVertical: space.lg, borderRadius: radius.xl },
-  agenda: { gap: space.sm, paddingTop: space.xs },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  add: { backgroundColor: colors.primary, borderRadius: radius.full },
+  grid: {
+    marginHorizontal: -space.md,
+    paddingHorizontal: space.xs,
+    paddingTop: space.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+  },
+  agenda: { gap: space.xs, paddingTop: space.xs },
   pillCta: { borderRadius: radius.full },
-  emptyCard: {
-    alignItems: 'center',
-    paddingVertical: space.editorial,
-    paddingHorizontal: space.xl,
-    gap: space.md,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.hairline,
-    borderRadius: radius.xl,
-  },
-  emptyIcon: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryTint,
-    borderRadius: radius.full,
-  },
-  emptyCopy: { alignItems: 'center', gap: space.xs },
-  centerText: { textAlign: 'center' },
-  suggestCard: {
+  suggest: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
-    padding: space.lg,
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radius.lg,
+    paddingVertical: space.sm,
   },
   suggestText: { flex: 1 },
 })

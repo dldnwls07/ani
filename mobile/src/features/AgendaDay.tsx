@@ -119,8 +119,7 @@ function ScheduleRow({
       accessibilityHint="일정을 수정해요"
       onPress={onEdit}
     >
-      <Card style={styles.row}>
-        <View style={[styles.ribbon, { backgroundColor: ownerColors[owner] }]} />
+      <View style={styles.row}>
         <View style={styles.time}>
           <Txt variant="timeMono" tabular>
             {shortTime}
@@ -131,6 +130,7 @@ function ScheduleRow({
             </Txt>
           )}
         </View>
+        <View style={[styles.ribbon, { backgroundColor: ownerColors[owner] }]} />
         <View style={styles.text}>
           <Txt variant="titleMd">{schedule.title}</Txt>
           <View style={styles.metaRow}>
@@ -158,7 +158,7 @@ function ScheduleRow({
             </Txt>
           ) : null}
         </View>
-      </Card>
+      </View>
     </Touchable>
   )
 }
@@ -191,7 +191,14 @@ function AnniversaryRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', padding: space.lg, gap: space.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: space.md,
+    gap: space.md,
+    borderTopWidth: borders.hairline,
+    borderTopColor: colors.hairline,
+  },
   ribbon: { width: borders.ribbon, alignSelf: 'stretch', borderRadius: radius.full },
   time: { width: 44, paddingTop: 2 },
   text: { flex: 1, gap: space.xs },
