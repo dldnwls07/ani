@@ -7,7 +7,8 @@ import { askModel, parseOptions } from '@/infrastructure/ai/plannerModel'
 import { createPlaceLookup, toCourseItem } from '@/infrastructure/ai/stopVerifier'
 
 const TOTAL_BUDGET_MS = 35000
-const MAX_OPTIONS = 5
+/** Models often name places that do not exist, and looking one up costs nothing. */
+const MAX_OPTIONS = 8
 /** Farther than this from the other stops is not the same outing. */
 const MAX_DISTANCE_KM = { WALK: 2, TRANSIT: 6, CAR: 20 }
 
@@ -53,13 +54,6 @@ export async function swapStop(input: SwapInput): Promise<DateCourseItem> {
     }),
     deadlineMs
   )
-  if (reply?.isQuestion === true) {
-    throw new PlannerError(
-      '가격, 영업시간, 주차 같은 내용은 확인할 수 없어요. 지도 링크에서 확인해 주세요.',
-      422
-    )
-  }
-
   const lookUp = createPlaceLookup(deadlineMs)
   const options = parseOptions(reply?.options, MAX_OPTIONS)
   const checks = await Promise.all(options.map(({ place }) => lookUp(place, area)))

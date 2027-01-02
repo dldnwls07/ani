@@ -27,7 +27,8 @@ describe('places from the map services', () => {
       return Response.json(url.hostname.includes('kakao') ? { documents: kakao } : { items: [] })
     })
   }
-  const doc = (name: string, address = SEOUL) => ({
+  const doc = (name: string, address = SEOUL, category = '음식점 > 한식') => ({
+    category_name: category,
     place_name: name,
     address_name: address,
     road_address_name: address,
@@ -61,6 +62,20 @@ describe('places from the map services', () => {
     )
     expect(places).toEqual([expect.objectContaining({ name: '성수국밥', lat: 37.54, lng: 127.05 })])
     expect(searches.every((query) => query.includes('한식'))).toBe(true)
+  })
+
+  it('keeps restaurants and cafes out of the sights', async () => {
+    stubMaps([
+      doc('공원옆고깃집'),
+      doc('공원카페', SEOUL, '음식점 > 카페'),
+      doc('자동차전시장', SEOUL, '교통,수송 > 자동차 > 전시장'),
+      doc('서울숲', SEOUL, '여행 > 공원 > 도시근린공원'),
+    ])
+    const names = async (kind: string) =>
+      (await read(await call(NEARBY, { area: '성수동', kind, foods: [] }))).map((p) => p?.name)
+    expect(await names('SIGHT')).toEqual(['서울숲'])
+    expect(await names('CAFE')).toEqual(['공원카페'])
+    expect(await names('RESTAURANT')).toEqual(['공원옆고깃집'])
   })
 
   it('says so when the map services are down, and when there is simply nothing', async () => {

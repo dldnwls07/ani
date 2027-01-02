@@ -461,12 +461,12 @@ describe('POST /api/date-planner', () => {
       expect((await readSwap(await swap({ reasons: ['CLOSER'] }))).item).toBeNull()
     })
 
-    it('sends questions about facts to the map', async () => {
-      stubServices({ proposals: [{ isQuestion: true, options: [] }] })
-      const { item: found, message, swapsLeft } = await readSwap(await swap({ text: '주차 되나요?' }))
-      expect(found).toBeNull()
-      expect(message).toContain('지도 링크')
-      expect(swapsLeft).toBe(2)
+    it('sends questions about facts to the map for free', async () => {
+      const res = await swap({ text: '주차 되나요?' })
+      expect(res.status).toBe(400)
+      expect(await res.text()).toContain('지도 링크')
+      expect(takeSwap).not.toHaveBeenCalled()
+      expect(prompts).toHaveLength(0)
     })
 
     it('stops before the model when the swaps are used up or cannot be counted', async () => {

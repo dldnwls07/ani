@@ -33,6 +33,9 @@ const MAX_NAME_LENGTH = 60
 /** What the model uses, and the kinds the couple picks from. */
 const CATEGORIES = [...PLACE_KINDS, 'WALK', 'EXHIBITION', 'ETC'] as const
 
+/** Neither the model nor the map search knows these, so asking must not cost a use. */
+const UNKNOWABLE = /주차|가격|얼마|영업|몇\s*시|예약|휴무|웨이팅/
+
 function parseStop(raw: unknown): CourseStop | null {
   if (!raw || typeof raw !== 'object') return null
   const stop = raw as Record<string, unknown>
@@ -84,6 +87,11 @@ export async function POST(req: Request) {
     return badRequest('바꿀 장소의 정보가 올바르지 않습니다.')
   }
   if (!wish) return badRequest('어떻게 바꾸고 싶은지 알려 주세요.')
+  if (UNKNOWABLE.test(wish.text)) {
+    return badRequest(
+      '가격, 영업시간, 주차, 예약은 확인할 수 없어요. 지도 링크에서 확인해 주세요. 횟수는 줄지 않았어요.'
+    )
+  }
   const validOthers = others.filter((stop) => stop !== null)
   if (validOthers.length !== others.length) {
     return badRequest('코스의 정보가 올바르지 않습니다.')
