@@ -26,7 +26,7 @@ export default function CourseScreen() {
   }
 
   return (
-    <Screen header={<Txt variant="headlineMd">데이트 코스</Txt>}>
+    <Screen header={<Txt variant="headlineMd">코스</Txt>}>
       {isGenerating ? (
         <View accessibilityLiveRegion="polite" style={styles.generating}>
           <ActivityIndicator color={colors.inkSoft} />
@@ -42,5 +42,5 @@ export default function CourseScreen() {
 }
 
 const styles = StyleSheet.create({
-  generating: { alignItems: 'center', gap: space.md, paddingTop: 48 },
+  generating: { alignItems: 'center', gap: space.md, paddingTop: space.editorial },
 })

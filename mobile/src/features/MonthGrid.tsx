@@ -36,15 +36,15 @@ export function MonthNavigation({ calendar }: { calendar: Calendar }) {
         icon="chevron_left"
         label={STEP_LABELS[calendar.view].previous}
         size={36}
+        iconSize={20}
         onPress={calendar.showPrevious}
-        style={styles.arrow}
       />
       <IconButton
         icon="chevron_right"
         label={STEP_LABELS[calendar.view].next}
         size={36}
+        iconSize={20}
         onPress={calendar.showNext}
-        style={styles.arrow}
       />
     </View>
   )
@@ -243,7 +243,6 @@ function DayCell({ day, isPicker, inPeriod, selected, today, items, onPress }: D
 const styles = StyleSheet.create({
   navigation: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   todayButton: { borderRadius: radius.full },
-  arrow: { backgroundColor: colors.track, borderRadius: radius.full },
   picker: { gap: space.xs },
   weekdays: { flexDirection: 'row', paddingBottom: space.xs },
   weekday: { flex: 1, textAlign: 'center' },

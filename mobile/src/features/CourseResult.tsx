@@ -17,7 +17,7 @@ import { Icon } from '../ui/Icon'
 import { openLink } from '../ui/openLink'
 import { Badge, Button, Chip, IconButton, Notice, Txt } from '../ui/primitives'
 import { Screen, ScreenFooter } from '../ui/Screen'
-import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
+import { colors, COMPACT_HEIGHT, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../ui/theme'
 import { Touchable } from '../ui/Touchable'
 import { RouteLinks } from './RouteLinks'
 import { StopSheet } from './StopSheet'
@@ -135,7 +135,7 @@ export function CourseResult({ remaining }: CourseResultProps) {
             <RouteLinks stops={stops} transport={planner.answers?.transport ?? null} />
           </View>
         )}
-        <View style={styles.timeline}>
+        <View>
           {result.items.map((item, index) => (
             <TimelineItem
               key={item.time}
@@ -180,14 +180,11 @@ function TimelineItem({ item, isLast, onChange, disabled }: TimelineItemProps) {
         <View style={styles.railDot} />
         {!isLast && <View style={styles.railLine} />}
       </View>
-      <View style={styles.itemCard}>
-        <View style={styles.headerRow}>
-          <Badge label={getPlaceCategoryLabel(item.category)} style={styles.category} />
-          <Txt variant="labelSm" color={colors.inkSoft} tabular>
-            {time}
-          </Txt>
-        </View>
+      <View style={[styles.itemBody, !isLast && styles.itemGap]}>
         <View style={styles.itemText}>
+          <Txt variant="labelSm" color={colors.inkSoft} tabular>
+            {time} · {getPlaceCategoryLabel(item.category)}
+          </Txt>
           <Txt variant="titleLg">{item.place}</Txt>
           {Boolean(item.recommendation) && (
             <Txt variant="bodySm" color={colors.inkSoft}>
@@ -195,21 +192,19 @@ function TimelineItem({ item, isLast, onChange, disabled }: TimelineItemProps) {
             </Txt>
           )}
         </View>
-        <View style={styles.headerRow}>
-          {mapUrl ? (
+        <View style={styles.itemActions}>
+          {mapUrl && (
             <Touchable
               accessibilityRole="link"
-              hitSlop={hitSlopFor(MIN_TOUCH_TARGET, 32)}
+              hitSlop={hitSlopFor(MIN_TOUCH_TARGET, COMPACT_HEIGHT)}
               onPress={() => void openLink(mapUrl)}
               style={styles.mapLink}
             >
               <Icon name="open_in_new" size={14} color={colors.inkSoft} />
-              <Txt variant="labelSmStrong" color={colors.inkSoft}>
+              <Txt variant="labelSm" color={colors.inkSoft}>
                 {item.source === 'naver' ? '네이버 지도' : '카카오맵'}
               </Txt>
             </Touchable>
-          ) : (
-            <View />
           )}
           {onChange && (
             <Chip
@@ -218,6 +213,7 @@ function TimelineItem({ item, isLast, onChange, disabled }: TimelineItemProps) {
               textVariant="labelSm"
               disabled={disabled}
               onPress={onChange}
+              style={styles.change}
             />
           )}
         </View>
@@ -229,41 +225,38 @@ function TimelineItem({ item, isLast, onChange, disabled }: TimelineItemProps) {
 const styles = StyleSheet.create({
   saved: { gap: space.md },
   heading: { gap: space.sm },
-  grow: { flex: 1 },
+  grow: { flexGrow: 1 },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
   },
-  timeline: { gap: space.lg },
   item: { flexDirection: 'row', gap: space.md },
   rail: { alignItems: 'center', paddingTop: space.xs },
   railDot: {
     width: 10,
     height: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.charcoal,
     borderRadius: radius.full,
   },
   railLine: { flex: 1, width: 1, marginVertical: space.xs, backgroundColor: colors.hairline },
-  itemCard: {
-    flex: 1,
-    gap: space.sm,
-    padding: space.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.lg,
-  },
-  category: { flexShrink: 1, paddingHorizontal: space.sm, paddingVertical: 2 },
+  itemBody: { flex: 1, gap: space.md },
+  itemGap: { paddingBottom: space.section },
+  itemActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   itemText: { gap: space.xs },
+  // Looks like the chip beside it, but is announced as a link.
   mapLink: {
+    minHeight: COMPACT_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
     paddingHorizontal: space.md,
-    paddingVertical: 6,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.hairline,
     borderRadius: radius.full,
   },
+  change: { paddingHorizontal: space.md },
 })

@@ -71,12 +71,14 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
   },
   footer: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.hairline },
+  // With large text the buttons go under each other instead of squeezing the main one away.
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: space.md,
     paddingHorizontal: space.xl,
     paddingVertical: space.md,
   },
   fixed: { flex: 1, gap: space.md, paddingHorizontal: space.xl },
-  content: { gap: space.lg, paddingHorizontal: space.xl, paddingBottom: 32 },
+  content: { gap: space.lg, paddingHorizontal: space.xl, paddingBottom: space.editorial },
 })

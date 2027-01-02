@@ -1,6 +1,6 @@
 import { ActivityIndicator, StyleProp, StyleSheet, ViewStyle } from 'react-native'
 import { Icon, IconName } from '../Icon'
-import { colors, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../theme'
+import { colors, COMPACT_HEIGHT, hitSlopFor, MIN_TOUCH_TARGET, radius, space } from '../theme'
 import { Touchable } from '../Touchable'
 import { Txt } from './Txt'
 
@@ -40,7 +40,7 @@ export function Button({
       accessibilityLabel={label}
       disabled={disabled}
       busy={loading}
-      hitSlop={small ? hitSlopFor(48, 34) : undefined}
+      hitSlop={small ? hitSlopFor(MIN_TOUCH_TARGET, COMPACT_HEIGHT) : undefined}
       onPress={onPress}
       style={[
         styles.button,
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   buttonSmall: {
-    minHeight: 34,
+    minHeight: COMPACT_HEIGHT,
     gap: space.xs,
     paddingVertical: 6,
     paddingHorizontal: space.md,

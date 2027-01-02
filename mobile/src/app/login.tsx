@@ -138,20 +138,23 @@ export default function LoginScreen() {
         </Touchable>
       </View>
 
-      <View style={styles.form}>
-        <View style={styles.divider}>
-          <View style={styles.line} />
-          <Txt variant="labelSm" color={colors.inkSoft}>
-            또는
-          </Txt>
-          <View style={styles.line} />
+      {/* Under the long sign-up form they would be off the screen, and Apple asks for no scrolling. */}
+      {!isSignup && (
+        <View style={styles.form}>
+          <View style={styles.divider}>
+            <View style={styles.line} />
+            <Txt variant="labelSm" color={colors.inkSoft}>
+              또는
+            </Txt>
+            <View style={styles.line} />
+          </View>
+          <SocialSignInButtons
+            disabled={form.loading}
+            pending={form.pending}
+            onPress={(provider) => void form.signInWithProvider(provider)}
+          />
         </View>
-        <SocialSignInButtons
-          disabled={form.loading}
-          pending={form.pending}
-          onPress={(provider) => void form.signInWithProvider(provider)}
-        />
-      </View>
+      )}
     </EntryScreen>
   )
 }

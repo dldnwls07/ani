@@ -103,6 +103,8 @@ export const space = {
 export const MAX_CONTENT_WIDTH = 448
 export const TAB_BAR_HEIGHT = 58
 export const MIN_TOUCH_TARGET = 48
+/** Drawn height of a small button, a chip and a segment, so that neighbours line up. */
+export const COMPACT_HEIGHT = 36
 
 /** Expands hit area of compact visual controls to at least 48x48. */
 export function hitSlopFor(visualWidth: number, visualHeight = visualWidth): Insets {

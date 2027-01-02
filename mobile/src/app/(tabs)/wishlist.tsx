@@ -12,7 +12,7 @@ import { useScreenReturn } from '../../features/useScreenReturn'
 import { WishSheet } from '../../features/WishSheet'
 import { ChipRow } from '../../ui/ChipRow'
 import { openLink } from '../../ui/openLink'
-import { Badge, Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
+import { Button, Card, Chip, IconButton, LoadingRow, Notice, Txt } from '../../ui/primitives'
 import { Screen } from '../../ui/Screen'
 import { colors, space } from '../../ui/theme'
 
@@ -123,21 +123,26 @@ function WishCard({
 
   return (
     <Card>
-      <View style={styles.row}>
-        <Badge label={WISH_CATEGORY_LABELS[wish.category]} style={styles.category} />
-        {url ? (
+      <View style={styles.heading}>
+        <View style={styles.texts}>
+          <Txt variant="titleLg">{wish.title}</Txt>
+          <Txt variant="bodySm" color={colors.inkSoft}>
+            {[WISH_CATEGORY_LABELS[wish.category], creator && `${creator.nickname} 추가`]
+              .filter(Boolean)
+              .join(' · ')}
+          </Txt>
+        </View>
+        {url && (
           <IconButton
             icon="open_in_new"
             label={`${wish.title} 링크 열기`}
+            iconSize={18}
             color={colors.inkSoft}
             onPress={() => void openLink(url)}
           />
-        ) : (
-          <View style={styles.linkSpace} />
         )}
       </View>
-      <Txt variant="titleLg">{wish.title}</Txt>
-      <View style={[styles.row, styles.footer]}>
+      <View style={styles.actions}>
         <Chip
           label={agreeLabel}
           icon={agreedByMe ? 'favorite_fill' : 'favorite'}
@@ -146,21 +151,15 @@ function WishCard({
           selected={agreedByMe}
           loading={agreeing}
           onPress={onToggle}
-          style={styles.agree}
+          style={styles.action}
         />
-        {creator && (
-          <Txt variant="bodySm" color={colors.inkSoft}>
-            {creator.nickname} 추가
-          </Txt>
-        )}
-      </View>
-      <View style={styles.scheduleRow}>
-        <Button
-          small
-          kind="soft"
-          icon="calendar_today"
+        <Chip
           label="일정 잡기"
+          icon="calendar_today"
+          kind="card"
+          textVariant="labelSm"
           onPress={scheduleWish}
+          style={styles.action}
         />
       </View>
     </Card>
@@ -169,15 +168,8 @@ function WishCard({
 
 const styles = StyleSheet.create({
   list: { gap: space.md },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-  },
-  category: { alignSelf: 'center' },
-  linkSpace: { height: 32 },
-  footer: { paddingTop: space.xs },
-  agree: { paddingHorizontal: space.md, paddingVertical: space.xs },
-  scheduleRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: space.xs },
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  texts: { flex: 1, gap: space.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  action: { paddingHorizontal: space.md },
 })
